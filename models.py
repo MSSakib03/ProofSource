@@ -131,6 +131,9 @@ class IndexBook(db.Model):
     contest_id = db.Column(db.Integer, db.ForeignKey('contests.id', ondelete='CASCADE'), nullable=False, index=True)
     title = db.Column(db.String(255), nullable=False)
     base_name = db.Column(db.String(255), nullable=False)
+    # {page number: revision id} of pages read last time that earn nothing in this contest (they have no
+    # row of their own), so their whole history is not read again until they are edited
+    skipped_revs = db.Column(db.Text, nullable=True)
     total_pages = db.Column(db.Integer, default=0)
     custom_points = db.Column(db.Integer, nullable=True)
     excluded_pages = db.Column(db.Text, default="")
@@ -260,6 +263,33 @@ class ToolAdmin(db.Model):
     username = db.Column(db.String(100), nullable=False, unique=True)
     added_by = db.Column(db.String(100), nullable=False, default="")
     created_at = db.Column(db.DateTime, default=utcnow)
+
+
+class UserRename(db.Model):
+    """An account renamed on a wiki (Special:Log/renameuser, or seen as the same revision under a new
+    name). Applied to every stored name of the wiki's contests so the person keeps one identity."""
+    __tablename__ = 'user_renames'
+    __table_args__ = (
+        db.Index('ix_user_renames_wiki_old', 'wiki_domain', 'old_name'),
+        MYSQL_TABLE_ARGS,
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    wiki_domain = db.Column(db.String(100), nullable=False, index=True)
+    old_name = db.Column(db.String(100), nullable=False)
+    new_name = db.Column(db.String(100), nullable=False)
+    renamed_at = db.Column(db.DateTime, nullable=False)
+    log_id = db.Column(db.BigInteger, nullable=True)        # renameuser log entry; None when inferred
+    source = db.Column(db.String(20), nullable=False, default="log")   # log | revision
+    created_at = db.Column(db.DateTime, default=utcnow)
+
+
+class RenameScan(db.Model):
+    """How far each wiki's rename log has been read (the log is read incrementally)."""
+    __tablename__ = 'rename_scans'
+    __table_args__ = MYSQL_TABLE_ARGS
+    wiki_domain = db.Column(db.String(100), primary_key=True)
+    scanned_until = db.Column(db.DateTime, nullable=True)
+    checked_at = db.Column(db.DateTime, nullable=True)
 
 
 class OAuthLogin(db.Model):

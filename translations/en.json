@@ -564,5 +564,8 @@
  "err_user_not_found": "No such Wikimedia account",
  "err_cannot_remove_root_admin": "Permanent admins can only be changed in the server configuration",
  "err_not_found": "Not found",
- "err_server_error": "Something went wrong on the server. Please try again in a moment."
+ "err_server_error": "Something went wrong on the server. Please try again in a moment.",
+ "phUsers": "User1, User2",
+ "phReviewers": "Reviewer1, Reviewer2",
+ "act_user_renamed": "User renamed"
 }

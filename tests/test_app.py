@@ -64,7 +64,7 @@ class CSRFClient(FlaskClient):
 
 A.app.test_client_class = CSRFClient
 A.is_user_wiki_admin = lambda domain, user: (user or "").lower() == "sysop"
-A.identify_bot_users = lambda domain, users: {u.lower() for u in users if u and u.lower().endswith("bot")}
+A.identify_bot_users = lambda domain, users, strict=False: {u.lower() for u in users if u and u.lower().endswith("bot")}
 A.fetch_index_page_count = lambda domain, base: 100
 
 

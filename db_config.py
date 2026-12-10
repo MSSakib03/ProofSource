@@ -15,7 +15,7 @@ Resolution order:
 """
 import configparser
 import os
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 DEFAULT_SQLITE_URL = "sqlite:///proofsource_v5.db"
 TOOLSDB_HOST = "tools.db.svc.wikimedia.cloud"
@@ -44,8 +44,10 @@ def toolsdb_credentials():
 
 
 def build_mysql_url(user: str, password: str, database: str, host: str = TOOLSDB_HOST) -> str:
-    return (f"mysql+pymysql://{quote_plus(user)}:{quote_plus(password)}@{host}/"
-            f"{quote_plus(database)}?charset=utf8mb4")
+    # Percent-encode everything (a space as %20): SQLAlchemy decodes the URL with unquote, so the
+    # "+" that form-style quoting makes of a space would reach the server as a literal "+".
+    return (f"mysql+pymysql://{quote(user, safe='')}:{quote(password, safe='')}@{host}/"
+            f"{quote(database, safe='')}?charset=utf8mb4")
 
 
 def resolve_database_url() -> str:

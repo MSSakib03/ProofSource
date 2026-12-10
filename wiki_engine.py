@@ -3,7 +3,7 @@ import os
 import re
 import time
 import difflib
-from datetime import datetime
+from datetime import datetime, timedelta
 import requests
 
 USER_AGENT = "ProofSource/5.0 (https://proofsource.toolforge.org; User:MS_Sakib)"
@@ -212,7 +212,7 @@ def parse_excluded_pages_spec(spec: str) -> set:
     result = set()
     if not spec:
         return result
-    cleaned = spec.replace(";", ",").replace("\n", ",")
+    cleaned = spec.replace(";", ",").replace("\n", ",").replace("\u2013", "-").replace("\u2014", "-")
     for token in cleaned.split(","):
         part = token.strip()
         if not part:
@@ -292,7 +292,13 @@ def is_user_wiki_admin(wiki_domain: str, username: str) -> bool:
     ADMIN_CACHE[cache_key] = (False, time.monotonic() - ADMIN_CACHE_TTL + 60)
     return False
 
-def identify_bot_users(wiki_domain: str, usernames: list) -> set:
+class BotCheckFailed(Exception):
+    """The wiki could not say whether some users are bots (raised only with strict=True)."""
+
+
+def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) -> set:
+    """Lower-case names of the given users that are in the wiki's bot group. With strict=True a
+    failed request raises BotCheckFailed instead of silently reporting "no bots"."""
     bots = set()
     to_check = []
     for u in set(usernames):
@@ -324,8 +330,69 @@ def identify_bot_users(wiki_domain: str, usernames: list) -> set:
                 if is_bot:
                     bots.add(name.lower())
         except Exception:
-            pass
+            if strict:
+                raise BotCheckFailed(wiki_domain)
     return bots
+
+
+def _rename_names(entry: dict):
+    """(old, new) from one renameuser log entry, whatever the log format version."""
+    prm = entry.get("params") or {}
+    old = prm.get("olduser") or prm.get("4::olduser")
+    new = prm.get("newuser") or prm.get("5::newuser")
+    if not old:
+        title = entry.get("title") or ""
+        old = title.split(":", 1)[1] if ":" in title else ""
+    return canonical_username(old), canonical_username(new)
+
+
+def fetch_user_renames(wiki_domain: str, since: datetime, max_requests: int = 20):
+    """Account renames on this wiki since `since` (oldest first), from its renameuser log. Global
+    renames are logged on every wiki where the account exists, so this covers them too.
+    Returns (renames, complete, last_timestamp); renames = [{"old", "new", "time", "log_id"}]."""
+    api_url = get_api_url(wiki_domain)
+    params = {"action": "query", "list": "logevents", "letype": "renameuser", "ledir": "newer",
+              "lestart": since.strftime("%Y-%m-%dT%H:%M:%SZ"), "lelimit": 500,
+              "leprop": "ids|title|timestamp|details", "format": "json", "formatversion": 2}
+    out, last = [], since
+    for _ in range(max_requests):
+        try:
+            res = requests.get(api_url, params=params, headers={"User-Agent": USER_AGENT}, timeout=15).json()
+        except Exception:
+            return out, False, last
+        if "error" in res:
+            return out, False, last
+        for e in res.get("query", {}).get("logevents", []):
+            if e.get("actionhidden") or e.get("suppressed"):
+                continue
+            old, new = _rename_names(e)
+            ts = parse_wiki_timestamp(e.get("timestamp"))
+            last = max(last, ts)
+            if old and new and old != new:
+                out.append({"old": old, "new": new, "time": ts, "log_id": e.get("logid")})
+        cont = res.get("continue")
+        if not cont:
+            return out, True, last
+        params.update(cont)
+    return out, False, last
+
+
+def user_exists(wiki_domain: str, usernames: list) -> dict:
+    """{name: True/False} for the given users on this wiki; names the wiki could not answer for
+    are left out (a failed request answers nothing)."""
+    out = {}
+    names = [canonical_username(u) for u in set(usernames) if u]
+    api_url = get_api_url(wiki_domain)
+    for i in range(0, len(names), 40):
+        try:
+            res = requests.get(api_url, params={"action": "query", "list": "users", "ususers": "|".join(names[i:i + 40]),
+                                                "format": "json", "formatversion": 2},
+                               headers={"User-Agent": USER_AGENT}, timeout=10).json()
+        except Exception:
+            continue
+        for u in res.get("query", {}).get("users", []):
+            out[canonical_username(u.get("name"))] = not u.get("missing") and not u.get("invalid")
+    return out
 
 def get_namespace_prefixes(wiki_domain: str) -> dict:
     if wiki_domain in NS_CACHE:
@@ -339,7 +406,8 @@ def get_namespace_prefixes(wiki_domain: str) -> dict:
         "page_ns_id": 104,
         "index_ns_id": 106,
         "all_index": ["Index", "নির্ঘণ্ট", "सूची", "Индекс", "Indice", "Livre"],
-        "all_page": ["Page", "পাতা", "पृष्ठ", "Страница", "Pagina"]
+        "all_page": ["Page", "পাতা", "पृष्ठ", "Страница", "Pagina"],
+        "resolved": False,   # True once the wiki's own siteinfo was read (the ids above are only guesses)
     }
     try:
         res = requests.get(api_url, params={
@@ -366,7 +434,9 @@ def get_namespace_prefixes(wiki_domain: str) -> dict:
                     prefixes["all_index"].append(local_name)
             elif ns_id == 6 and local_name:
                 prefixes["file"] = local_name
-        NS_CACHE[wiki_domain] = prefixes
+        if ns:
+            prefixes["resolved"] = True
+            NS_CACHE[wiki_domain] = prefixes
     except Exception:
         pass
     return prefixes
@@ -557,6 +627,9 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
       8. A revision without a <pagequality> tag (broken page markup) does not change the level.
     The result also carries `claims` so the caller can re-decide rule 4 with its own reviewer list.
     """
+    if end_time is not None and end_time.second == 0 and end_time.microsecond == 0:
+        # end times are entered to the minute: "23:59" means up to 23:59:59, not 23:59:00
+        end_time = end_time + timedelta(seconds=59)
     seen_any = False
     prev_level = 1
     prev_key = None
@@ -567,7 +640,14 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
     last_reopener = None          # who last set the page below Proofread (until the next claim)
     for rev in revisions:          # any iterable: long histories are read page by page, never held in memory
         seen_any = True
-        text = rev.get("slots", {}).get("main", {}).get("*", "") or ""
+        slot = rev.get("slots", {}).get("main", {})
+        if "texthidden" in slot or "texthidden" in rev:
+            # revision-deleted text: its level and text are unknown, so it changes neither (an
+            # empty text here would count as a text change and wrongly satisfy rule 2)
+            if parse_wiki_timestamp(rev.get("timestamp")) < start_time:
+                level_at_start = prev_level
+            continue
+        text = slot.get("*", "") or ""
         parsed = parse_proofread_page(text)
         has_tag = "<pagequality" in text
         lvl = parsed["level"] if (has_tag or prev_key is None) else prev_level
@@ -827,6 +907,10 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
     """
     api_url = get_api_url(wiki_domain)
     prefixes = get_namespace_prefixes(wiki_domain)
+    if not prefixes.get("resolved"):
+        # The Page namespace id differs between wikis (104, 102, 108, ...). Listing a guessed
+        # namespace would find nothing and look like every page had gone, so read nothing now.
+        return {}, False
     known_revs = known_revs or {}
     results = {}
     complete = True
@@ -867,6 +951,9 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                 page_num = int(parts[1])
                 revs = pdata.get("revisions", [])
                 if not revs:
+                    # revisions cut off by the API's result-size limit (rvcontinue): this page was
+                    # not read, so the listing must not be trusted to say which pages are gone
+                    complete = False
                     continue
                 rev = revs[0]
                 rev_latest = rev.get("revid")
