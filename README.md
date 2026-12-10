@@ -324,6 +324,12 @@ See [Which pages count](#which-pages-count).
 </details>
 
 <details>
+<summary><b>I renamed my account during the contest. What happens to my pages?</b></summary>
+
+Nothing is lost. ProofSource reads each wiki's rename log, so within a few minutes everything recorded under your old name moves to the new one: proofread and validated pages, review decisions, points, your enrolment or submitted pages, and your place in the reviewer and admin lists. The leaderboard shows one row, under the new name, and a link with the old name opens the new one. Reviews already made are kept. The contest's activity log records the rename.
+</details>
+
+<details>
 <summary><b>Why don't I see my own pages in the review panel?</b></summary>
 
 Reviewers can never review their own pages, so they are hidden from your queue.

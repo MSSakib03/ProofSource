@@ -158,7 +158,18 @@ def cmd_sync(stale_minutes: int = 10, include_ended: bool = False) -> int:
     with web.app.app_context():
         migrate_schema()
         now = utcnow()
-        grace = timedelta(days=2) if include_ended else timedelta(0)
+        # past the end too: pages proofread in the last minutes of a contest are found, and in manual
+        # mode they must be found within the 24 h in which they can still be submitted
+        grace = timedelta(days=2) if include_ended else web.SUBMIT_GRACE + timedelta(hours=1)
+        # renamed accounts, for every wiki with a contest (ended ones included: only names change)
+        for (domain,) in web.db.session.query(Contest.wiki_domain).filter(Contest.deleted_at.is_(None)).distinct():
+            try:
+                n = web.sync_user_renames(domain)
+                if n:
+                    print(f"{domain}: {n} renamed account(s) applied")
+            except Exception as e:
+                web.db.session.rollback()
+                print(f"{domain}: reading the rename log FAILED {e!r}")
         contests = Contest.query.filter(Contest.deleted_at.is_(None), Contest.approval_status == "approved", Contest.start_time <= now,
                                         Contest.end_time >= now - grace).order_by(Contest.id).all()
         for c in contests:
@@ -178,8 +189,9 @@ def cmd_sync(stale_minutes: int = 10, include_ended: bool = False) -> int:
 def cmd_rescan(contest_ids: list) -> int:
     """Re-check every page of the given contests against the current counting rules (normally pages
     whose latest revision is unchanged are skipped). Use after a rule change, e.g. for ended contests."""
+    from datetime import timedelta
     import app as web
-    from models import Contest, ContestPage, migrate_schema
+    from models import Contest, migrate_schema
     failed = 0
     with web.app.app_context():
         migrate_schema()
@@ -192,8 +204,12 @@ def cmd_rescan(contest_ids: list) -> int:
             if c.closed_at:
                 print(f"contest {c.id} ({c.slug}): closed by {c.closed_by}, skipped (reopen it first)")
                 continue
-            ContestPage.query.filter_by(contest_id=c.id).update({"last_rev_id": None}, synchronize_session=False)
-            c.sync_started_at = None
+            if c.sync_started_at and utcnow() - c.sync_started_at < timedelta(seconds=web.SYNC_LOCK_SECONDS):
+                # never break a running sync's lock: two syncs at once would record the same pages twice
+                print(f"contest {c.id} ({c.slug}): a sync is running, skipped (try again in a few minutes)")
+                failed += 1
+                continue
+            web.forget_page_revs(contest_id=c.id)
             web.db.session.commit()
             try:
                 res = web.sync_contest_books(c, full=True)

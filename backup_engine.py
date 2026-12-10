@@ -147,6 +147,11 @@ def export_contest(contest, ContestPage, AuditLog, page_chunk: int = 2000, secre
 VALID_PAGE_STATUSES = {"unproofread", "eligible", "pending_review", "accepted", "needs_fix", "rejected", "reverted"}
 
 
+def _scalar_id(v) -> bool:
+    """An id from a backup file: a number or a string (a list or object would crash set lookups)."""
+    return v is None or (isinstance(v, (int, str)) and not isinstance(v, bool))
+
+
 def _page_row_problem(p) -> str:
     if not isinstance(p, dict):
         return "bad_page_row"
@@ -189,12 +194,14 @@ def validate_backup(payload, expected_contest_id=None, secret: str = None, allow
         sig = payload.get("signature")
         if not isinstance(sig, str) or not hmac.compare_digest(sig, _signature(payload.get("contest_id"), checksum, secret)):
             errs.append("signature_invalid")
-    counts = payload.get("counts", {})
+    counts = payload.get("counts")
+    if not isinstance(counts, dict):
+        counts = {}
     if counts.get("books") != len(data["books"]) or counts.get("pages") != len(data["pages"]):
         errs.append("count_mismatch")
     if expected_contest_id is not None and payload.get("contest_id") != expected_contest_id:
         errs.append("different_contest")
-    if any(not isinstance(b, dict) for b in data["books"]):
+    if any(not isinstance(b, dict) or not _scalar_id(b.get("_id")) for b in data["books"]):
         return errs + ["bad_book_row"]
     book_ids = {b.get("_id") for b in data["books"]}
     for p in data["pages"]:
@@ -202,7 +209,7 @@ def validate_backup(payload, expected_contest_id=None, secret: str = None, allow
         if prob:
             errs.append(prob)
             break
-        if p.get("book_id") not in book_ids:
+        if not _scalar_id(p.get("book_id")) or p.get("book_id") not in book_ids:
             errs.append("page_with_unknown_book")
             break
     c = data["contest"]

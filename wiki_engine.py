@@ -292,7 +292,13 @@ def is_user_wiki_admin(wiki_domain: str, username: str) -> bool:
     ADMIN_CACHE[cache_key] = (False, time.monotonic() - ADMIN_CACHE_TTL + 60)
     return False
 
-def identify_bot_users(wiki_domain: str, usernames: list) -> set:
+class BotCheckFailed(Exception):
+    """The wiki could not say whether some users are bots (raised only with strict=True)."""
+
+
+def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) -> set:
+    """Lower-case names of the given users that are in the wiki's bot group. With strict=True a
+    failed request raises BotCheckFailed instead of silently reporting "no bots"."""
     bots = set()
     to_check = []
     for u in set(usernames):
@@ -324,8 +330,69 @@ def identify_bot_users(wiki_domain: str, usernames: list) -> set:
                 if is_bot:
                     bots.add(name.lower())
         except Exception:
-            pass
+            if strict:
+                raise BotCheckFailed(wiki_domain)
     return bots
+
+
+def _rename_names(entry: dict):
+    """(old, new) from one renameuser log entry, whatever the log format version."""
+    prm = entry.get("params") or {}
+    old = prm.get("olduser") or prm.get("4::olduser")
+    new = prm.get("newuser") or prm.get("5::newuser")
+    if not old:
+        title = entry.get("title") or ""
+        old = title.split(":", 1)[1] if ":" in title else ""
+    return canonical_username(old), canonical_username(new)
+
+
+def fetch_user_renames(wiki_domain: str, since: datetime, max_requests: int = 20):
+    """Account renames on this wiki since `since` (oldest first), from its renameuser log. Global
+    renames are logged on every wiki where the account exists, so this covers them too.
+    Returns (renames, complete, last_timestamp); renames = [{"old", "new", "time", "log_id"}]."""
+    api_url = get_api_url(wiki_domain)
+    params = {"action": "query", "list": "logevents", "letype": "renameuser", "ledir": "newer",
+              "lestart": since.strftime("%Y-%m-%dT%H:%M:%SZ"), "lelimit": 500,
+              "leprop": "ids|title|timestamp|details", "format": "json", "formatversion": 2}
+    out, last = [], since
+    for _ in range(max_requests):
+        try:
+            res = requests.get(api_url, params=params, headers={"User-Agent": USER_AGENT}, timeout=15).json()
+        except Exception:
+            return out, False, last
+        if "error" in res:
+            return out, False, last
+        for e in res.get("query", {}).get("logevents", []):
+            if e.get("actionhidden") or e.get("suppressed"):
+                continue
+            old, new = _rename_names(e)
+            ts = parse_wiki_timestamp(e.get("timestamp"))
+            last = max(last, ts)
+            if old and new and old != new:
+                out.append({"old": old, "new": new, "time": ts, "log_id": e.get("logid")})
+        cont = res.get("continue")
+        if not cont:
+            return out, True, last
+        params.update(cont)
+    return out, False, last
+
+
+def user_exists(wiki_domain: str, usernames: list) -> dict:
+    """{name: True/False} for the given users on this wiki; names the wiki could not answer for
+    are left out (a failed request answers nothing)."""
+    out = {}
+    names = [canonical_username(u) for u in set(usernames) if u]
+    api_url = get_api_url(wiki_domain)
+    for i in range(0, len(names), 40):
+        try:
+            res = requests.get(api_url, params={"action": "query", "list": "users", "ususers": "|".join(names[i:i + 40]),
+                                                "format": "json", "formatversion": 2},
+                               headers={"User-Agent": USER_AGENT}, timeout=10).json()
+        except Exception:
+            continue
+        for u in res.get("query", {}).get("users", []):
+            out[canonical_username(u.get("name"))] = not u.get("missing") and not u.get("invalid")
+    return out
 
 def get_namespace_prefixes(wiki_domain: str) -> dict:
     if wiki_domain in NS_CACHE:

@@ -13,6 +13,7 @@ class SecretKeyTests(unittest.TestCase):
     def _load(self, home):
         env = {k: v for k, v in os.environ.items() if k != "SECRET_KEY"}
         env["HOME"] = home
+        env["USERPROFILE"] = home          # what expanduser reads on Windows
         with mock.patch.dict(os.environ, env, clear=True):
             return A._load_secret_key()
 
@@ -21,7 +22,8 @@ class SecretKeyTests(unittest.TestCase):
         first = self._load(home)
         self.assertEqual(self._load(home), first)
         path = os.path.join(home, ".proofsource_secret_key")
-        self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
+        if os.name == "posix":             # Windows has no Unix permission bits
+            self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
         self.assertEqual(os.listdir(home), [".proofsource_secret_key"])       # no temp leftovers
 
     def test_a_worker_that_loses_the_race_adopts_the_winners_key(self):

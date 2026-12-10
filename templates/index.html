@@ -2117,7 +2117,7 @@ const MONTHS = {
 const AUDIT_ACTIONS = ['contest_create', 'contest_approval', 'config_change', 'contest_dates_change', 'reviewers_change', 'user_exclusion',
   'page_reverted', 'page_restored', 'enroll', 'manual_submit',
   'announcement_change', 'points_change', 'book_add', 'book_edit', 'book_remove', 'review_decision', 'bulk_review',
-  'batch_revert', 'backup_export', 'backup_restore'];
+  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed'];
 
 function safeStore(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage may be unavailable */ } }
 function safeDrop(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }
@@ -3457,6 +3457,11 @@ createApp({
       const u = this.upages;
       const r = await this.api(`/api/contests/${this.active.contest.id}/user/${encodeURIComponent(u.username)}/pages?page=${page}&status=${u.status}`);
       if (!r.data.pages || this.upages !== u) return false;
+      // a renamed account: the server answers with the current name (old links keep working)
+      if (r.data.username && r.data.username !== u.username) {
+        u.username = r.data.username;
+        u.isMe = !!(this.currentUser && u.username.toLowerCase() === this.currentUser.toLowerCase());
+      }
       Object.assign(u, { total: r.data.total, page: r.data.page, summary: r.data.summary, by_book: r.data.by_book,
                          show_validation: r.data.show_validation, review_enabled: r.data.review_enabled,
                          pages: append ? u.pages.concat(r.data.pages) : r.data.pages });

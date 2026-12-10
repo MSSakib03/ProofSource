@@ -144,7 +144,7 @@ Toolforge requirement: `~/www/python/uwsgi.ini` with `buffer-size = 65535`; othe
 | Table | Model | Key fields |
 |---|---|---|
 | `contests` | `Contest` | slug, title, wiki_domain, start/end (UTC), proofread/validate/max_bonus points, jury_mode (`in_app_validate` / `accept_reject`), reject_action (`hold_batch` / `instant_revert`), admins, juries, excluded_users, approval_status, **review_enabled**, **bulk_review_enabled**, **review_assignment** (`open`/`equal`), **submission_mode** (`auto`/`enroll`/`manual`), **allow_custom_points**, announcement_en/bn, last_backup_at, sync_started_at, hub_id, delete_requested_by/at/reason, **deleted_at/by** (trash) |
-| `index_books` | `IndexBook` | contest_id, title, base_name, total_pages, custom_points, excluded_pages, is_active, optional own start/end window |
+| `index_books` | `IndexBook` | contest_id, title, base_name, total_pages, custom_points, excluded_pages, is_active, optional own start/end window, **skipped_revs** (revisions of pages that earn nothing, §5.2) |
 | `contest_pages` | `ContestPage` | contest_id, book_id, page_number, page_title, wiki_level, proofreader, validator, proofread_rev_id/time, review_status (`unproofread`/`eligible`/`pending_review`/`accepted`/`needs_fix`/`rejected`/`reverted`), **reverted_from / revert_reason / reverted_at**, reviewed_by/at, base/bonus points, jury_note, jury & user locks, **last_rev_id** (incremental sync), **assigned_to** (equal review) |
 | `hubs` | `Hub` = **Central contest** | slug, title, description, link, start/end, approval_status, proofread/validate points, custom_points_policy / bonus_policy / review_policy (`yes`/`no`/`project`), **submission_policy** (`auto`/`enroll`/`manual`/`project`), admins, announcement_en/bn, delete request fields, **deleted_at/by** (trash) |
 | `enrollments` | `Enrollment` | contest_id, username — participants who enrolled (semi-automatic submission) |
@@ -152,6 +152,8 @@ Toolforge requirement: `~/www/python/uwsgi.ini` with `buffer-size = 65535`; othe
 | `audit_logs` | `AuditLog` | append-only (ORM blocks update/delete); contest_id (no FK, survives deletion), username, action, target, old/new value, details |
 | `slug_aliases` | `SlugAlias` | old slugs keep working after a slug change (301 redirect) |
 | `oauth_logins` | `OAuthLogin` | server-side OAuth tokens |
+| `user_renames` | `UserRename` | wiki_domain, old_name, new_name, renamed_at, log_id, source (`log` / `revision`) — accounts renamed on a wiki (§5.9) |
+| `rename_scans` | `RenameScan` | wiki_domain, scanned_until, checked_at — how far each wiki's rename log has been read |
 
 On MariaDB every table is created as `utf8mb4` with the **binary** collation `utf8mb4_bin`, so text comparisons behave exactly as on SQLite (the default `*_ci` collations would merge "José" and "Jose" into one leaderboard entry). Revision ids are `BIGINT`.
 
@@ -184,7 +186,9 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 - Changing the contest/book window clears `last_rev_id`, so the next sync re-checks every page.
 - `GET /api/contests/<id>` returns **cached** data instantly; the frontend calls `POST /sync` in the background when data is stale (> 5 min).
 - **Time slices:** a sync inside a web request stops after `PROOFSOURCE_SYNC_SECONDS` and answers `partial: true` (the contest's `last_synced_at` is cleared, so it counts as stale). Books are taken oldest-synced first (`index_books.last_synced_at`) and pages already read keep their `last_rev_id`, so the next call continues instead of starting again; the frontend simply calls `/sync` until it is no longer partial. Adding or editing a book uses the same limit.
-- **Scheduled sync:** `python3 manage.py sync` syncs every approved, running contest with no time limit. Run it from a Toolforge scheduled job (§9) so leaderboards stay fresh without anyone having the page open.
+- **Pages that earn nothing** (proofread, but not inside the rules) have no row; their revision id is kept in `index_books.skipped_revs`, so their history is read again only when they are edited or the rules change (`forget_page_revs`, used by every window/exclusion change and by `rescan`).
+- **Safety:** a wiki whose namespaces could not be read, an empty listing for a book with listed pages, or a listed page without revisions makes the sync incomplete (nothing is reverted). If the bot check fails, changed pages are left for the next sync instead of being listed. Page rows are read after the wiki requests, so a review decision made meanwhile is not overwritten.
+- **Scheduled sync:** `python3 manage.py sync` syncs every approved contest that is running or ended less than 25 hours ago (the manual-submission grace period), with no time limit, and reads the rename log of every wiki first. Run it from a Toolforge scheduled job (§9) so leaderboards stay fresh without anyone having the page open.
 - **Histories:** a page's history is read to its end, 50 revisions at a time, without holding it in memory (`iter_revision_history`). A page with more than 5000 revisions is skipped and the sync reported as incomplete, rather than judged on a partial history.
 
 ### 5.2a Page lifecycle and submission modes
@@ -260,6 +264,13 @@ Every permission is checked in the backend; the UI only hides buttons. Tool admi
 - Deletion: a contest admin requests it; the tool admin executes it. A JSON backup is saved first and the audit entry remains.
 
 ---
+
+### 5.9 Renamed accounts
+A wiki shows every revision of a renamed account under the new name. ProofSource keeps one identity per person, the new name:
+- **Rename log:** `sync_user_renames(domain)` reads `list=logevents&letype=renameuser` (global renames are logged on each wiki where the account exists) incrementally from `rename_scans.scanned_until`, at most every 10 minutes per wiki, before each contest sync and from `manage.py sync` for every wiki with a contest. Each entry is stored once (`user_renames`, deduplicated by log id), oldest first, so A → B → C ends at C.
+- **Applying a rename** (`apply_user_rename`) moves the old name to the new one in all of the wiki's contests, closed and ended ones included (names only, never results): page proofreader, validator, reviewer, assignment, locks, reservations, credit notes; enrolments (merged if both names enrolled); the admin, reviewer and excluded-user lists and the `*_by` fields; the people of their central contests; tool admins and open logins. Rows written after the rename (`proofread_time` / `reviewed_at` later than the rename) stay with whoever holds the old name now. Each changed contest gets a `user_renamed` audit entry.
+- **Without the log** (not readable yet): the same proofread revision under a different name is a rename, not a takeover, when the wiki says the old account no longer exists (`_detect_renames_in_listing`, `source='revision'`). It runs before the pages are compared, so the review is kept and nothing is logged as `credit_moved`.
+- Old links `/user/<old name>` and the notice routes resolve the current name (`renamed_name`). A root tool admin from `PROOFSOURCE_SUPER_ADMINS` keeps the rights under a new name taken from a rename **log** entry (never an inferred one). A restored backup has every known rename applied again, and the central rules re-applied.
 
 ### 5.x Closing a contest
 `Contest.closed_at` / `closed_by` (POST `/api/contests/<id>/close` `{closed: bool}`, contest admins + tool admins, logged as `contest_closed` / `contest_reopened`). While closed: `sync_contest_books` / `sync_book_with_wikisource` return without touching anything, the routes that change results (books, enroll, submit, jury submit, bulk review, batch revert, restore) answer `409 contest_closed`, `locked_fields` returns `CLOSED_LOCKED_FIELDS` so the config route ignores result-changing fields, central-contest rule changes skip the project, and `manage.py rescan` skips it. Reopening clears `last_synced_at` so the next visit catches up.

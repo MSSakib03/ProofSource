@@ -19,7 +19,7 @@ from flask import Flask, abort, g, render_template, request, jsonify, session, r
 from sqlalchemy import func, case, and_, or_
 from sqlalchemy.exc import IntegrityError
 from models import (db, utcnow, Contest, IndexBook, ContestPage, OAuthLogin, AuditLog, SlugAlias, Hub, Enrollment,
-                    ToolAdmin, migrate_schema)
+                    ToolAdmin, UserRename, RenameScan, migrate_schema)
 import db_config
 import security
 from security import limiter
@@ -32,6 +32,9 @@ from wiki_engine import (
     normalize_wiki_domain,
     is_user_wiki_admin,
     identify_bot_users,
+    BotCheckFailed,
+    fetch_user_renames,
+    user_exists,
     parse_excluded_pages_spec,
     parse_excluded_pages_strict,
     get_namespace_prefixes,
@@ -240,7 +243,20 @@ TOOL_ADMIN_CACHE_SECONDS = 30   # other uWSGI workers pick up changes within thi
 def tool_admin_names() -> frozenset:
     now = time.monotonic()
     if now - _TOOL_ADMIN_CACHE["at"] > TOOL_ADMIN_CACHE_SECONDS:
-        names = frozenset(canonical_username(u) for (u,) in db.session.query(ToolAdmin.username).all())
+        names = {canonical_username(u) for (u,) in db.session.query(ToolAdmin.username).all()}
+        # A root tool admin (PROOFSOURCE_SUPER_ADMINS) who renamed their account keeps the rights under
+        # the new name. Only renames read from a wiki's rename log count (made by stewards), never
+        # inferred ones, and names are matched exactly as everywhere else.
+        frontier = set(ROOT_ADMINS)
+        for _ in range(5):
+            rows = (db.session.query(UserRename.new_name)
+                    .filter(UserRename.source == "log", UserRename.old_name.in_(sorted(frontier))).all()) if frontier else []
+            fresh = {canonical_username(n) for (n,) in rows} - names - set(ROOT_ADMINS)
+            if not fresh:
+                break
+            names |= fresh
+            frontier = fresh
+        names = frozenset(names)
         _TOOL_ADMIN_CACHE.update(at=now, names=names)
     return _TOOL_ADMIN_CACHE["names"]
 
@@ -654,6 +670,200 @@ def _drop_page(contest: Contest, p_obj, reason: str, level=None):
         p_obj.wiki_level = level
 
 
+# =====================================================================
+#  Renamed accounts: one person, one name — the new one — everywhere
+# =====================================================================
+# A wiki shows every revision of a renamed account under the new name. Without this, pages read
+# before the rename keep the old name (two leaderboard rows for one person), a page read again
+# looks as if another person had taken it over (and goes back to review), and the old name in
+# the reviewer/admin lists, enrolments, submissions, locks and assignments no longer matches the
+# person, who now logs in with the new name.
+RENAME_SCAN_SECONDS = 600                 # a wiki's rename log is read at most this often
+RENAME_LOOKBACK = timedelta(days=1)       # the first read starts this long before the wiki's first contest
+RENAME_PAGE_COLUMNS = ("validator", "assigned_to", "locked_by_jury", "reserved_by_user", "prev_proofreader",
+                       "reopened_by")
+RENAME_CONTEST_FIELDS = ("created_by", "approved_by", "delete_requested_by", "deleted_by", "closed_by")
+
+
+def _rename_in_list(raw: str, old: str, new: str):
+    """('A, B' with old -> new, changed?) for a comma/newline separated list of names."""
+    out, changed = [], False
+    for u in split_users(raw):
+        if same_user(u, old):
+            u, changed = new, True
+        if not any(same_user(u, x) for x in out):
+            out.append(u)
+    return (", ".join(out), True) if changed else (raw, False)
+
+
+def _rename_obj_fields(obj, fields, old, new) -> int:
+    n = 0
+    for f in fields:
+        if same_user(getattr(obj, f, None), old):
+            setattr(obj, f, new)
+            n += 1
+    return n
+
+
+def apply_user_rename(wiki_domain: str, old: str, new: str, when=None) -> int:
+    """Moves every stored `old` name to `new` in this wiki's contests (closed and ended ones too:
+    only the name changes, never a result), the people lists of their central contests, the tool
+    admins and open logins. Rows written after the rename are left alone: they belong to whoever
+    holds the old name now. The caller commits. Returns the number of contests changed."""
+    old, new = canonical_username(old), canonical_username(new)
+    old_l = old.lower()
+    if not old or not new or same_user(old, new):
+        return 0
+    when = when or utcnow()
+
+    def named(col):
+        return func.lower(col) == old_l
+
+    changed, hub_ids = 0, set()
+    for c in Contest.query.filter(Contest.wiki_domain == wiki_domain).all():
+        if c.hub_id:
+            hub_ids.add(c.hub_id)
+        n = _rename_obj_fields(c, RENAME_CONTEST_FIELDS, old, new)
+        for f in ("admins", "juries", "excluded_users"):
+            val, ch = _rename_in_list(getattr(c, f), old, new)
+            if ch:
+                setattr(c, f, val)
+                n += 1
+        pages = ContestPage.query.filter(ContestPage.contest_id == c.id)
+        n += pages.filter(named(ContestPage.proofreader),
+                          or_(ContestPage.proofread_time.is_(None), ContestPage.proofread_time <= when)
+                          ).update({"proofreader": new}, synchronize_session=False)
+        n += pages.filter(named(ContestPage.reviewed_by),
+                          or_(ContestPage.reviewed_at.is_(None), ContestPage.reviewed_at <= when)
+                          ).update({"reviewed_by": new}, synchronize_session=False)
+        for col in RENAME_PAGE_COLUMNS:
+            n += pages.filter(named(getattr(ContestPage, col))).update({col: new}, synchronize_session=False)
+        olds = Enrollment.query.filter(Enrollment.contest_id == c.id, named(Enrollment.username)).all()
+        if olds:
+            has_new = Enrollment.query.filter(Enrollment.contest_id == c.id,
+                                              func.lower(Enrollment.username) == new.lower()).first() is not None
+            for e in olds:
+                if has_new:
+                    db.session.delete(e)           # enrolled under both names: one enrolment is enough
+                else:
+                    e.username, has_new = new, True
+                n += 1
+        if n:
+            changed += 1
+            log_action(c.id, "user_renamed", old, old=old, new=new, username=SYNC_ACTOR)
+    for h in (Hub.query.filter(Hub.id.in_(hub_ids)).all() if hub_ids else []):
+        _rename_obj_fields(h, ("created_by", "approved_by", "delete_requested_by", "deleted_by"), old, new)
+        val, ch = _rename_in_list(h.admins, old, new)
+        if ch:
+            h.admins = val
+    for ta in ToolAdmin.query.filter(named(ToolAdmin.username)).all():
+        if ToolAdmin.query.filter(ToolAdmin.username == new).first():
+            db.session.delete(ta)
+        else:
+            ta.username = new
+        invalidate_tool_admin_cache()
+    OAuthLogin.query.filter(named(OAuthLogin.username)).update({"username": new}, synchronize_session=False)
+    db.session.flush()
+    return changed
+
+
+def record_user_rename(wiki_domain: str, old: str, new: str, when=None, log_id=None, source="log") -> bool:
+    """Stores one rename (once) and applies it. False if it was known already. The caller commits."""
+    when = when or utcnow()
+    q = UserRename.query.filter(UserRename.wiki_domain == wiki_domain)
+    if log_id is not None:
+        if q.filter(UserRename.log_id == log_id).first():
+            return False
+    elif q.filter(UserRename.old_name == canonical_username(old), UserRename.new_name == canonical_username(new)).first():
+        return False
+    db.session.add(UserRename(wiki_domain=wiki_domain, old_name=canonical_username(old), new_name=canonical_username(new),
+                              renamed_at=when, log_id=log_id, source=source))
+    apply_user_rename(wiki_domain, old, new, when)
+    return True
+
+
+def sync_user_renames(wiki_domain: str, force: bool = False) -> int:
+    """Reads the wiki's rename log since the last read (at most every RENAME_SCAN_SECONDS unless
+    forced) and applies every new rename. Returns the number of renames applied."""
+    now = utcnow()
+    scan = db.session.get(RenameScan, wiki_domain)
+    if scan and scan.checked_at and not force and now - scan.checked_at < timedelta(seconds=RENAME_SCAN_SECONDS):
+        return 0
+    if not scan:
+        first = db.session.query(func.min(Contest.created_at)).filter(Contest.wiki_domain == wiki_domain).scalar()
+        scan = RenameScan(wiki_domain=wiki_domain, scanned_until=(first or now) - RENAME_LOOKBACK)
+        db.session.add(scan)
+    since = scan.scanned_until or (now - RENAME_LOOKBACK)
+    scan.checked_at = now              # taken first, so other workers do not read the same log at once
+    db.session.commit()
+    renames, complete, last = fetch_user_renames(wiki_domain, since)
+    applied = 0
+    for r in renames:                  # oldest first, so A -> B -> C ends at C
+        applied += record_user_rename(wiki_domain, r["old"], r["new"], r["time"], r.get("log_id"), "log")
+    if renames or complete:
+        scan.scanned_until = last      # the boundary entry is read again next time; log_id keeps it once
+    db.session.commit()
+    return applied
+
+
+def renamed_name(wiki_domain: str, name: str) -> str:
+    """The current name of a possibly renamed account (old links such as /user/<old name> keep working)."""
+    cur = canonical_username(name)
+    for _ in range(10):                # follows A -> B -> C
+        r = (UserRename.query.filter(UserRename.wiki_domain == wiki_domain,
+                                     func.lower(UserRename.old_name) == cur.lower())
+             .order_by(UserRename.renamed_at.desc()).first())
+        if not r or same_user(r.new_name, cur):
+            break
+        cur = r.new_name
+    return cur
+
+
+def _detect_renames_in_listing(contest: Contest, book: IndexBook, live_map: dict) -> int:
+    """The same proofread revision now carries another name: the account was renamed (a takeover
+    would be a new revision). Confirmed with the wiki (the old account must be gone) and applied
+    before the pages are compared, so nothing looks like a change of proofreader."""
+    stored = {n: (pr, rid) for n, pr, rid in db.session.query(ContestPage.page_number, ContestPage.proofreader,
+                                                              ContestPage.proofread_rev_id)
+              .filter(ContestPage.book_id == book.id, ContestPage.proofreader.isnot(None))}
+    pairs = {}
+    for n, lp in live_map.items():
+        if lp.get("unchanged") or not lp.get("eligible") or n not in stored:
+            continue
+        old, rid = stored[n]
+        new = (lp.get("proofreader") or "").strip()
+        if new and new != "Unknown" and old and not same_user(old, new) and rid and rid == lp.get("rev_id"):
+            pairs.setdefault(old.strip().lower(), (old, new))
+    if not pairs:
+        return 0
+    exists = user_exists(contest.wiki_domain, [o for o, _ in pairs.values()])
+    done = 0
+    for old, new in pairs.values():
+        if exists.get(canonical_username(old)) is True:
+            continue                   # the old account still exists: not a rename
+        done += record_user_rename(contest.wiki_domain, old, new, utcnow(), None, "revision")
+    db.session.commit()
+    return done
+
+
+def forget_page_revs(contest_id: int = None, book_id: int = None):
+    """Makes the next sync read every page of a contest (or one book) again: the rules changed."""
+    pq, bq = ContestPage.query, IndexBook.query
+    if book_id is not None:
+        pq, bq = pq.filter(ContestPage.book_id == book_id), bq.filter(IndexBook.id == book_id)
+    else:
+        pq, bq = pq.filter(ContestPage.contest_id == contest_id), bq.filter(IndexBook.contest_id == contest_id)
+    pq.update({"last_rev_id": None}, synchronize_session=False)
+    bq.update({"skipped_revs": None}, synchronize_session=False)
+
+
+def _load_skipped_revs(book: IndexBook) -> dict:
+    try:
+        return {int(k): int(v) for k, v in json.loads(book.skipped_revs or "{}").items()}
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
 def sync_deadline():
     """time.monotonic() value at which a sync started now must stop (None = no limit)."""
     budget = app.config["SYNC_BUDGET_SECONDS"]
@@ -666,13 +876,16 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         return True
     book.title = normalize_index_title(contest.wiki_domain, book.base_name)
     start_t, end_t = book.window(contest)
-    existing_pages = {p.page_number: p for p in ContestPage.query.filter_by(book_id=book.id).all()}
-    known_revs = {} if full else {n: p.last_rev_id for n, p in existing_pages.items() if p.last_rev_id}
+    skipped = {} if full else _load_skipped_revs(book)
+    known_revs = {} if full else {n: r for n, r in db.session.query(ContestPage.page_number, ContestPage.last_rev_id)
+                                  .filter(ContestPage.book_id == book.id, ContestPage.last_rev_id.isnot(None))}
+    known_revs = {**skipped, **known_revs}
 
     live_map, complete = fetch_live_book_pages_from_wiki(
         contest.wiki_domain, book.base_name, start_t, end_t, known_revs=known_revs, deadline=deadline)
     timed_out = deadline is not None and not complete and time.monotonic() > deadline
-    if complete and not live_map and any(p.review_status in LISTED_STATUSES for p in existing_pages.values()):
+    if complete and not live_map and db.session.query(ContestPage.id).filter(
+            ContestPage.book_id == book.id, ContestPage.review_status.in_(LISTED_STATUSES)).first():
         # An empty listing for a book with listed pages is far more likely a wiki/API problem (or a
         # renamed index) than every page being deleted: never revert a whole book on it.
         complete = False
@@ -681,6 +894,9 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         cnt = fetch_index_page_count(contest.wiki_domain, book.base_name)
         if cnt > 0:
             book.total_pages = cnt
+
+    # renamed accounts first, so a page whose proofreader was only renamed is not taken for a new proofreader
+    _detect_renames_in_listing(contest, book, live_map)
 
     excluded_page_nums = parse_excluded_pages_spec(book.excluded_pages)
     excluded_usernames = excluded_user_keys(contest)
@@ -691,7 +907,12 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         if lp.get("claims") is not None and not lp.get("unchanged"):
             _apply_claims(lp, trusted)
     candidate_users = [lp["proofreader"] for lp in live_map.values() if lp.get("eligible") and lp.get("proofreader")]
-    bot_usernames = identify_bot_users(contest.wiki_domain, candidate_users)
+    try:
+        bot_usernames, bots_unknown = identify_bot_users(contest.wiki_domain, candidate_users, strict=True), False
+    except BotCheckFailed:
+        # Not known who is a bot: leave the changed pages for the next sync instead of listing a
+        # bot's pages (they would keep their revision id and never be looked at again).
+        bot_usernames, bots_unknown, complete = set(), True, False
     blocked_users = excluded_usernames.union(bot_usernames)
     book_pts = get_book_points(contest, book)
     mode = submission_mode(contest)
@@ -700,8 +921,15 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
     def auto_listed(user: str) -> bool:
         return mode == "auto" or (mode == "enroll" and user.strip().lower() in enrolled)
 
+    # Read after the slow wiki requests above, so a review decision made meanwhile is not
+    # overwritten with the state the page had when the sync started.
+    existing_pages = {p.page_number: p for p in ContestPage.query.filter_by(book_id=book.id).all()}
+    deferred = set()
     for page_num, lp in live_map.items():
         p_obj = existing_pages.get(page_num)
+        if bots_unknown and lp.get("eligible") and not lp.get("unchanged"):
+            deferred.add(page_num)
+            continue
         if lp.get("unchanged"):
             # nothing changed on the wiki; only re-apply exclusions that admins may have edited
             if p_obj and p_obj.review_status not in ('unproofread', 'reverted') and (
@@ -803,6 +1031,21 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.validator = None          # no validation credit for removed / excluded pages
                 p_obj.last_rev_id = None
 
+    # Proofread pages that earn nothing here (and so have no row) are remembered with their revision:
+    # without this their whole history is read again by every sync, and in a large contest the same
+    # early pages could use up each sync's time so that the later ones are never reached.
+    with_row = {n for (n,) in db.session.query(ContestPage.page_number).filter(ContestPage.book_id == book.id)}
+    keep = {} if complete else {n: r for n, r in skipped.items() if n not in live_map}
+    for n, lp in live_map.items():
+        if n in with_row or n in deferred:
+            continue
+        if lp.get("unchanged"):
+            if n in skipped:
+                keep[n] = skipped[n]
+        elif lp.get("rev_latest") and lp.get("level", 1) >= 3:     # below Proofread is cheap to read
+            keep[n] = lp["rev_latest"]
+    book.skipped_revs = json.dumps(keep) if keep else None
+
     if timed_out:
         contest.last_synced_at = None       # unfinished: the next request carries on from here
     else:
@@ -816,6 +1059,12 @@ def sync_contest_books(contest: Contest, full: bool = False, deadline: float = N
     With a deadline the sync stops when time is up and reports partial=True; books are taken
     oldest-synced first and pages already read are skipped next time, so repeated calls finish
     the job however large the contest is."""
+    try:
+        # names only (never results), so closed contests take renames too
+        sync_user_renames(contest.wiki_domain)
+    except Exception:
+        db.session.rollback()
+        log.exception("reading the rename log of %s failed", contest.wiki_domain)
     if contest.closed_at:
         return {"skipped": True, "reason": "closed"}   # results are final: never touched again
     now = utcnow()
@@ -1825,7 +2074,7 @@ def api_update_contest_config(cid):
     # A new window or a changed exclusion list must re-check every page: pages excluded before keep
     # their last_rev_id and would otherwise stay dropped after the exclusion is lifted.
     if window_changed or "excluded_users" in changes:
-        ContestPage.query.filter_by(contest_id=c.id).update({"last_rev_id": None}, synchronize_session=False)
+        forget_page_revs(contest_id=c.id)
         c.last_synced_at = None
     db.session.commit()
 
@@ -1944,7 +2193,7 @@ def api_update_contest_book(cid, bid):
     if recheck:
         # stored in the database (not only full=True below), so a sync cut short by the time limit
         # still re-checks the remaining pages next time instead of skipping them as unchanged
-        ContestPage.query.filter_by(book_id=book.id).update({"last_rev_id": None}, synchronize_session=False)
+        forget_page_revs(book_id=book.id)
     db.session.commit()
     try:
         sync_book_with_wikisource(c, book, full=recheck, deadline=sync_deadline())
@@ -2199,6 +2448,7 @@ def _user_pages_query(c: Contest, username: str):
 @app.route("/api/contests/<int:cid>/user/<path:username>/pages", methods=["GET"])
 def api_contest_user_pages(cid, username):
     c = live_contest(cid)
+    username = renamed_name(c.wiki_domain, username)   # a link with the old name opens the new one
     page_no = max(1, request.args.get("page", default=1, type=int))
     per = min(500, max(10, request.args.get("per", default=100, type=int)))
     status = request.args.get("status") or "all"
@@ -2323,7 +2573,7 @@ def api_user_notice_draft(cid, username):
     user, e = _notice_access(c)
     if e:
         return e
-    username = canonical_username(username)
+    username = renamed_name(c.wiki_domain, username)
     groups = pending_notice_pages(c, username)
     draft = build_notice(c, groups)
     return jsonify({"username": username, "count": len(groups["needs_fix"]) + len(groups["rejected"]),
@@ -2340,7 +2590,7 @@ def api_user_notice_send(cid, username):
     limited = rate_limit("notice", 30, 3600, user)
     if limited:
         return limited
-    username = canonical_username(username)
+    username = renamed_name(c.wiki_domain, username)
     data = json_body()
     subject = " ".join(clip(data.get("subject"), 200).split())
     text = clip(data.get("text"), LEN_TEXT).strip()
@@ -2907,7 +3157,27 @@ def api_restore(cid):
     except Exception:
         log.exception("restore failed for contest %s", c.id)
         return err("restore_failed", 500)
+    try:
+        _after_restore(c)
+    except Exception:
+        db.session.rollback()
+        log.exception("re-applying rules after the restore of contest %s failed", c.id)
     return jsonify({"success": True, **res})
+
+
+def _after_restore(c: Contest):
+    """A backup may be older than the central contest's current rules or than some account
+    renames: the central rules win again, and every rename known for the wiki is applied again."""
+    db.session.refresh(c)
+    if c.hub_id:
+        apply_central_rules(c)
+        apply_submission_mode(c)
+        _recalc_points(c)
+    for r in (UserRename.query.filter(UserRename.wiki_domain == c.wiki_domain)
+              .order_by(UserRename.renamed_at, UserRename.id).all()):
+        apply_user_rename(c.wiki_domain, r.old_name, r.new_name, r.renamed_at)
+    db.session.commit()
+    assign_pending(c, rebalance=True)
 
 
 @app.route("/api/contests/<int:cid>/audit", methods=["GET"])
@@ -3290,19 +3560,29 @@ def sync_children(h: Hub, projects: list, actor: str):
             apply_central_rules(c)
 
 
-def propagate_central(h: Hub, dates_changed: bool, points_changed: bool):
+def propagate_central(h: Hub, dates_changed: bool, points_changed: bool) -> list:
+    """Applies the central rules to every open project. Returns the projects whose review
+    assignment must be re-balanced (call assign_pending after committing)."""
+    rebalance = []
     for c in h.contests:
         if c.closed_at:
             continue        # a closed project keeps its results; it takes the new rules when reopened
-        old_mode = submission_mode(c)
+        old_mode, old_review = submission_mode(c), bool(c.review_enabled)
         apply_central_rules(c)
         if submission_mode(c) != old_mode:
             apply_submission_mode(c)
+        if bool(c.review_enabled) != old_review or submission_mode(c) != old_mode:
+            rebalance.append(c)
+        if (h.bonus_policy or 'project') == 'no':
+            # no bonus in this central contest: bonus points given before the change stop counting too
+            (ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.bonus_points != 0)
+             .update({"bonus_points": 0}, synchronize_session=False))
         if dates_changed:
-            ContestPage.query.filter_by(contest_id=c.id).update({"last_rev_id": None}, synchronize_session=False)
+            forget_page_revs(contest_id=c.id)
             c.last_synced_at = None
         if points_changed:
             _recalc_points(c)
+    return rebalance
 
 
 def _central_fields_from(data: dict, h: Hub, lock_started: bool = False):
@@ -3326,7 +3606,12 @@ def _central_fields_from(data: dict, h: Hub, lock_started: bool = False):
         else:
             h.start_time = new_start
     if data.get("end_time"):
-        h.end_time = parse_dt_in(data["end_time"])
+        new_end = parse_dt_in(data["end_time"])
+        now = utcnow()
+        if (lock_started and h.start_time and now >= h.start_time and h.end_time
+                and _minute(new_end) != _minute(h.end_time) and new_end <= now):
+            raise ValueError("end_in_past")   # same rule as a single contest: no retroactive end by a typo
+        h.end_time = new_end
     if not h.start_time or not h.end_time:
         raise ValueError("invalid_dates")
     if h.end_time <= h.start_time:
@@ -3424,10 +3709,16 @@ def api_update_central(slug):
     except ValueError as e:
         db.session.rollback()
         return err(str(e))
-    propagate_central(h, dates_changed=(old[0], old[1]) != (h.start_time, h.end_time),
-                      points_changed=(old[2], old[3]) != (h.proofread_points, h.custom_points_policy))
+    rebalance = propagate_central(h, dates_changed=(old[0], old[1]) != (h.start_time, h.end_time),
+                                  points_changed=(old[2], old[3]) != (h.proofread_points, h.custom_points_policy))
     log_action(None, "central_config", h.slug, details={k: v for k, v in data.items() if k != "projects"})
     db.session.commit()
+    for c in rebalance:
+        try:
+            assign_pending(c, rebalance=True)
+        except Exception:
+            db.session.rollback()
+            log.exception("re-balancing the review of contest %s failed", c.id)
     return jsonify({"success": True})
 
 
