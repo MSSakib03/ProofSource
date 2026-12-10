@@ -385,12 +385,12 @@
 
           <div v-show="cfgTab === 'general'">
             <label class="ps-label">{{ t('admins') }}</label>
-            <input v-model="form.admins" type="text" placeholder="User1, User2" class="ps-input" />
+            <input v-model="form.admins" type="text" :placeholder="t('phUsers')" class="ps-input" />
           </div>
 
           <div v-if="form.review_enabled" v-show="cfgTab === 'review'" class="sm:col-span-2">
             <label class="ps-label">{{ t('juries') }}</label>
-            <input v-model="form.juries" type="text" placeholder="Jury1, Jury2" class="ps-input" />
+            <input v-model="form.juries" type="text" :placeholder="t('phReviewers')" class="ps-input" />
           </div>
 
           <div v-show="cfgTab === 'rules'" class="sm:col-span-2">
@@ -1336,7 +1336,7 @@
             <p v-if="fieldErr.end_time" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.end_time) }}</p></div>
           <div><label class="ps-label">{{ t('pointsPerPage') }}</label><input v-model.number="cform.proofread_points" type="number" min="0" class="ps-input tabular-nums" /></div>
           <div><label class="ps-label">{{ t('validatePoints') }}</label><input v-model.number="cform.validate_points" type="number" min="0" class="ps-input tabular-nums" /></div>
-          <div class="sm:col-span-2"><label class="ps-label">{{ t('centralAdmins') }}</label><input v-model="cform.admins" type="text" placeholder="User1, User2" class="ps-input" /></div>
+          <div class="sm:col-span-2"><label class="ps-label">{{ t('centralAdmins') }}</label><input v-model="cform.admins" type="text" :placeholder="t('phUsers')" class="ps-input" /></div>
           <div :class="centralHasBn ? '' : 'sm:col-span-2'">
             <label class="ps-label">{{ t('announcementEn') }}</label>
             <textarea v-model="cform.announcement_en" rows="2" :placeholder="t('announcementHint')" class="ps-input text-xs"></textarea>
@@ -1583,7 +1583,7 @@
                target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-ws-cerulean dark:text-ws-nature hover:bg-slate-50 dark:hover:bg-slate-800 font-medium">
               {{ t('wikiDiff') }} ↗
             </a>
-            <button @click="nextJuryPage()" title="Alt+N" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+            <button @click="nextJuryPage()" :disabled="busy" title="Alt+N" class="disabled:opacity-50 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
               {{ t('skipNext') }} <span class="hidden sm:inline">(Alt+N)</span>
             </button>
           </div>
@@ -1815,7 +1815,7 @@
   </footer>
 
   <!-- contest configuration: compact summary to confirm before saving -->
-  <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-cfgpv-title" @keydown.esc="cfgPreview.open = false" @click.self="cfgPreview.open = false">
+  <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
       <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature shrink-0"></div>
       <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
@@ -1879,7 +1879,7 @@
   </div>
 
   <!-- message to a proofreader: prefilled, editable wikitext posted to their talk page -->
-  <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-notice-title" @keydown.esc="notice_.open = false">
+  <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-notice-title">
     <div class="ps-card max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
         <h3 id="ps-notice-title" class="ps-serif text-xl">{{ t('noticeTitle') }}</h3>
@@ -1903,22 +1903,22 @@
     </div>
   </div>
 
-  <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" @keydown.esc="confirmBox.open = false" role="dialog" aria-modal="true">
-    <div class="ps-card max-w-md w-full p-5 space-y-4 shadow-xl">
-      <h3 class="font-semibold text-sm">{{ confirmBox.title }}</h3>
+  <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
+    <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
+      <h3 id="ps-confirm-title" class="font-semibold text-sm">{{ confirmBox.title }}</h3>
       <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ confirmBox.message }}</p>
       <div class="flex justify-end gap-2">
-        <button @click="confirmBox.open = false" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-3 py-1.5">{{ t('cancel') }}</button>
-        <button @click="confirmBox.open = false; confirmBox.onYes()" class="text-xs font-semibold px-3.5 py-1.5 rounded-lg text-white" :class="confirmBox.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-ws-cerulean hover:bg-ws-dark'">{{ t('confirm') }}</button>
+        <button @click="confirmBox.open = false" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-3 min-h-[2.25rem]">{{ t('cancel') }}</button>
+        <button @click="confirmBox.open = false; confirmBox.onYes()" class="text-xs font-semibold px-3.5 min-h-[2.25rem] rounded-lg text-white" :class="confirmBox.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-ws-cerulean hover:bg-ws-dark'">{{ t('confirm') }}</button>
       </div>
     </div>
   </div>
 
-  <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" @keydown.esc="submitDlg.open = false">
+  <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-submit-title">
     <div class="ps-card max-w-2xl w-full max-h-[88vh] flex flex-col shadow-xl">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
         <div class="space-y-1 min-w-0">
-          <h3 class="ps-serif text-xl">{{ t('submitTitle') }}</h3>
+          <h3 id="ps-submit-title" class="ps-serif text-xl">{{ t('submitTitle') }}</h3>
           <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('submitHelp') }}</p>
         </div>
         <button @click="submitDlg.open = false" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('close')">✕</button>
@@ -1952,22 +1952,22 @@
     </div>
   </div>
 
-  <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-    <div class="ps-card max-w-md w-full p-5 space-y-4 shadow-xl">
-      <h3 class="font-semibold text-sm">{{ t('removeBookConfirmTitle') }}</h3>
+  <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ps-rmbook-title" @click.self="removingBook || (bookToRemove = null)">
+    <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
+      <h3 id="ps-rmbook-title" class="font-semibold text-sm">{{ t('removeBookConfirmTitle') }}</h3>
       <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ bookToRemove.title }}</p>
       <div class="space-y-2">
-        <button @click="confirmRemoveBook('keep_points')" class="w-full text-left p-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-ws-cerulean text-xs">
+        <button @click="confirmRemoveBook('keep_points')" :disabled="removingBook" class="disabled:opacity-50 w-full text-left p-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-ws-cerulean text-xs">
           <div class="font-semibold">{{ t('softRemoveTitle') }}</div>
           <div class="text-slate-500 mt-0.5">{{ t('softRemoveDesc') }}</div>
         </button>
-        <button @click="confirmRemoveBook('delete_all')" class="w-full text-left p-3 rounded-lg border border-rose-500/40 hover:bg-rose-500/10 text-xs">
+        <button @click="confirmRemoveBook('delete_all')" :disabled="removingBook" class="disabled:opacity-50 w-full text-left p-3 rounded-lg border border-rose-500/40 hover:bg-rose-500/10 text-xs">
           <div class="font-semibold text-rose-600 dark:text-rose-400">{{ t('hardRemoveTitle') }}</div>
           <div class="text-slate-500 mt-0.5">{{ t('hardRemoveDesc') }}</div>
         </button>
       </div>
       <div class="flex justify-end">
-        <button @click="bookToRemove = null" class="text-xs text-slate-500 hover:text-slate-900 px-3 py-1">{{ t('cancel') }}</button>
+        <button @click="bookToRemove = null" :disabled="removingBook" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-3 min-h-[2.25rem]">{{ t('cancel') }}</button>
       </div>
     </div>
   </div>
@@ -2122,6 +2122,24 @@ const AUDIT_ACTIONS = ['contest_create', 'contest_approval', 'config_change', 'c
 function safeStore(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage may be unavailable */ } }
 function safeDrop(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }
 function safeLoad(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+/* Contest/central data cached for instant display: at most CACHE_MAX entries (the oldest go first);
+ * if the storage is full, the other cached entries are dropped and the write is tried once more. */
+const CACHE_MAX = 12;
+function storeCache(key, val) {
+  try {
+    let idx = [];
+    try { idx = JSON.parse(localStorage.getItem('ps_cache_idx') || '[]'); } catch (e) { idx = []; }
+    if (!Array.isArray(idx)) idx = [];
+    idx = idx.filter(k => k !== key); idx.push(key);
+    while (idx.length > CACHE_MAX) localStorage.removeItem(idx.shift());
+    try { localStorage.setItem(key, val); }
+    catch (e) { idx.filter(k => k !== key).forEach(k => localStorage.removeItem(k)); idx = [key]; localStorage.setItem(key, val); }
+    localStorage.setItem('ps_cache_idx', JSON.stringify(idx));
+  } catch (e) { /* storage may be unavailable */ }
+}
+/* Every screen change takes a new number; a slow answer for a screen the user has already left
+ * compares its number and is dropped instead of pulling the user back. */
+let NAV_SEQ = 0;
 if (window.DOMPurify) {
   // Inline styles carry Wikisource formatting (centring, sizes…) and stay; positioning is dropped so
   // wiki content can never be laid over the tool's own buttons.
@@ -2156,7 +2174,7 @@ createApp({
       active: null, nowTick: Date.now(),
       contestSubTab: 'leaderboard', leaderboardLimit: 200,
       reserveBookId: '', newBookTitle: '', newBookPoints: 3, newBookExcluded: '', newBookStart: '', newBookEnd: '',
-      bookToRemove: null, wikiTableCode: '',
+      bookToRemove: null, wikiTableCode: '', reserving: false, removingBook: false,
       form: {}, formBase: {}, cfgTab: 'general', bookOpen: null, isPhone: window.innerWidth < 640, showAllProjects: false, notice_: { open: false, count: 0, subject: '', text: '', page_ids: [] }, trash: { items: [], days: 7 }, fieldErr: {}, lbCards: (window.PS_INITIAL || {}).phone_leaderboard !== false,
       bookAdd: { query: 'নির্ঘণ্ট:', suggestions: [], pending: [], points: null, start: '', end: '', seq: 0 },
       juryBookId: null, juryStatusFilter: 'pending_review', juryContributor: '',
@@ -2172,6 +2190,10 @@ createApp({
   },
   computed: {
     navKey() { return JSON.stringify(this.navSnap()); },
+    openModal() {
+      return this.confirmBox.open ? 'confirm' : this.bookToRemove ? 'removeBook' : this.submitDlg.open ? 'submit'
+        : this.notice_.open ? 'notice' : this.cfgPreview.open ? 'cfgPreview' : '';
+    },
     homeProjectOptions() {
       return [...new Set(this.contests.map(c => c.wiki_domain))].sort((a, b) => this.projectLabel(a).localeCompare(this.projectLabel(b)));
     },
@@ -2324,6 +2346,22 @@ createApp({
   },
   watch: {
     navKey() { this.navRecord(); },
+    openModal(now, before) {
+      // move the focus into a dialog when it opens (keyboard and screen-reader users land in it),
+      // and give it back to the button that opened it when the last dialog closes
+      if (now && !before) this._modalOpener = document.activeElement;
+      this.$nextTick(() => {
+        if (now) {
+          const boxes = document.querySelectorAll('[role="dialog"]');
+          const box = boxes[boxes.length - 1];
+          const el = box && box.querySelector('button:not([disabled]), input, textarea, select, [href]');
+          if (el) el.focus({ preventScroll: true });
+        } else if (this._modalOpener && document.contains(this._modalOpener)) {
+          try { this._modalOpener.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+          this._modalOpener = null;
+        }
+      });
+    },
     view(v) { window.scrollTo(0, 0); this.selectMode = false; this.selectedIds = []; if (v === 'contest') this.fitJuries(); this.fitLb(); },
     homeProject(v) {
       if (!v) { this.homeProjectPinned = false; safeDrop('ps_home_project'); }
@@ -2592,7 +2630,7 @@ createApp({
     errText(data) {
       if (!data) return this.t('err_generic');
       const code = data.error_code;
-      let msg = code && (I18N[this.lang][`err_${code}`] || I18N.en[`err_${code}`]);
+      let msg = code && ((I18N[this.lang] || {})[`err_${code}`] || I18N.en[`err_${code}`]);
       if (!msg) msg = data.error || this.t('err_generic');
       if (data.max_mb) msg = msg.replace('{max}', data.max_mb);
       if (data.invalid && data.invalid.length) msg += ': ' + data.invalid.join(', ');
@@ -2662,7 +2700,7 @@ createApp({
       }
     },
     handleRoutePop() {
-      if (window.location.pathname === '/' || window.location.pathname === '') { this.view = 'home'; this.active = null; this.central = null; this.loadContests(); }
+      if (window.location.pathname === '/' || window.location.pathname === '') { NAV_SEQ++; this.view = 'home'; this.active = null; this.central = null; this.loadContests(); }
       else return this.checkUrlRoute();
     },
 
@@ -2721,7 +2759,7 @@ createApp({
         if (!(this.central && this.central.central.slug === s.hub)) await this.openCentral(s.hub, false);
         return this.central && this.central.central.slug === s.hub;
       };
-      if (s.v === 'home') { this.view = 'home'; this.active = null; this.central = null; this.loadContests(); return; }
+      if (s.v === 'home') { NAV_SEQ++; this.view = 'home'; this.active = null; this.central = null; this.loadContests(); return; }
       if (s.v === 'contest' && s.cid) { if (await contest()) { this.view = 'contest'; this.contestSubTab = s.sub || 'leaderboard'; } return; }
       if (s.v === 'userpages' && s.cid) {
         if (!(await contest())) return;
@@ -2740,6 +2778,7 @@ createApp({
 
     // ---------- keyboard (layout independent: works with Bangla / Avro) ----------
     handleKeyShortcuts(e) {
+      if (e.key === 'Escape' && this.closeTopModal()) { e.preventDefault(); return; }
       if (this.view !== 'jury' || !this.juryPage || this.busy || this.confirmBox.open) return;
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const tg = e.target || {};
@@ -2750,6 +2789,16 @@ createApp({
       if (!action) return;
       e.preventDefault();
       if (action === 'next') this.nextJuryPage(); else this.submitJuryDecision(action);
+    },
+    /* Escape closes the top-most dialog wherever the focus is (the dialogs' own @keydown only saw it
+     * when the focus was inside them, which it usually was not). */
+    closeTopModal() {
+      if (this.confirmBox.open) { this.confirmBox.open = false; return true; }
+      if (this.bookToRemove && !this.removingBook) { this.bookToRemove = null; return true; }
+      if (this.submitDlg.open) { this.submitDlg.open = false; return true; }
+      if (this.notice_.open) { this.notice_.open = false; return true; }
+      if (this.cfgPreview.open) { this.cfgPreview.open = false; return true; }
+      return false;
     },
 
     // ---------- small UI helpers ----------
@@ -2818,7 +2867,7 @@ createApp({
     async logoutOAuth() {
       await this.api('/logout', { method: 'POST' });
       try {   // cached contest data may include admin-only fields of the previous user
-        Object.keys(localStorage).filter(k => k.startsWith('ps_contest_') || k.startsWith('ps_central_')).forEach(k => localStorage.removeItem(k));
+        Object.keys(localStorage).filter(k => k.startsWith('ps_contest_') || k.startsWith('ps_central_') || k === 'ps_cache_idx').forEach(k => localStorage.removeItem(k));
       } catch (e) { /* storage unavailable */ }
       await this.loadSession(); this.goHome();
     },
@@ -2828,6 +2877,7 @@ createApp({
       this.contestsLoaded = true;
     },
     goHome() {
+      NAV_SEQ++;
       this.view = 'home'; this.active = null; this.central = null;
       this.loadContests();
     },
@@ -2838,18 +2888,20 @@ createApp({
       if (Date.now() - (this.prefetchedAt['h' + slug] || 0) < 30000) return;
       this.prefetchedAt['h' + slug] = Date.now();
       const r = await this.api(`/api/central/${encodeURIComponent(slug)}`);
-      if (r.data.central) safeStore(this.centralKey(slug), JSON.stringify(r.data));
+      if (r.data.central) storeCache(this.centralKey(slug), JSON.stringify(r.data));
     },
     async openCentral(slug) {
+      const seq = ++NAV_SEQ;
       const cached = safeLoad(this.centralKey(slug));
       if (cached) { try { this.central = JSON.parse(cached); this.view = 'central'; } catch (e) { /* ignore */ } }
       if (!cached) this.startLoad();
       const r = await this.api(`/api/central/${encodeURIComponent(slug)}`);
-      this.endLoad();
+      if (!cached) this.endLoad();
+      if (seq !== NAV_SEQ) { if (r.data.central) storeCache(this.centralKey(slug), JSON.stringify(r.data)); return; }
       if (!r.data.central) { this.notify(this.t('err_generic'), 'error'); return; }
       if (!this.central || this.central.central.slug !== slug) { this.centralTab = 'leaderboard'; this.leaderboardLimit = 200; this.centralWikiCode = ''; }
       this.central = r.data; this.view = 'central';
-      safeStore(this.centralKey(slug), JSON.stringify(r.data));
+      storeCache(this.centralKey(slug), JSON.stringify(r.data));
     },
     blankCentral() {
       const now = new Date(), next = new Date(now.getTime() + 30 * 86400000);
@@ -3140,9 +3192,11 @@ createApp({
     applyContestData(data) {
       this.active = data;
       this.newBookPoints = data.contest.proofread_points;
-      safeStore(this.cacheKey(data.contest.id), JSON.stringify(data));
+      storeCache(this.cacheKey(data.contest.id), JSON.stringify(data));
     },
     async openContest(cid, sync = false, silent = false) {
+      const seq = silent ? NAV_SEQ : ++NAV_SEQ;
+      const prevId = this.active && this.active.contest.id;
       const cached = safeLoad(this.cacheKey(cid));
       if (cached && !silent) {
         try { this.active = JSON.parse(cached); this.view = 'contest'; } catch (e) { /* ignore */ }
@@ -3150,17 +3204,24 @@ createApp({
       if (!silent && !cached) this.startLoad();
       const r = await this.api(`/api/contests/${cid}`);
       if (!silent && !cached) this.endLoad();
-      if (!r.data.contest) { if (!this.active) this.notify(this.errText(r.data), 'error'); return; }
+      // the user went elsewhere meanwhile (another contest, Home, ...): keep only the cache
+      if (seq !== NAV_SEQ || (silent && this.active && this.active.contest.id !== cid)) {
+        if (r.data.contest) storeCache(this.cacheKey(cid), JSON.stringify(r.data));
+        return;
+      }
+      if (!r.data.contest) { if (!this.active || this.active.contest.id !== cid) this.notify(this.errText(r.data), 'error'); return; }
+      if (!silent && prevId !== cid) { this.audit.entries = []; this.audit.total = 0; this.audit.page = 1; }
       if (!silent) { this.showAllJuries = false; this.descOpen = false; this.contestSubTab = this.contestSubTab === 'audit' && !r.data.contest.is_admin ? 'leaderboard' : this.contestSubTab; this.leaderboardLimit = 200; }
       this.applyContestData(r.data);
       if (!silent) this.view = 'contest';
+      if (!silent && prevId !== cid && this.contestSubTab === 'audit') this.loadAudit(1);
       if ((sync || r.data.contest.needs_sync) && !r.data.contest.sync_running) this.backgroundSync(cid, false);
     },
     async prefetchContest(cid) {
       if (Date.now() - (this.prefetchedAt['c' + cid] || 0) < 30000) return;
       this.prefetchedAt['c' + cid] = Date.now();
       const r = await this.api(`/api/contests/${cid}`);
-      if (r.data.contest) safeStore(this.cacheKey(cid), JSON.stringify(r.data));
+      if (r.data.contest) storeCache(this.cacheKey(cid), JSON.stringify(r.data));
     },
     async refreshContest() { if (this.active) await this.openContest(this.active.contest.id, false, true); },
     async backgroundSync(cid, force) {
@@ -3234,9 +3295,11 @@ createApp({
       } else this.notify(this.errText(r.data), 'error');
     },
     async confirmRemoveBook(mode) {
-      if (!this.bookToRemove) return;
+      if (!this.bookToRemove || this.removingBook) return;
       const currentView = this.view;
+      this.removingBook = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${this.bookToRemove.id}/remove`, { method: 'POST', json: { mode } });
+      this.removingBook = false;
       this.bookToRemove = null;
       await this.refreshContest();
       if (currentView === 'edit_config') this.openEditConfig(true);
@@ -3342,6 +3405,11 @@ createApp({
 
     async reserveUnproofreadPage() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
+      if (this.reserving) return;           // a double tap would reserve two pages and open two tabs
+      this.reserving = true;
+      try { await this.reserveUnproofreadPageNow(); } finally { this.reserving = false; }
+    },
+    async reserveUnproofreadPageNow() {
       // The tab is opened during the tap itself: a window opened only after the server has answered
       // is blocked by most browsers (phones above all), and the button then seems to do nothing.
       let tab = null;
@@ -3376,19 +3444,23 @@ createApp({
       if (!username || !this.active) return;
       const isMe = this.currentUser && username.toLowerCase() === this.currentUser.toLowerCase();
       this.upages = { username, isMe, status: 'all', pages: [], total: 0, page: 1, summary: {}, by_book: {}, show_validation: false, review_enabled: true };
+      const seq = ++NAV_SEQ;
       this.startLoad();
-      await this.loadUserPages(1);
+      const ok = await this.loadUserPages(1);
       this.endLoad();
+      if (seq !== NAV_SEQ) return;
+      if (!ok) { this.notify(this.t('err_generic'), 'error'); return; }
       this.view = 'userpages';
       this.loadNotice();
     },
     async loadUserPages(page, append = false) {
       const u = this.upages;
       const r = await this.api(`/api/contests/${this.active.contest.id}/user/${encodeURIComponent(u.username)}/pages?page=${page}&status=${u.status}`);
-      if (!r.data.pages) return;
+      if (!r.data.pages || this.upages !== u) return false;
       Object.assign(u, { total: r.data.total, page: r.data.page, summary: r.data.summary, by_book: r.data.by_book,
                          show_validation: r.data.show_validation, review_enabled: r.data.review_enabled,
                          pages: append ? u.pages.concat(r.data.pages) : r.data.pages });
+      return true;
     },
 
     // ---------- audit ----------
@@ -3450,6 +3522,7 @@ createApp({
       } else this.juryPage = null;
     },
     async openJuryWorkspace(bookId = null) {
+      NAV_SEQ++;
       this.view = 'jury'; this.juryBookId = bookId || null; this.juryStatusFilter = 'pending_review'; this.juryContributor = '';
       this.juryScope = null; this.juryStats = null; this.bulk.result = null; this.juryPage = null; this.juryQueue = [];
       this.startLoad();
@@ -3486,8 +3559,11 @@ createApp({
     },
     async loadNextJuryPage(afterPage = 0, afterBook = null) {
       this.juryPrefetch = null;
+      const seq = this._jurySeq = (this._jurySeq || 0) + 1;   // only the newest request (filters change fast) may apply
       const r = await this.api(this.juryUrl({ after_page: afterPage, after_book: afterBook }));
+      if (seq !== this._jurySeq || this.view !== 'jury') return;
       if (r.status === 403 || r.data.error_code === 'review_disabled') { this.notify(this.errText(r.data), 'error'); this.juryPage = null; return; }
+      if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }   // keep the current page, do not show an empty queue
       this.setJuryData(r.data);
       this.prefetchNext();
     },
@@ -3551,11 +3627,13 @@ createApp({
     async runBulk(decision) {
       const ids = this.selectedIds.slice();
       const total = { done: 0, skipped_own: 0, unchanged: 0, failed: [] };
+      const cid = this.active.contest.id;   // fixed for the whole run, even if the user opens another contest
       this.bulk.running = true; this.bulk.progress = 0; this.bulk.result = null;
       const size = this.bulk.touchWiki ? 10 : 50;
+      try {
       for (let i = 0; i < ids.length; i += size) {
         const chunk = ids.slice(i, i + size);
-        const r = await this.api(`/api/contests/${this.active.contest.id}/bulk/review`, {
+        const r = await this.api(`/api/contests/${cid}/bulk/review`, {
           method: 'POST', json: { decision, page_ids: chunk, touch_wiki: this.bulk.touchWiki, jury_note: this.juryNote }
         });
         if (r.ok) {
@@ -3566,7 +3644,10 @@ createApp({
         }
         this.bulk.progress = Math.round(((i + chunk.length) / ids.length) * 100);
       }
-      this.bulk.running = false; this.bulk.result = total; this.selectedIds = [];
+      } finally { this.bulk.running = false; }
+      this.bulk.result = total;
+      if (!(this.active && this.active.contest.id === cid)) return;
+      this.selectedIds = [];
       await this.loadNextJuryPage(0);
       this.refreshContest();
     },

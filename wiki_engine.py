@@ -3,7 +3,7 @@ import os
 import re
 import time
 import difflib
-from datetime import datetime
+from datetime import datetime, timedelta
 import requests
 
 USER_AGENT = "ProofSource/5.0 (https://proofsource.toolforge.org; User:MS_Sakib)"
@@ -212,7 +212,7 @@ def parse_excluded_pages_spec(spec: str) -> set:
     result = set()
     if not spec:
         return result
-    cleaned = spec.replace(";", ",").replace("\n", ",")
+    cleaned = spec.replace(";", ",").replace("\n", ",").replace("\u2013", "-").replace("\u2014", "-")
     for token in cleaned.split(","):
         part = token.strip()
         if not part:
@@ -339,7 +339,8 @@ def get_namespace_prefixes(wiki_domain: str) -> dict:
         "page_ns_id": 104,
         "index_ns_id": 106,
         "all_index": ["Index", "নির্ঘণ্ট", "सूची", "Индекс", "Indice", "Livre"],
-        "all_page": ["Page", "পাতা", "पृष्ठ", "Страница", "Pagina"]
+        "all_page": ["Page", "পাতা", "पृष्ठ", "Страница", "Pagina"],
+        "resolved": False,   # True once the wiki's own siteinfo was read (the ids above are only guesses)
     }
     try:
         res = requests.get(api_url, params={
@@ -366,7 +367,9 @@ def get_namespace_prefixes(wiki_domain: str) -> dict:
                     prefixes["all_index"].append(local_name)
             elif ns_id == 6 and local_name:
                 prefixes["file"] = local_name
-        NS_CACHE[wiki_domain] = prefixes
+        if ns:
+            prefixes["resolved"] = True
+            NS_CACHE[wiki_domain] = prefixes
     except Exception:
         pass
     return prefixes
@@ -557,6 +560,9 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
       8. A revision without a <pagequality> tag (broken page markup) does not change the level.
     The result also carries `claims` so the caller can re-decide rule 4 with its own reviewer list.
     """
+    if end_time is not None and end_time.second == 0 and end_time.microsecond == 0:
+        # end times are entered to the minute: "23:59" means up to 23:59:59, not 23:59:00
+        end_time = end_time + timedelta(seconds=59)
     seen_any = False
     prev_level = 1
     prev_key = None
@@ -567,7 +573,14 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
     last_reopener = None          # who last set the page below Proofread (until the next claim)
     for rev in revisions:          # any iterable: long histories are read page by page, never held in memory
         seen_any = True
-        text = rev.get("slots", {}).get("main", {}).get("*", "") or ""
+        slot = rev.get("slots", {}).get("main", {})
+        if "texthidden" in slot or "texthidden" in rev:
+            # revision-deleted text: its level and text are unknown, so it changes neither (an
+            # empty text here would count as a text change and wrongly satisfy rule 2)
+            if parse_wiki_timestamp(rev.get("timestamp")) < start_time:
+                level_at_start = prev_level
+            continue
+        text = slot.get("*", "") or ""
         parsed = parse_proofread_page(text)
         has_tag = "<pagequality" in text
         lvl = parsed["level"] if (has_tag or prev_key is None) else prev_level
@@ -827,6 +840,10 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
     """
     api_url = get_api_url(wiki_domain)
     prefixes = get_namespace_prefixes(wiki_domain)
+    if not prefixes.get("resolved"):
+        # The Page namespace id differs between wikis (104, 102, 108, ...). Listing a guessed
+        # namespace would find nothing and look like every page had gone, so read nothing now.
+        return {}, False
     known_revs = known_revs or {}
     results = {}
     complete = True
@@ -867,6 +884,9 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                 page_num = int(parts[1])
                 revs = pdata.get("revisions", [])
                 if not revs:
+                    # revisions cut off by the API's result-size limit (rvcontinue): this page was
+                    # not read, so the listing must not be trusted to say which pages are gone
+                    complete = False
                     continue
                 rev = revs[0]
                 rev_latest = rev.get("revid")

@@ -10,6 +10,7 @@ Backup, restore and snapshot helpers for ProofSource.
     * SQLite  -> online backup API copy (OAuth tokens stripped from the copy)
     * MariaDB -> gzip'd JSON dump of every table except OAuth logins (restorable with manage.py)
 """
+import logging
 import os
 import csv
 import gzip
@@ -501,8 +502,15 @@ def maybe_auto_snapshot(engine) -> None:
         if snaps and now - os.path.getmtime(snaps[-1]) < SNAPSHOT_INTERVAL_HOURS * 3600:
             return
         lock = os.path.join(d, ".snapshot.lock")
-        if os.path.exists(lock) and now - os.path.getmtime(lock) < 900:
-            return
+        if os.path.exists(lock):
+            if now - os.path.getmtime(lock) < 900:
+                return
+            # left behind by a worker that died mid-snapshot: without removing it, O_EXCL below
+            # would fail on every later attempt and automatic snapshots would stop for good
+            try:
+                os.remove(lock)
+            except FileNotFoundError:
+                pass
         fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         try:
             snapshot_database(engine, "auto")
@@ -512,7 +520,7 @@ def maybe_auto_snapshot(engine) -> None:
     except FileExistsError:
         pass
     except Exception:
-        pass
+        logging.getLogger(__name__).exception("automatic snapshot failed")
 
 
 def list_snapshots() -> list:
