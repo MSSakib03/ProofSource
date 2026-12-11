@@ -1011,6 +1011,7 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                         "page_title": title,
                         "level": check.get("current_level", 1),
                         "eligible": False,
+                        "reason": check.get("reason"),
                         "validator": check.get("validator"),
                         "validation_time": check.get("validation_time"),
                         "claims": check.get("claims"),

@@ -2288,7 +2288,7 @@ createApp({
         let warn = '';
         if (this.contestStarted) {
           if (RISK[k]) warn = t(RISK[k]);
-          else if (k === 'end_time' && f.end_time < b.end_time) warn = t('warn_end_earlier');
+          else if (k === 'end_time') warn = t(f.end_time < b.end_time ? 'warn_end_earlier' : 'warn_end_later');
         }
         out.push({ key: k, label, from: fmt(b[k]), to: fmt(f[k]), warn });
       }

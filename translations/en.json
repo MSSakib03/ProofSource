@@ -311,7 +311,7 @@
  "warn_review_enabled": "Changes what “accepted” means for pages already reviewed.",
  "warn_assignment": "Pending pages are shared out again between the reviewers.",
  "warn_juries": "Pending pages are shared out again if the share is equal.",
- "warn_end_earlier": "Shortening a running contest: pages after the new end will no longer count.",
+ "warn_end_earlier": "Pages proofread after the new end stop counting and are kept as “outside the contest dates”. If you move the end later again, they come back with their review.",
  "err_start_locked": "The start time cannot change once the contest has started",
  "err_project_locked": "The Wikisource project cannot change once the contest has started",
  "err_book_dates_outside_contest": "A book’s dates must be inside the contest’s time frame",
@@ -567,5 +567,7 @@
  "err_server_error": "Something went wrong on the server. Please try again in a moment.",
  "phUsers": "User1, User2",
  "phReviewers": "Reviewer1, Reviewer2",
- "act_user_renamed": "User renamed"
+ "act_user_renamed": "User renamed",
+ "warn_end_later": "Pages proofread up to the new end will count, including pages proofread after the old end. The leaderboard is recalculated at the next sync.",
+ "revert_outside_window": "Outside the contest dates"
 }
