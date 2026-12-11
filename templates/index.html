@@ -840,6 +840,9 @@
           <button v-if="active.reverted && active.reverted.length" role="tab" :aria-selected="contestSubTab === 'reverted'" @click="contestSubTab = 'reverted'" :class="contestSubTab === 'reverted' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('revertedPages') }}<span class="ps-count">{{ fmtNum(active.stats.reverted_pages) }}</span>
           </button>
+          <button v-if="active.held && active.held.length" role="tab" :aria-selected="contestSubTab === 'held'" @click="contestSubTab = 'held'" :class="contestSubTab === 'held' ? 'ps-tab is-active' : 'ps-tab'">
+            {{ t('heldPages') }}<span v-if="active.held_waiting" class="ps-count">{{ fmtNum(active.held_waiting) }}</span>
+          </button>
           <button v-if="active.contest.is_admin" role="tab" :aria-selected="contestSubTab === 'audit'" @click="openAuditTab" :class="contestSubTab === 'audit' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('auditTrail') }}
           </button>
@@ -1010,6 +1013,36 @@
                 <td :data-label="t('wasStatus')" class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full border text-[0.6875rem]" :class="reviewStatusClass(r.reverted_from)">{{ statusLabel(r.reverted_from) }}</span></td>
                 <td :data-label="t('reason')" class="ps-c-text py-2.5 px-4 text-xs">{{ t('revert_' + r.reason) }}<span v-if="r.reason === 'not_proofread'" class="text-slate-500"> ({{ wikiLevelLabel(r.wiki_level) }})</span></td>
                 <td :data-label="t('when')" class="py-2.5 px-4 text-right text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ formatDateTime(r.reverted_iso) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div v-if="contestSubTab === 'held' && active.held" class="ps-card overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">{{ t('heldHelp') }}</div>
+        <div class="overflow-x-auto w-full">
+          <table class="ps-stack w-full min-w-[640px] text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
+                <th class="py-3 px-4 font-bold">{{ t('page') }}</th><th class="py-3 px-4 font-bold">{{ t('heldEarlier') }}</th>
+                <th class="py-3 px-4 font-bold">{{ t('heldReopener') }}</th><th class="py-3 px-4 font-bold">{{ t('heldDecision') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+              <tr v-for="h in active.held" :key="h.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(h.page_title) + '?action=history'" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="h.page_title">{{ h.page_title }}</a></td>
+                <td :data-label="t('heldEarlier')" class="py-2.5 px-4"><button @click="openUserPages(h.first.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.first.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.first.time) }}</span></td>
+                <td :data-label="t('heldReopener')" class="py-2.5 px-4"><button @click="openUserPages(h.second.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.second.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.second.time) }}</span></td>
+                <td :data-label="t('heldDecision')" class="py-2.5 px-4">
+                  <span v-if="h.status === 'held'" class="px-2 py-0.5 rounded-full border text-[0.6875rem]" :class="reviewStatusClass('held')">{{ t('heldStatus') }}</span>
+                  <span v-else class="text-xs font-semibold">{{ heldDecisionText(h) }}</span>
+                  <div v-if="active.can_decide_credit" class="flex flex-wrap gap-1.5 mt-1.5">
+                    <button @click="decideCredit(h, 'first')" :disabled="busy || h.decision === 'first'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldGiveTo').replace('{u}', h.first.user) }}</button>
+                    <button @click="decideCredit(h, 'second')" :disabled="busy || h.decision === 'second'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldGiveTo').replace('{u}', h.second.user) }}</button>
+                    <button @click="decideCredit(h, 'none')" :disabled="busy || h.decision === 'none'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldNoCredit') }}</button>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -2117,7 +2150,7 @@ const MONTHS = {
 const AUDIT_ACTIONS = ['contest_create', 'contest_approval', 'config_change', 'contest_dates_change', 'reviewers_change', 'user_exclusion',
   'page_reverted', 'page_restored', 'enroll', 'manual_submit',
   'announcement_change', 'points_change', 'book_add', 'book_edit', 'book_remove', 'review_decision', 'bulk_review',
-  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed'];
+  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed', 'credit_held', 'credit_decided'];
 
 function safeStore(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage may be unavailable */ } }
 function safeDrop(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }
@@ -2576,7 +2609,7 @@ createApp({
       return { accepted: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300', pending_review: 'border-amber-500/30 text-amber-700 dark:text-amber-300',
                needs_fix: 'border-orange-500/30 text-orange-700 dark:text-orange-300', rejected: 'border-rose-500/30 text-rose-700 dark:text-rose-300',
                reverted: 'border-slate-400/60 text-slate-600 dark:text-slate-400 line-through decoration-slate-400/60',
-               validated: 'border-violet-500/30 text-violet-700 dark:text-violet-300' }[st] || 'border-slate-300';
+               validated: 'border-violet-500/30 text-violet-700 dark:text-violet-300', held: 'border-sky-500/40 text-sky-700 dark:text-sky-300' }[st] || 'border-slate-300';
     },
     isExpanded(h) { return this.expanded[h.slug] !== undefined ? this.expanded[h.slug] : h.status === 'running'; },
     toggleTree(slug) { const h = this.centrals.find(x => x.slug === slug); this.expanded = { ...this.expanded, [slug]: !this.isExpanded(h) }; },
@@ -2813,12 +2846,13 @@ createApp({
       if (lvl === 2) return this.t('lvlProblematic'); return this.t('lvlUnproofread');
     },
     creditNote(p) {
-      const k = { reopened: 'creditReopened', takeover: 'creditTakeover', restored: 'creditRestored', self_reclaimed: 'creditSelfReclaimed' }[p.credit_note];
+      const k = { reopened: 'creditReopened', takeover: 'creditTakeover', restored: 'creditRestored', self_reclaimed: 'creditSelfReclaimed',
+                  decided: 'creditDecided' }[p.credit_note];
       return k ? this.t(k).replace('{a}', p.prev_proofreader || '?').replace('{x}', p.reopened_by || '?') : '';
     },
     statusLabel(st) {
       return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('rejected'),
-               reverted: this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated') }[st] || this.t('lvlUnproofread');
+               reverted: this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
     },
     toggleLang() { this.lang = this.lang === 'en' ? 'bn' : 'en'; safeStore('ws_lang', this.lang); document.documentElement.lang = this.lang; },
     toggleTheme() { this.darkMode = !this.darkMode; safeStore('ws_theme', this.darkMode ? 'dark' : 'light'); this.applyTheme(); },
@@ -3655,6 +3689,23 @@ createApp({
       this.selectedIds = [];
       await this.loadNextJuryPage(0);
       this.refreshContest();
+    },
+
+    heldDecisionText(h) {
+      if (h.decision === 'none') return this.t('heldNoCredit');
+      const who = h.decision === 'first' ? (h.first && h.first.user) : (h.second && h.second.user);
+      return this.t('heldGivenTo').replace('{u}', who || '?');
+    },
+    async decideCredit(h, choice) {
+      if (this.busy) return;
+      this.busy = true;
+      const cid = this.active.contest.id;
+      try {
+        const r = await this.api(`/api/contests/${cid}/pages/${h.id}/credit-decision`, { method: 'POST', json: { choice } });
+        if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
+        this.notify(this.t('heldSaved'), 'success');
+        if (this.active && this.active.contest.id === cid) await this.refreshContest();
+      } finally { this.busy = false; }
     },
 
     // ---------- results ----------

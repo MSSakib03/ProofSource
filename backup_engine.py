@@ -79,6 +79,7 @@ PAGE_FIELDS = [
     "page_number", "page_title", "wiki_level", "proofreader", "validator", "proofread_rev_id",
     "review_status", "reviewed_by", "base_points", "bonus_points", "jury_note", "last_rev_id",
     "reverted_from", "revert_reason", "credit_note", "prev_proofreader", "reopened_by",
+    "credit_dispute", "credit_decision",
 ]
 PAGE_DT_FIELDS = ["proofread_time", "reviewed_at", "reverted_at"]
 
@@ -144,7 +145,8 @@ def export_contest(contest, ContestPage, AuditLog, page_chunk: int = 2000, secre
     return out
 
 
-VALID_PAGE_STATUSES = {"unproofread", "eligible", "pending_review", "accepted", "needs_fix", "rejected", "reverted"}
+VALID_PAGE_STATUSES = {"unproofread", "eligible", "pending_review", "accepted", "needs_fix", "rejected", "reverted",
+                       "held"}
 
 
 def _scalar_id(v) -> bool:
