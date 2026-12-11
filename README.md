@@ -130,7 +130,10 @@ A page does **not** count when:
 
 If a reviewer or the proofreader reopened it and the next person only flips the status, nobody gets the page.
 
-**Nobody earns a page by reopening it and proofreading it again themself** — before or during the contest, reviewers and admins included. The status has to be set back by someone else. If you do it yourself, the page stays with its earlier proofreader (marked *Kept*, highlighted for reviewers) or, for a page proofread before the contest, with nobody.
+**Reopening a page and proofreading it again yourself** — before or during the contest, reviewers and admins included — never earns it by itself:
+- If someone else proofread the page during the contest and you reopen it and proofread it again inside the contest, the page is **held** in the **Awaiting decision** tab. A contest admin or reviewer (not one of the two people involved) decides who earns it: the earlier proofreader, the one who reopened it, or nobody. Until then it earns no points. The decision can be changed later and stays as long as the page history does not change the case; with review on, the page then goes through review as usual. Every hold and decision is written to the activity log.
+- If it happens only after the contest, the page stays with its earlier proofreader (marked *Kept*).
+- For a page proofread before the contest, nobody earns it.
 
 A revision without a quality tag (broken page markup) does not change the page's status.
 

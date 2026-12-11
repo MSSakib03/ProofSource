@@ -569,5 +569,20 @@
  "phReviewers": "Reviewer1, Reviewer2",
  "act_user_renamed": "User renamed",
  "warn_end_later": "Pages proofread up to the new end will count, including pages proofread after the old end. The leaderboard is recalculated at the next sync.",
- "revert_outside_window": "Outside the contest dates"
+ "revert_outside_window": "Outside the contest dates",
+ "heldPages": "Awaiting decision",
+ "heldHelp": "Someone set these pages back below Proofread and then proofread them again themself. A contest admin or reviewer decides who earns each page: the earlier proofreader, the one who reopened it, or nobody. Until then the page earns no points. The decision can be changed later; it stays as long as the page history does not change the case.",
+ "heldStatus": "Awaiting decision",
+ "heldEarlier": "Earlier proofreader",
+ "heldReopener": "Reopened and proofread again by",
+ "heldDecision": "Decision",
+ "heldGiveTo": "Give to {u}",
+ "heldGivenTo": "Given to {u}",
+ "heldNoCredit": "No credit",
+ "heldSaved": "Decision saved",
+ "creditDecided": "Decided by the contest admins ({x} had reopened it and proofread it again)",
+ "revert_no_credit": "Admins decided: no credit",
+ "act_credit_held": "Page held for a decision",
+ "act_credit_decided": "Credit decided",
+ "err_no_dispute": "This page has nothing to decide"
 }

@@ -581,7 +581,16 @@ def live_hub(slug: str) -> Hub:
 #   pending_review, accepted, needs_fix, rejected      listed in the contest
 #   reverted        was listed, then stopped qualifying (e.g. set back to "Not proofread" on the
 #                   wiki): kept and logged forever, 0 points, never reviewed
+#   held            someone reopened the page and proofread it again themself: waits for the contest
+#                   admins/reviewers to decide who earns it (or nobody); 0 points, never reviewed
 LISTED_STATUSES = ('pending_review', 'accepted', 'needs_fix', 'rejected')
+HELD = 'held'
+NO_CREDIT = "no_credit"             # revert reason: the admins decided that nobody earns the page
+# Version of the counting rules. Raise it whenever a change to wiki_engine's rules can decide a page
+# differently: on its next sync every open contest then checks all its pages again (pages that did
+# not change on the wiki are otherwise never looked at again and would keep the old decision).
+#   1: re-proofread pages go to the last proofreader; self-reopened pages are held for a decision
+RULES_VERSION = 1
 SUBMISSION_MODES = ('auto', 'enroll', 'manual')
 SYNC_ACTOR = "ProofSource (sync)"
 SYNC_LOCK_SECONDS = 600              # a sync that died keeps its lock no longer than this
@@ -621,7 +630,8 @@ def _apply_claims(lp: dict, trusted: set):
     res = wiki_engine.resolve_claims(lp["claims"], lp.get("level", 1), trusted)
     lp["eligible"] = res["eligible"]
     lp["reason"] = res.get("reason")
-    for k in ("proofreader", "rev_id", "proofread_time", "credit_note", "prev_proofreader", "reopened_by"):
+    for k in ("proofreader", "rev_id", "proofread_time", "credit_note", "prev_proofreader", "reopened_by",
+              "needs_decision", "dispute"):
         lp[k] = res.get(k)
 
 
@@ -647,7 +657,7 @@ OUTSIDE_WINDOW = "outside_window"   # revert reason: proofread only after the (m
 def _drop_page(contest: Contest, p_obj, reason: str, level=None):
     """A page stopped qualifying. Listed pages are never removed: they become 'reverted' (0 points,
     out of review) and the change is logged. Unsubmitted ('eligible') pages simply go away."""
-    if p_obj.review_status in LISTED_STATUSES:
+    if p_obj.review_status in LISTED_STATUSES + (HELD,):
         old = p_obj.review_status
         p_obj.reverted_from = old
         p_obj.revert_reason = reason
@@ -877,6 +887,68 @@ def sync_deadline():
     return time.monotonic() + budget if budget > 0 else None
 
 
+def _dispute_of(p_obj) -> dict:
+    try:
+        d = json.loads(p_obj.credit_dispute or "null")
+        return d if isinstance(d, dict) and isinstance(d.get("second"), dict) else None
+    except (ValueError, TypeError):
+        return None
+
+
+def _dispute_pick(d: dict, choice: str):
+    """The claim the admins chose: {user, rev, time}, or None (nobody)."""
+    return d.get("first") if choice == "first" else d.get("second") if choice == "second" else None
+
+
+def _apply_dispute(contest: Contest, book: IndexBook, p_obj, lp: dict, book_pts: int):
+    """A page someone reopened and proofread again themself (wiki_engine rule 7). Without a decision
+    for this very dispute it is held; with one, `lp` is changed to the chosen claim (or to no credit)
+    and the caller carries on as usual. Returns (p_obj, held)."""
+    d = lp["dispute"]
+    key = f"{(d.get('first') or {}).get('rev') or ''}|{d['second'].get('rev') or ''}"
+    stored = _dispute_of(p_obj) if p_obj else None
+    if p_obj and p_obj.credit_decision and stored and stored.get("key") == key:
+        pick = _dispute_pick(d, p_obj.credit_decision)
+        if not pick:
+            lp["eligible"], lp["reason"] = False, NO_CREDIT
+        else:
+            lp.update(proofreader=pick["user"], rev_id=pick["rev"],
+                      proofread_time=datetime.fromisoformat(pick["time"]) if pick.get("time") else None)
+        lp["decided"] = True
+        lp["credit_note"] = "decided"
+        return p_obj, False
+    when = lp.get("proofread_time") or utcnow()
+    if not p_obj:
+        p_obj = ContestPage(contest_id=contest.id, book_id=book.id, page_number=lp["page_number"],
+                            page_title=lp["page_title"], review_status=HELD, bonus_points=0)
+        db.session.add(p_obj)
+        log_action(contest.id, "credit_held", lp["page_title"], new=HELD,
+                   details={"first": (d.get("first") or {}).get("user"), "second": d["second"].get("user")},
+                   username=SYNC_ACTOR)
+    elif p_obj.review_status != HELD or not stored or stored.get("key") != key:
+        log_action(contest.id, "credit_held", p_obj.page_title, old=p_obj.review_status, new=HELD,
+                   details={"first": (d.get("first") or {}).get("user"), "second": d["second"].get("user")},
+                   username=SYNC_ACTOR)
+        p_obj.review_status = HELD
+        p_obj.reviewed_by = p_obj.reviewed_at = p_obj.jury_note = None
+        p_obj.bonus_points = 0
+        p_obj.locked_by_jury = p_obj.jury_lock_expires = None
+        p_obj.assigned_to = None
+        _clear_revert(p_obj)
+    p_obj.page_title, p_obj.wiki_level = lp["page_title"], lp["level"]
+    p_obj.proofreader = (lp.get("proofreader") or "").strip()
+    p_obj.proofread_rev_id, p_obj.proofread_time = lp.get("rev_id"), when
+    p_obj.base_points = book_pts
+    p_obj.validator = lp.get("validator") or None
+    p_obj.credit_note = lp.get("credit_note") or None
+    p_obj.prev_proofreader = lp.get("prev_proofreader")
+    p_obj.reopened_by = lp.get("reopened_by")
+    p_obj.credit_dispute = json.dumps({"key": key, **d}, ensure_ascii=False)
+    p_obj.credit_decision = None
+    p_obj.last_rev_id = lp.get("rev_latest")
+    return p_obj, True
+
+
 def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = False, deadline: float = None) -> bool:
     """Returns True if the wiki data was complete. All changes are committed at once."""
     if not book.is_active or contest.closed_at:
@@ -946,6 +1018,11 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.validator = None          # excluded pages earn no validation points either
             continue
 
+        is_excluded = page_num in excluded_page_nums or (lp.get("proofreader") or "").strip().lower() in blocked_users
+        if lp.get("needs_decision") and lp.get("eligible") and not is_excluded and lp["level"] in (3, 4):
+            p_obj, held = _apply_dispute(contest, book, p_obj, lp, book_pts)
+            if held:
+                continue
         proofreader_name = (lp.get("proofreader") or "").strip()
         is_excluded = page_num in excluded_page_nums or proofreader_name.lower() in blocked_users
 
@@ -965,7 +1042,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.wiki_level = lp["level"]
                 p_obj.proofread_rev_id = lp.get("rev_id")
                 moved = p_obj.proofreader and not same_user(p_obj.proofreader, proofreader_name) \
-                    and p_obj.review_status in LISTED_STATUSES + ('eligible', 'reverted')
+                    and p_obj.review_status in LISTED_STATUSES + ('eligible', 'reverted', HELD)
                 if moved:
                     log_action(contest.id, "credit_moved", p_obj.page_title, old=p_obj.proofreader, new=proofreader_name,
                                details={"note": lp.get("credit_note") or "", "reopened_by": lp.get("reopened_by")},
@@ -998,6 +1075,13 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                                username=SYNC_ACTOR)
                     p_obj.review_status, p_obj.base_points = back, book_pts
                     _clear_revert(p_obj)
+                elif p_obj.review_status == HELD:
+                    # nothing to decide any more (e.g. someone else proofread it since): listed as usual
+                    p_obj.proofread_time = when
+                    if auto_listed(proofreader_name):
+                        _list_page(p_obj, book_pts)
+                    else:
+                        p_obj.review_status, p_obj.base_points = 'eligible', 0
                 elif p_obj.review_status == 'reverted':
                     # proofread again after a revert: back into the contest, reviewed afresh
                     log_action(contest.id, "page_restored", p_obj.page_title, old="reverted", new="pending_review",
@@ -1014,10 +1098,13 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
             p_obj.prev_proofreader = lp.get("prev_proofreader")
             p_obj.reopened_by = lp.get("reopened_by")
             p_obj.last_rev_id = lp.get("rev_latest")
+            if not lp.get("decided"):
+                p_obj.credit_dispute = p_obj.credit_decision = None
         else:
             level = lp.get("level", 1)
             if p_obj:
                 reason = ("excluded" if is_excluded else "not_proofread" if level < 3
+                          else NO_CREDIT if lp.get("reason") == NO_CREDIT
                           else OUTSIDE_WINDOW if lp.get("reason") == "first_proofread_outside_window" else "ineligible")
                 _drop_page(contest, p_obj, reason, level)
             # Validation-only credit: no proofread credit in this contest (e.g. the page was proofread
@@ -1099,6 +1186,12 @@ def sync_contest_books(contest: Contest, full: bool = False, deadline: float = N
         return {"skipped": True, "reason": "sync_in_progress"}
     complete, partial = True, False
     try:
+        if (contest.rules_version or 0) < RULES_VERSION:
+            # the counting rules changed since these pages were decided: read every page again once
+            # (a large contest finishes this over several time-sliced syncs, as usual)
+            forget_page_revs(contest_id=contest.id)
+            contest.rules_version = RULES_VERSION
+            db.session.commit()
         books = sorted((b for b in contest.books if b.is_active), key=lambda b: (b.last_synced_at or datetime.min, b.id))
         for book in books:
             if deadline is not None and time.monotonic() > deadline:
@@ -1727,6 +1820,7 @@ def api_create_contest():
         admins_raw = f"{current_user}, {admins_raw}".strip(", ")
 
     c = Contest(
+        rules_version=RULES_VERSION,
         slug=generate_unique_slug(data.get("slug", "")),
         title=clip(data["title"], LEN_TITLE),
         description=clip(data.get("description"), LEN_TEXT),
@@ -1835,6 +1929,9 @@ def contest_payload(c: Contest, current_user):
         "wiki_level": p.wiki_level, "reverted_iso": iso(p.reverted_at)}
         for p in ContestPage.query.filter_by(contest_id=c.id, review_status='reverted')
                                   .order_by(ContestPage.reverted_at.desc(), ContestPage.id.desc()).limit(500).all()]
+    held = [_held_row(p, titles) for p in ContestPage.query.filter(
+        ContestPage.contest_id == c.id, ContestPage.credit_dispute.isnot(None))
+        .order_by(ContestPage.book_id, ContestPage.page_number).limit(500).all() if _dispute_of(p)]
     enrolled = []
     if mode == "enroll":
         enrolled = [{"username": e.username, "iso": iso(e.created_at)}
@@ -1895,6 +1992,9 @@ def contest_payload(c: Contest, current_user):
             "validated_pages": sum(r["validated"] for r in leaderboard),
         },
         "reverted": reverted,
+        "held": held,
+        "held_waiting": sum(1 for h in held if h["status"] == HELD),
+        "can_decide_credit": bool(is_jry and not c.closed_at),
         "enrolled": enrolled,
         "books": books_data,
         "leaderboard": leaderboard,
@@ -2898,6 +2998,58 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
     return wiki_result
 
 
+def _held_row(p, titles: dict) -> dict:
+    d = _dispute_of(p) or {}
+    return {"id": p.id, "page_title": p.page_title, "book_title": titles.get(p.book_id, ""),
+            "page_number": p.page_number, "status": p.review_status, "proofreader": p.proofreader,
+            "first": d.get("first"), "second": d.get("second"), "decision": p.credit_decision,
+            "reason": p.revert_reason}
+
+
+@app.route("/api/contests/<int:cid>/pages/<int:pid>/credit-decision", methods=["POST"])
+def api_credit_decision(cid, pid):
+    """A held page (someone reopened it and proofread it again themself): a contest admin or
+    reviewer decides who earns it — the earlier proofreader ('first'), the one who reopened it
+    ('second'), or nobody ('none'). Can be changed later; the sync keeps it while the page's
+    history gives the same dispute."""
+    c = live_contest(cid)
+    if c.closed_at:
+        return err("contest_closed", 409)
+    user = get_current_user()
+    if not is_reviewer(c, user):
+        return err("unauthorized", 403)
+    page = ContestPage.query.filter_by(id=pid, contest_id=cid).first_or_404()
+    d = _dispute_of(page)
+    if not d:
+        return err("no_dispute")
+    choice = json_body().get("choice")
+    if choice not in ("first", "second", "none") or (choice == "first" and not d.get("first")):
+        return err("invalid_decision")
+    if any(x and same_user(user, x.get("user")) for x in (d.get("first"), d.get("second"))):
+        return err("own_page_review")          # nobody decides a dispute they are part of
+    old_user, old_status = page.proofreader, page.review_status
+    if choice == "none":
+        _drop_page(c, page, NO_CREDIT)
+    else:
+        pick = _dispute_pick(d, choice)
+        page.proofreader = pick["user"]
+        page.proofread_rev_id = pick.get("rev")
+        page.proofread_time = datetime.fromisoformat(pick["time"]) if pick.get("time") else page.proofread_time
+        page.credit_note = "decided"
+        _list_page(page, get_book_points(c, page.book))   # who earns it is settled; review goes on as usual
+    page.credit_decision = choice
+    log_action(cid, "credit_decided", page.page_title, old=old_user, new=page.proofreader if choice != "none" else "",
+               details={"choice": choice, "from": old_status,
+                        "first": (d.get("first") or {}).get("user"), "second": d["second"].get("user")},
+               username=user)
+    db.session.commit()
+    try:
+        assign_pending(c)
+    except Exception:
+        db.session.rollback()
+    return jsonify({"success": True, "page": _held_row(page, {b.id: b.title for b in c.books})})
+
+
 @app.route("/api/contests/<int:cid>/jury/submit", methods=["POST"])
 def api_jury_submit(cid):
     c = live_contest(cid)
@@ -3193,6 +3345,7 @@ def _after_restore(c: Contest):
     for r in (UserRename.query.filter(UserRename.wiki_domain == c.wiki_domain)
               .order_by(UserRename.renamed_at, UserRename.id).all()):
         apply_user_rename(c.wiki_domain, r.old_name, r.new_name, r.renamed_at)
+    c.rules_version = None      # the backup may have been decided by older rules: check all pages again
     db.session.commit()
     assign_pending(c, rebalance=True)
 
@@ -3562,7 +3715,7 @@ def sync_children(h: Hub, projects: list, actor: str):
         admins = p["admins"] or h.created_by
         if not c:
             lang = dom.split(".")[0] if dom.count(".") >= 2 else "mul"
-            c = Contest(slug=generate_unique_slug(f"{h.slug}-{lang}"), title=h.title, description=h.description or "",
+            c = Contest(rules_version=RULES_VERSION, slug=generate_unique_slug(f"{h.slug}-{lang}"), title=h.title, description=h.description or "",
                         wiki_domain=dom, start_time=h.start_time, end_time=h.end_time, created_by=actor,
                         admins=admins, juries=admins, hub_id=h.id, approval_status=h.approval_status,
                         approved_by=h.approved_by, last_synced_at=None)

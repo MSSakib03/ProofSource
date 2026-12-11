@@ -57,5 +57,6 @@ class DeliveryTests(Base):
         # was 355 KB with the table inside the template; +2 KB for the Validated leaderboard column,
         # +1 KB for the re-proofread credit notes (en + bn), +5.5 KB for closing a contest (en + bn),
         # +4.5 KB for the navigation/bulk-review race guards, dialog focus and the bounded cache,
-        # +2 KB for the end-date warnings and the "outside the contest dates" reason (en + bn)
-        self.assertLess(len(self.c.get("/").data), 377_000)
+        # +2 KB for the end-date warnings and the "outside the contest dates" reason (en + bn),
+        # +7 KB for the "Awaiting decision" tab (self-reopened pages) and its texts (en + bn)
+        self.assertLess(len(self.c.get("/").data), 385_000)

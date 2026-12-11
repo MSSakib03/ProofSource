@@ -98,6 +98,9 @@ class Contest(db.Model):
     # --- v12: closed = results are final; nothing (sync, reviews, settings) changes them ---
     closed_at = db.Column(db.DateTime, nullable=True)
     closed_by = db.Column(db.String(100), nullable=True)
+    # Version of the counting rules the stored page decisions were made with (app.RULES_VERSION).
+    # When the rules change, every page of an open contest is checked again once.
+    rules_version = db.Column(db.Integer, nullable=True)
     # --- v8: how eligible pages enter the contest ---
     #   auto   = every eligible page is listed automatically (original behaviour)
     #   enroll = semi-automatic: only pages of participants who enrolled are listed automatically
@@ -196,6 +199,11 @@ class ContestPage(db.Model):
     credit_note = db.Column(db.String(20), nullable=True)       # reopened | takeover | restored
     prev_proofreader = db.Column(db.String(100), nullable=True) # the other proofreader involved
     reopened_by = db.Column(db.String(100), nullable=True)      # who set it below Proofread
+    # A page someone reopened and proofread again themself is held ('held') for the admins/reviewers:
+    # credit_dispute = JSON {"key", "first": {user, rev, time} | null, "second": {...}},
+    # credit_decision = 'first' | 'second' | 'none' once decided (kept while the dispute is the same).
+    credit_dispute = db.Column(db.Text, nullable=True)
+    credit_decision = db.Column(db.String(10), nullable=True)
     # --- v10: the proofreader was told on their talk page that this page needs a fix / was not accepted ---
     notified_at = db.Column(db.DateTime, nullable=True)
 

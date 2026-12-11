@@ -620,10 +620,12 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
          from Proofread (3) to Validated (4) must happen inside the window, by someone other than
          the proofreader of the moment, and the page must still be Validated now (checked by the
          caller). It counts even when the page was proofread before the contest.
-      7. Nobody earns a page by reopening it and proofreading it again themself (always, before or
-         during the contest): a claim whose proofreader is the person who set the page below
-         Proofread is not a new claim. The page stays with the earlier proofreader, if any
-         ("self_reclaimed"); otherwise nobody earns it.
+      7. A claim whose proofreader is the person who set the page below Proofread (reopening a page
+         and proofreading it again yourself) is not a new claim. If the page was earned in the contest
+         by someone else and that claim was also made inside the window, the page is held for the
+         contest admins/reviewers to decide (`needs_decision`): the earlier proofreader, the one who
+         reopened it, or nobody. Otherwise the page stays with the earlier proofreader
+         ("self_reclaimed"), or nobody earns it (e.g. reopening a page proofread before the contest).
       8. A revision without a <pagequality> tag (broken page markup) does not change the level.
     The result also carries `claims` so the caller can re-decide rule 4 with its own reviewer list.
     """
@@ -712,6 +714,21 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
     return out
 
 
+def _claim_time(c):
+    t = c.get("proofread_time")
+    return t if isinstance(t, datetime) or t is None else datetime.fromisoformat(t)
+
+
+def _claim_credit(c) -> dict:
+    return {"proofreader": c["proofreader"], "proofread_time": _claim_time(c), "rev_id": c["rev_id"]}
+
+
+def _claim_ref(c) -> dict:
+    """A claim as stored with a held page (JSON-safe)."""
+    t = _claim_time(c)
+    return {"user": c["proofreader"], "rev": c["rev_id"], "time": t.isoformat() if t else None}
+
+
 def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
     """Decides who gets proofread credit from the page's claims (see analyze_page_history).
     `trusted`: lower-case names of the contest's reviewers/admins, whose reopenings are expected.
@@ -732,12 +749,14 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
         if c.get("opened_by") and _same(c["opened_by"], c["proofreader"]):
             if effective:
                 effective[-1] = {**effective[-1], "reopened_by": c["reopened_by"],
-                                 "self_reclaim": c["proofreader"]}
+                                 "self_reclaim": c["proofreader"], "self_reclaim_claim": c}
             continue
         effective.append(c)
     claims = effective
 
     if not claims:
+        # e.g. a page proofread before the contest, reopened and proofread again by the same person:
+        # nothing done in the contest to earn
         return {"eligible": False, "reason": "self_reopened" if had_claims else "never_proofread"}
     if not claims[0]["in_window"]:
         return {"eligible": False, "reason": "first_proofread_outside_window"}
@@ -760,7 +779,14 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
     credited = claims[i]
     prev = None
     if not note and credited.get("self_reclaim") and not _same(credited["self_reclaim"], credited["proofreader"]):
-        # someone reopened this page and proofread it again themself: it stays with this proofreader
+        # someone reopened this page and proofread it again themself: it stays with this proofreader,
+        # unless that happened inside the contest: then the admins decide who earns it
+        again = credited.get("self_reclaim_claim")
+        if again and again["in_window"]:
+            return {**_claim_credit(credited), "eligible": True, "credit_note": "self_reclaimed",
+                    "prev_proofreader": credited["self_reclaim"], "reopened_by": credited["self_reclaim"],
+                    "needs_decision": True,
+                    "dispute": {"first": _claim_ref(credited), "second": _claim_ref(again)}}
         return {
             "eligible": True, "proofreader": credited["proofreader"],
             "proofread_time": credited["proofread_time"] if isinstance(credited["proofread_time"], datetime)
