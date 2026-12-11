@@ -212,14 +212,14 @@ class CentralNoticeTests(Base):
 
 
 class StartedGuardTests(Base):
-    def test_slug_is_locked_and_the_end_cannot_move_into_the_past(self):
+    def test_slug_is_locked_and_the_end_can_move_either_way(self):
         cid = self.make_contest()
         r = self.c.post(f"/api/contests/{cid}/config", json={"slug": "other"})
         self.assertEqual(r.json["error_code"], "slug_locked")
         r = self.c.post(f"/api/contests/{cid}/config", json={"slug": "test"})            # the form sends the same slug back
         self.assertTrue(r.json["success"], r.json)
         r = self.c.post(f"/api/contests/{cid}/config", json={"end_time": _fmt(utcnow() - timedelta(hours=1))})
-        self.assertEqual(r.json["error_code"], "end_in_past")
+        self.assertTrue(r.json["success"], r.json)              # the admin may end it earlier, even in the past
         r = self.c.post(f"/api/contests/{cid}/config", json={"end_time": _fmt(utcnow() + timedelta(days=1))})
         self.assertTrue(r.json["success"], r.json)
 

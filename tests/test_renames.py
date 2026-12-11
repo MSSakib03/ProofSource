@@ -291,11 +291,13 @@ class RemainingFixTests(RenameBase):
         with A.app.app_context():
             self.assertEqual(page_by_number(cid, 1).bonus_points, 0)
 
-    def test_central_end_cannot_move_into_the_past(self):
-        self._central_child()
-        past = (utcnow() - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
-        r = self.c.post("/api/central/hub1/config", json={"end_time": past}).json
-        self.assertEqual(r.get("error_code"), "end_in_past")
+    def test_central_end_can_move_into_the_past_and_reaches_the_projects(self):
+        cid = self._central_child()
+        past = (utcnow() - timedelta(hours=1)).replace(second=0, microsecond=0)
+        r = self.c.post("/api/central/hub1/config", json={"end_time": past.strftime("%Y-%m-%dT%H:%M")}).json
+        self.assertTrue(r["success"], r)
+        with A.app.app_context():
+            self.assertEqual(db.session.get(Contest, cid).end_time, past)
 
     def _central_child(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1)})

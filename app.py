@@ -620,6 +620,7 @@ def _apply_claims(lp: dict, trusted: set):
     """Re-decides proofread credit for one synced page (see wiki_engine.resolve_claims)."""
     res = wiki_engine.resolve_claims(lp["claims"], lp.get("level", 1), trusted)
     lp["eligible"] = res["eligible"]
+    lp["reason"] = res.get("reason")
     for k in ("proofreader", "rev_id", "proofread_time", "credit_note", "prev_proofreader", "reopened_by"):
         lp[k] = res.get(k)
 
@@ -640,6 +641,9 @@ def _list_page(p_obj, points: int):
     _clear_revert(p_obj)
 
 
+OUTSIDE_WINDOW = "outside_window"   # revert reason: proofread only after the (moved) end of the contest
+
+
 def _drop_page(contest: Contest, p_obj, reason: str, level=None):
     """A page stopped qualifying. Listed pages are never removed: they become 'reverted' (0 points,
     out of review) and the change is logged. Unsubmitted ('eligible') pages simply go away."""
@@ -650,7 +654,10 @@ def _drop_page(contest: Contest, p_obj, reason: str, level=None):
         p_obj.reverted_at = utcnow()
         p_obj.review_status = 'reverted'
         p_obj.base_points = 0
-        p_obj.bonus_points = 0
+        if reason != OUTSIDE_WINDOW:
+            # (a page that only fell outside new dates keeps its bonus for when the dates move back;
+            # reverted pages count nothing either way)
+            p_obj.bonus_points = 0
         p_obj.locked_by_jury = None
         p_obj.jury_lock_expires = None
         p_obj.assigned_to = None
@@ -953,6 +960,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     base_points=book_pts if auto_listed(proofreader_name) else 0)
                 db.session.add(p_obj)
             else:
+                old_rev_id = p_obj.proofread_rev_id
                 p_obj.page_title = lp["page_title"]
                 p_obj.wiki_level = lp["level"]
                 p_obj.proofread_rev_id = lp.get("rev_id")
@@ -980,6 +988,16 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                         _list_page(p_obj, book_pts)
                     else:
                         p_obj.review_status, p_obj.base_points = 'eligible', 0
+                elif p_obj.review_status == 'reverted' and p_obj.revert_reason == OUTSIDE_WINDOW and not moved \
+                        and p_obj.reverted_from in LISTED_STATUSES and old_rev_id and old_rev_id == lp.get("rev_id"):
+                    # the contest dates moved back over this page and it is the same proofread revision:
+                    # it returns with the review decision it had, nothing to review again
+                    back = p_obj.reverted_from
+                    log_action(contest.id, "page_restored", p_obj.page_title, old="reverted", new=back,
+                               details={"proofreader": proofreader_name, "reason": "dates_changed"},
+                               username=SYNC_ACTOR)
+                    p_obj.review_status, p_obj.base_points = back, book_pts
+                    _clear_revert(p_obj)
                 elif p_obj.review_status == 'reverted':
                     # proofread again after a revert: back into the contest, reviewed afresh
                     log_action(contest.id, "page_restored", p_obj.page_title, old="reverted", new="pending_review",
@@ -999,7 +1017,8 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         else:
             level = lp.get("level", 1)
             if p_obj:
-                reason = "excluded" if is_excluded else ("not_proofread" if level < 3 else "ineligible")
+                reason = ("excluded" if is_excluded else "not_proofread" if level < 3
+                          else OUTSIDE_WINDOW if lp.get("reason") == "first_proofread_outside_window" else "ineligible")
                 _drop_page(contest, p_obj, reason, level)
             # Validation-only credit: no proofread credit in this contest (e.g. the page was proofread
             # before the contest, or by an excluded user), but someone validated it inside the window.
@@ -2003,8 +2022,6 @@ def api_update_contest_config(cid):
     new_slug = re.sub(r'[^a-zA-Z0-9_-]', '', str(data.get("slug") or "").strip()).lower()[:60]
     if started and new_slug and new_slug != c.slug:
         return err("slug_locked")             # shared links must keep pointing at the same address
-    if started and _minute(new_end) != _minute(c.end_time) and new_end <= utcnow():
-        return err("end_in_past")             # a running contest cannot be ended retroactively by a typo
     if new_slug and new_slug != c.slug:
         clash = (Contest.query.filter(Contest.slug == new_slug, Contest.id != c.id).first()
                  or SlugAlias.query.filter(SlugAlias.old_slug == new_slug, SlugAlias.contest_id != c.id).first())
@@ -3606,12 +3623,9 @@ def _central_fields_from(data: dict, h: Hub, lock_started: bool = False):
         else:
             h.start_time = new_start
     if data.get("end_time"):
-        new_end = parse_dt_in(data["end_time"])
-        now = utcnow()
-        if (lock_started and h.start_time and now >= h.start_time and h.end_time
-                and _minute(new_end) != _minute(h.end_time) and new_end <= now):
-            raise ValueError("end_in_past")   # same rule as a single contest: no retroactive end by a typo
-        h.end_time = new_end
+        # the end may move either way, also into the past or after the contest ended: the next sync
+        # counts the pages again for the new dates (see _drop_page / outside_window)
+        h.end_time = parse_dt_in(data["end_time"])
     if not h.start_time or not h.end_time:
         raise ValueError("invalid_dates")
     if h.end_time <= h.start_time:

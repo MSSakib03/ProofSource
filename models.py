@@ -148,7 +148,11 @@ class IndexBook(db.Model):
     pages = db.relationship('ContestPage', backref='book', cascade="all, delete-orphan", lazy=True)
 
     def window(self, contest):
-        return (self.start_time or contest.start_time, self.end_time or contest.end_time)
+        """The book's own dates, kept inside the contest's: when the contest end moves before a
+        book's own end, the contest end wins."""
+        start = max(self.start_time, contest.start_time) if self.start_time else contest.start_time
+        end = min(self.end_time, contest.end_time) if self.end_time else contest.end_time
+        return start, end
 
 
 class ContestPage(db.Model):
