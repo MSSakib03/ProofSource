@@ -8,7 +8,7 @@
   <meta name="color-scheme" content="light" />
   <meta name="theme-color" content="#ffffff" id="ps-theme-color" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="{{ asset_url('favicon.svg') }}" />
   <!-- Every asset is served by the tool itself: no third-party CDN ever sees a visitor. -->
   <link rel="stylesheet" href="{{ asset_url('css/app.css') }}" />
   <script nonce="{{ csp_nonce() }}">
@@ -699,7 +699,7 @@
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
             {{ t('centralContest') }}: {{ active.contest.hub_title }}
           </a>
-          <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
+          <div class="relative flex flex-col md:flex-row md:items-start justify-between gap-3">
             <div class="min-w-0 space-y-1.5">
               <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap text-xs">
                 <span class="ps-chip !text-ws-cerulean dark:!text-ws-nature"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>{{ projectLabel(active.contest.wiki_domain) }}</span>
@@ -714,7 +714,7 @@
                  role="button" tabindex="0" :aria-expanded="descOpen" :class="descOpen ? '' : 'line-clamp-2'"
                  class="text-sm sm:text-[0.9375rem] text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl cursor-pointer">{{ active.contest.description }}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full">
+            <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full" :class="soloSync && syncMode !== 'below' ? 'max-md:hidden' : ''">
               <template v-if="active.contest.submission_mode === 'enroll'">
                 <span v-if="active.contest.is_enrolled" class="ps-btn ps-btn-static-success max-md:order-first max-md:flex-1" :title="t('enrolledHint')">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{{ t('enrolled') }}
@@ -732,7 +732,7 @@
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
                 <span>{{ t('myPages') }} <span class="font-normal tabular-nums">({{ fmtNum(active.contest.my_pages_count) }})</span></span>
               </button>
-              <button v-if="!active.contest.closed" @click="syncContestNow" :disabled="busy || syncing" class="ps-btn ps-btn-icon min-[380px]:!px-2.5" :class="loggedIn ? '' : 'max-md:order-first'" :title="(busy || syncing) ? t('syncing') : t('syncWithWiki')" :aria-label="t('syncWithWiki')">
+              <button v-if="active.contest.can_sync !== false && !active.contest.closed" @click="syncContestNow" :disabled="busy || syncing" class="ps-btn ps-btn-icon min-[380px]:!px-2.5" :class="loggedIn ? '' : 'max-md:order-first'" :title="(busy || syncing) ? t('syncing') : t('syncWithWiki')" :aria-label="t('syncWithWiki')">
                 <svg class="w-4 h-4" :class="{'animate-spin': busy || syncing}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                 <!-- label hidden on the narrowest phones, where the row has no room for it -->
                 <span class="max-[379px]:hidden" aria-hidden="true">{{ t('syncShort') }}</span>
@@ -748,6 +748,11 @@
               <span v-if="loggedIn && ((active.contest.submission_mode === 'enroll' && (active.contest.is_enrolled || active.contest.can_enroll)) || (active.contest.submission_mode === 'manual' && active.contest.can_submit) || (active.contest.is_jury && active.contest.review_enabled))"
                     class="hidden max-md:block max-md:order-first basis-full h-1.5" aria-hidden="true"></span>
             </div>
+            <!-- phones, Sync alone: top right, level with the status chips, when nothing is in its way (fitSync() checks); else it stays in the row below -->
+            <button v-if="soloSync" v-show="syncMode !== 'below'" @click="syncContestNow" :disabled="busy || syncing" class="md:hidden absolute top-0 right-0 ps-btn ps-btn-sm" :class="syncMode === 'icon' ? '!px-2' : ''" data-sync-top :title="(busy || syncing) ? t('syncing') : t('syncWithWiki')" :aria-label="t('syncWithWiki')">
+              <svg class="w-3.5 h-3.5" :class="{'animate-spin': busy || syncing}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+              <span v-if="syncMode !== 'icon'" aria-hidden="true">{{ t('syncShort') }}</span>
+            </button>
           </div>
 
           <!-- progress in the language of Wikisource page quality -->
@@ -2244,7 +2249,7 @@ createApp({
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
       textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
-      contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
+      contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', syncMode: 'label', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
       active: null, nowTick: Date.now(),
@@ -2299,6 +2304,7 @@ createApp({
       if (!c || !c.closed) return '';
       return this.t('contestClosedBy').replace('{u}', c.closed_by || '?').replace('{d}', c.closed_iso ? this.formatDateTime(c.closed_iso) : '');
     },
+    soloSync() { return !this.loggedIn && !!this.active && !this.active.contest.closed && this.active.contest.can_sync !== false; },
     cfgTabs() {
       const tabs = ['general', 'rules', 'review', 'books'];
       if (this.view === 'edit_config' && this.active && this.active.contest.is_admin) tabs.push('status', 'backup');
@@ -2454,6 +2460,7 @@ createApp({
     },
     lang() { this.fitUserMenu(); this.fitJuries(); this.fitLb(); },
     'active.contest.juries_list'() { this.fitJuries(); },
+    'active.contest.title'() { this.fitJuries(); },
     countdownText() { this.fitJuries(); }
   },
   mounted() {
@@ -2558,6 +2565,26 @@ createApp({
     /* Dates + countdown: 'full' (everything, on one line), 'compact' (countdown without its smallest
      * unit), 'stack' (two lines, both at the left edge). Measured, so it holds for any language,
      * text size and screen width. */
+    /* Phones, Sync alone: first try it top right with its label, then as an icon; if the status chips or the
+     * title are in its way, it stays in its own row below the title. */
+    async fitSync() {
+      this.syncMode = 'label';
+      if (!this.soloSync) return;
+      for (const mode of ['label', 'icon']) {
+        this.syncMode = mode;
+        await this.$nextTick();
+        const btn = document.querySelector('[data-sync-top]');
+        if (!btn || !btn.offsetParent) return;                          // not a phone layout
+        const b = btn.getBoundingClientRect(), pad = 8;
+        const card = btn.parentElement;
+        const items = [...card.querySelectorAll('.min-w-0.space-y-1\\.5 > div > *')].map((el) => el.getBoundingClientRect());
+        const h1 = card.querySelector('h1');
+        if (h1) { const r = document.createRange(); r.selectNodeContents(h1); items.push(...r.getClientRects()); }
+        const hit = items.some((r) => r.width && r.right > b.left - pad && r.left < b.right && r.bottom > b.top && r.top < b.bottom);
+        if (!hit) return;
+      }
+      this.syncMode = 'below';
+    },
     async fitDateRow() {
       for (const mode of ['full', 'compact', 'stack']) {
         this.dateRowMode = mode;
@@ -2576,6 +2603,7 @@ createApp({
       this.juryMeasuring = true;
       await this.$nextTick();
       await this.fitDateRow();
+      await this.fitSync();
       const box = this.$refs.juryBox;
       if (!box || !box.offsetParent) { this.juryMeasuring = false; return; }
       const W = box.clientWidth, cs = getComputedStyle(box);

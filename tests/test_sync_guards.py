@@ -81,3 +81,46 @@ class FailedWikiEditsAreShown(Base):
 if __name__ == "__main__":
     import unittest
     unittest.main()
+
+
+class SemiClosedWithoutReview(Base):
+    """A contest without review is semi-closed once its time is over: only its admins can still sync it."""
+
+    def _ended(self, review):
+        cid = self.make_contest(review=review, entries={1: ("Alice", 3, 1)})
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            c.end_time = utcnow() - timedelta(hours=2)
+            c.last_synced_at = None
+            db.session.commit()
+        return cid
+
+    def test_others_cannot_sync_after_the_end_and_see_no_sync_button(self):
+        cid = self._ended(review=False)
+        self.login("Rev")                                     # not a contest admin
+        with mock.patch.object(A, "sync_contest_books") as sync:
+            r = self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
+            self.assertEqual(r.json.get("reason"), "admin_only")
+            sync.assert_not_called()
+        c = self.c.get(f"/api/contests/{cid}").json["contest"]
+        self.assertFalse(c["can_sync"])
+        self.assertFalse(c["needs_sync"])
+
+    def test_the_contest_admin_can_still_sync(self):
+        cid = self._ended(review=False)
+        self.login("Admin")
+        with mock.patch.object(A, "sync_contest_books", return_value={"complete": True}) as sync:
+            self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
+            sync.assert_called_once()
+        self.assertTrue(self.c.get(f"/api/contests/{cid}").json["contest"]["can_sync"])
+
+    def test_a_contest_with_review_keeps_syncing_for_everyone(self):
+        cid = self._ended(review=True)
+        self.login("Rev")
+        self.assertTrue(self.c.get(f"/api/contests/{cid}").json["contest"]["can_sync"])
+
+    def test_the_template_hides_the_button_when_sync_is_not_allowed(self):
+        html = open(os.path.join(os.path.dirname(__file__), "..", "templates", "index.html"), encoding="utf-8").read()
+        self.assertIn("active.contest.can_sync !== false", html)
+        self.assertIn("data-sync-top", html)
+        self.assertNotIn("data-sync-beside", html)
