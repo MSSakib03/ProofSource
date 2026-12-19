@@ -139,7 +139,7 @@
     <svg v-else-if="noticeType === 'success'" class="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
     <svg v-else class="w-5 h-5 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
     <span class="flex-1 min-w-0 break-words pt-px">{{ notice }}</span>
-    <button @click="notice = ''" class="ps-btn ps-btn-quiet ps-btn-icon !min-h-0 !p-1" :aria-label="t('close')">✕</button>
+    <button @click="notice = ''" class="ps-btn ps-btn-quiet ps-btn-icon !min-h-0 !min-w-0 !w-7 !h-7 !p-0" :aria-label="t('close')"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
   </div>
 
   <div class="ps-progress" :style="{ width: loadingBar + '%', opacity: loadingBar > 0 && loadingBar < 100 ? 1 : 0 }"></div>
@@ -314,7 +314,7 @@
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ view === 'create' ? t('createContest') : t('editContestConfig') }}</h2>
-          <button @click="cancelConfig" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">
+          <button @click="cancelConfig" class="ps-link-btn">
             {{ t('cancel') }}
           </button>
         </div>
@@ -330,7 +330,7 @@
         <div v-show="cfgTab !== 'backup'" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <p v-if="cfgTab === 'general'" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400"><span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span> {{ t('requiredLegend') }}</p>
           <p v-if="view === 'edit_config' && active && active.contest.closed && cfgTab !== 'status'" class="sm:col-span-2 text-xs p-3 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">{{ t('closedLockNote') }}</p>
-          <p v-if="cfgTab === 'general' && startedLockNote" class="sm:col-span-2 text-xs p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">{{ t('startedLockNote') }}</p>
+          <p v-if="cfgTab === 'general' && startedLockNote" class="ps-callout is-warn sm:col-span-2">{{ t('startedLockNote') }}</p>
           <div v-show="cfgTab === 'general'" class="sm:col-span-2">
             <label class="ps-label" for="ps-f-title">{{ t('contestName') }}<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label>
             <input id="ps-f-title" v-model="form.title" type="text" required aria-required="true" @input="fieldErr.title = ''" :class="fieldErr.title ? '!border-rose-500' : ''" class="ps-input" />
@@ -346,9 +346,9 @@
 
           <div v-show="cfgTab === 'general'">
             <label class="ps-label">{{ t('customSlugLabel') }}</label>
-            <div class="flex items-center border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 overflow-hidden">
-              <span class="px-2.5 py-2 text-xs font-mono text-slate-500 border-r border-slate-300 dark:border-slate-800 shrink-0">/contest/{{ formLangPreview }}/</span>
-              <input v-model="form.slug" :disabled="isLocked('slug')" type="text" :placeholder="t('customSlugPlaceholder')" class="w-full min-w-0 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs font-mono focus:outline-none disabled:opacity-60" />
+            <div class="ps-input-group">
+              <span>/contest/{{ formLangPreview }}/</span>
+              <input v-model="form.slug" :disabled="isLocked('slug')" type="text" :placeholder="t('customSlugPlaceholder')" class="disabled:opacity-60" />
             </div>
           </div>
 
@@ -409,11 +409,11 @@
             <div class="space-y-2">
               <label class="ps-label">{{ t('contestReviewType') }}</label>
               <label class="flex items-start gap-2 text-xs cursor-pointer" :class="isLocked('review_enabled') ? 'opacity-60 pointer-events-none' : ''">
-                <input type="radio" v-model="form.review_enabled" :value="true" class="mt-0.5" />
+                <input type="radio" v-model="form.review_enabled" :value="true" class="mt-0" />
                 <span><strong>{{ t('withReview') }}</strong> — {{ t('withReviewDesc') }}</span>
               </label>
               <label class="flex items-start gap-2 text-xs cursor-pointer" :class="isLocked('review_enabled') ? 'opacity-60 pointer-events-none' : ''">
-                <input type="radio" v-model="form.review_enabled" :value="false" class="mt-0.5" />
+                <input type="radio" v-model="form.review_enabled" :value="false" class="mt-0" />
                 <span><strong>{{ t('withoutReview') }}</strong> — {{ t('withoutReviewDesc') }}</span>
               </label>
               <label v-if="form.review_enabled" class="flex items-center gap-2 text-xs pt-1 cursor-pointer text-slate-600 dark:text-slate-400">
@@ -424,11 +424,11 @@
             <div v-if="form.review_enabled" class="space-y-2">
               <label class="ps-label">{{ t('reviewDistribution') }}</label>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
-                <input type="radio" v-model="form.review_assignment" value="open" class="mt-0.5" />
+                <input type="radio" v-model="form.review_assignment" value="open" class="mt-0" />
                 <span><strong>{{ t('distOpen') }}</strong> — {{ t('distOpenDesc') }}</span>
               </label>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
-                <input type="radio" v-model="form.review_assignment" value="equal" class="mt-0.5" />
+                <input type="radio" v-model="form.review_assignment" value="equal" class="mt-0" />
                 <span><strong>{{ t('distEqual') }}</strong> — {{ t('distEqualDesc') }}</span>
               </label>
             </div>
@@ -444,7 +444,7 @@
             <label class="ps-label">{{ t('submissionMode') }}</label>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label v-for="m in ['auto', 'enroll', 'manual']" :key="m" class="flex items-start gap-2 text-xs p-3 rounded-lg border cursor-pointer transition"
-                     :class="[form.submission_mode === m ? 'border-ws-cerulean bg-ws-nature/10' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700', isLocked('submission_mode') ? 'opacity-60 pointer-events-none' : '']">
+                     :class="[form.submission_mode === m ? 'border-ws-cerulean dark:border-[#6fa3d8] bg-ws-nature/10' : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700', isLocked('submission_mode') ? 'opacity-60 pointer-events-none' : '']">
                 <input type="radio" v-model="form.submission_mode" :value="m" class="mt-0.5 shrink-0" :disabled="isLocked('submission_mode')" />
                 <span><strong class="block text-sm mb-0.5">{{ t('mode_' + m) }}</strong><span class="text-slate-600 dark:text-slate-400">{{ t('mode_' + m + '_desc') }}</span></span>
               </label>
@@ -466,11 +466,11 @@
             <div class="space-y-2">
               <label class="ps-label">{{ t('juryReviewMode') }}</label>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
-                <input type="radio" v-model="form.jury_mode" value="accept_reject" class="mt-0.5" />
+                <input type="radio" v-model="form.jury_mode" value="accept_reject" class="mt-0" />
                 <span>{{ t('modeAcceptOnly') }}</span>
               </label>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
-                <input type="radio" v-model="form.jury_mode" value="in_app_validate" class="mt-0.5" />
+                <input type="radio" v-model="form.jury_mode" value="in_app_validate" class="mt-0" />
                 <span>{{ t('modeInAppValidate') }}</span>
               </label>
               <label class="flex items-center gap-2 text-xs pt-1 cursor-pointer text-slate-600 dark:text-slate-400">
@@ -482,11 +482,11 @@
             <div class="space-y-2">
               <label class="ps-label">{{ t('rejectedHandling') }}</label>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
-                <input type="radio" v-model="form.reject_action" value="hold_batch" class="mt-0.5" />
+                <input type="radio" v-model="form.reject_action" value="hold_batch" class="mt-0" />
                 <span>{{ t('holdBatchRevert') }}</span>
               </label>
               <label class="flex items-start gap-2 text-xs cursor-pointer">
-                <input type="radio" v-model="form.reject_action" value="instant_revert" class="mt-0.5" />
+                <input type="radio" v-model="form.reject_action" value="instant_revert" class="mt-0" />
                 <span>{{ t('instantRevert') }}</span>
               </label>
             </div>
@@ -569,7 +569,7 @@
                       <template v-else>{{ t('bookUnchecked') }}</template>
                     </div>
                   </div>
-                  <button type="button" @click="bookAdd.pending.splice(i, 1)" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('remove')" :title="t('remove')">✕</button>
+                  <button type="button" @click="bookAdd.pending.splice(i, 1)" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('remove')" :title="t('remove')"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
                 </div>
               </div>
 
@@ -631,7 +631,7 @@
         <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
           <label class="ps-label">{{ t('restoreTitle') }}</label>
           <p class="text-[0.6875rem] text-slate-500">{{ t('restoreDesc') }}</p>
-          <input type="file" accept=".json,application/json" @change="onRestoreFile" class="block w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-slate-200 dark:file:bg-slate-800 file:text-xs" />
+          <input type="file" accept=".json,application/json" @change="onRestoreFile" class="block w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded file:border file:border-slate-300 dark:file:border-slate-600 file:bg-slate-50 dark:file:bg-slate-800 file:font-bold file:text-xs" />
           <div v-if="restore.checked" class="text-xs p-3 rounded-lg border" :class="restore.problems.length ? 'border-rose-500/40 bg-rose-500/5' : 'border-emerald-500/40 bg-emerald-500/5'">
             <div v-if="restore.problems.length" class="text-rose-700 dark:text-rose-300">
               {{ t('restoreInvalid') }}: <span v-for="p in restore.problems" :key="p" class="font-mono mr-2">{{ t('bk_' + p) }}</span>
@@ -656,12 +656,12 @@
     </div>
 
     <div v-if="view === 'contest' && active" class="space-y-4 ps-view">
-      <div v-if="active.contest.closed" class="flex items-start gap-2 rounded-xl px-4 py-3 text-sm border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/60" role="status">
+      <div v-if="active.contest.closed" class="ps-callout is-neutral flex items-start gap-2" role="status">
         <svg class="w-4 h-4 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
         <div class="min-w-0"><div class="font-semibold">{{ t('contestClosed') }}</div><div class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ closedText }}</div></div>
       </div>
 
-      <div v-if="active.contest.approval_status === 'pending'" class="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div v-if="active.contest.approval_status === 'pending'" class="ps-callout is-warn flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3 text-xs text-amber-800 dark:text-amber-300">
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"></circle>
@@ -683,11 +683,11 @@
         </div>
       </div>
 
-      <div v-if="active.contest.delete_request" class="rounded-xl px-4 py-2.5 border border-rose-500/30 bg-rose-500/10 text-xs text-rose-800 dark:text-rose-300 flex flex-wrap items-center justify-between gap-2">
+      <div v-if="active.contest.delete_request" class="ps-callout is-danger flex flex-wrap items-center justify-between gap-2">
         <span><b>{{ t('deleteRequested') }}</b> — {{ active.contest.delete_request.by }}, {{ formatDateTime(active.contest.delete_request.iso) }}<span v-if="active.contest.delete_request.reason">: “{{ active.contest.delete_request.reason }}”</span></span>
         <span class="flex gap-2">
-          <button v-if="active.contest.can_request_delete" @click="cancelDeleteRequest('contest')" class="px-2.5 py-1 rounded border border-rose-500/40 hover:bg-white/60 dark:hover:bg-slate-900">{{ t('cancelRequest') }}</button>
-          <button v-if="active.contest.can_delete" @click="confirmDelete('contest')" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold">{{ t('deletePermanently') }}</button>
+          <button v-if="active.contest.can_request_delete" @click="cancelDeleteRequest('contest')" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('cancelRequest') }}</button>
+          <button v-if="active.contest.can_delete" @click="confirmDelete('contest')" class="ps-btn ps-btn-sm ps-btn-danger">{{ t('deletePermanently') }}</button>
         </span>
       </div>
 
@@ -706,7 +706,7 @@
                 <span class="ps-chip" :class="statusClass(active.contest.closed ? 'ended' : active.contest.status)"><span class="ps-dot" :class="statusDot(active.contest.closed ? 'ended' : active.contest.status)"></span>{{ active.contest.closed ? t('closedShort') : t(active.contest.status) }}</span>
                 <span v-if="!active.contest.review_enabled" class="ps-chip">{{ t('withoutReview') }}</span>
               </div>
-              <h1 :class="titleWeight(active.contest.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#8fb8e0] break-words">
+              <h1 :class="titleWeight(active.contest.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#6fa3d8] break-words">
                 <a v-if="safeUrl(active.contest.link)" :href="safeUrl(active.contest.link)" target="_blank" rel="noopener" class="ps-title-link">{{ active.contest.title }}</a>
                 <template v-else>{{ active.contest.title }}</template>
               </h1>
@@ -716,7 +716,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full">
               <template v-if="active.contest.submission_mode === 'enroll'">
-                <span v-if="active.contest.is_enrolled" class="ps-btn max-md:order-first max-md:flex-1 !cursor-default !text-emerald-700 dark:!text-emerald-400 !border-emerald-500/60" :title="t('enrolledHint')">
+                <span v-if="active.contest.is_enrolled" class="ps-btn ps-btn-static-success max-md:order-first max-md:flex-1" :title="t('enrolledHint')">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{{ t('enrolled') }}
                 </span>
                 <button v-else-if="active.contest.can_enroll" @click="enrollContest" :disabled="busy" class="ps-btn ps-btn-primary max-md:order-first max-md:flex-1" :title="t('mode_enroll_desc')">
@@ -770,13 +770,13 @@
             <!-- One line: dates at the left edge, countdown at the right edge. fitDateRow() measures it: the full
                  countdown if it fits, else without minutes; if even that needs a second line, both sit at the left. -->
             <div ref="dateRow" class="flex flex-wrap items-center gap-x-2 gap-y-1.5 lg:justify-start lg:shrink-0" :class="dateRowMode === 'stack' ? 'justify-start' : 'justify-between'">
-              <span class="ps-chip !font-semibold !text-slate-700 dark:!text-slate-300 !rounded max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1">
+              <span class="ps-chip !font-semibold !text-slate-700 dark:!text-slate-300 max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 <span class="sm:hidden">{{ formatDateRange(active.contest.start_iso, active.contest.end_iso, true) }}</span>
                 <span class="hidden sm:inline">{{ formatDateRange(active.contest.start_iso, active.contest.end_iso, false) }} (UTC)</span>
               </span>
-              <span v-if="countdownText" class="ps-chip !font-bold !rounded !text-slate-900 dark:!text-slate-100 max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1" :class="dateRowMode === 'stack' ? '' : 'ml-auto lg:ml-0'" :title="countdownText">
-                <span class="ps-dot" :class="countdownState === 'running' ? 'bg-emerald-500 animate-pulse' : countdownState === 'upcoming' ? 'bg-ws-cerulean' : 'bg-slate-400'"></span>
+              <span v-if="countdownText" class="ps-chip !font-bold !text-slate-900 dark:!text-slate-100 max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1" :class="dateRowMode === 'stack' ? '' : 'ml-auto lg:ml-0'" :title="countdownText">
+                <span class="ps-dot" :class="countdownState === 'running' ? 'bg-emerald-500 animate-pulse' : countdownState === 'upcoming' ? 'bg-sky-500' : 'bg-slate-400'"></span>
                 <span>{{ dateRowMode === 'full' ? countdownText : countdownShort }}</span>
               </span>
             </div>
@@ -798,7 +798,7 @@
 
       <div class="ps-stats">
         <div class="ps-stat"><div class="ps-stat-l">{{ t('participants') }}</div><div class="ps-stat-v">{{ fmtNum(active.stats.participants) }}</div></div>
-        <div class="ps-stat is-problem"><div class="ps-stat-l">{{ t('books') }}</div><div class="ps-stat-v">{{ fmtNum(active.stats.total_books) }}</div></div>
+        <div class="ps-stat"><div class="ps-stat-l">{{ t('books') }}</div><div class="ps-stat-v">{{ fmtNum(active.stats.total_books) }}</div></div>
         <div class="ps-stat is-progressive"><div class="ps-stat-l">{{ t('proofread') }}</div><div class="ps-stat-v text-ws-cerulean dark:text-ws-nature">{{ fmtNum(active.stats.listed_pages) }}</div></div>
         <template v-if="active.contest.review_enabled">
           <div class="ps-stat is-success"><div class="ps-stat-l">{{ t('reviewed') }}</div><div class="ps-stat-v text-emerald-600 dark:text-emerald-400">{{ fmtNum(active.stats.reviewed_pages) }}</div></div>
@@ -809,18 +809,18 @@
         <button v-if="active.stats.reverted_pages" @click="contestSubTab = 'reverted'" class="ps-stat text-left hover:!border-slate-400" :title="t('revertedHelp')"><div class="ps-stat-l">{{ t('revertedPages') }}</div><div class="ps-stat-v text-slate-500">{{ fmtNum(active.stats.reverted_pages) }}</div></button>
       </div>
 
-      <div v-if="announcementHtml" class="ps-announce bg-ws-nature/10 border border-ws-nature/30 rounded-xl px-4 py-3 text-sm text-slate-800 dark:text-slate-200 break-words flex gap-2">
+      <div v-if="announcementHtml" class="ps-announce ps-callout is-info text-slate-800 dark:text-slate-200 break-words flex gap-2">
         <svg class="w-4 h-4 mt-0.5 text-ws-cerulean dark:text-ws-nature shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path></svg>
         <div v-html="announcementHtml" class="leading-relaxed min-w-0" :title="t('noticeBoard')"></div>
       </div>
 
-      <div v-if="active.contest.backup_reminder" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs border"
-           :class="active.contest.backup_reminder.level === 'month' ? 'bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-300' : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300'">
+      <div v-if="active.contest.backup_reminder" class="ps-callout flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+           :class="active.contest.backup_reminder.level === 'month' ? 'is-danger' : 'is-warn'">
         <span>{{ active.contest.backup_reminder.level === 'month' ? t('backupReminderMonth') : t('backupReminderWeek') }} ({{ fmtNum(active.contest.backup_reminder.days) }} {{ t('days') }})</span>
         <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="font-semibold underline shrink-0">{{ t('downloadJsonBackup') }}</a>
       </div>
 
-      <div v-if="active.needs_fix_alerts.length > 0" class="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4 space-y-2">
+      <div v-if="active.needs_fix_alerts.length > 0" class="ps-callout is-warn !p-4 space-y-2">
         <div class="text-sm font-bold text-amber-800 dark:text-amber-300">{{ t('myNeedsFixTitle') }}</div>
         <div v-for="nf in active.needs_fix_alerts" :key="nf.id" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-white dark:bg-slate-900 px-3 py-2.5 rounded-lg border border-amber-500/20">
           <div class="min-w-0 break-words">
@@ -834,7 +834,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-slate-300 dark:border-slate-700">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
         <div class="ps-tabs !border-b-0 -mb-px" role="tablist">
           <button role="tab" :aria-selected="contestSubTab === 'leaderboard'" @click="contestSubTab = 'leaderboard'" :class="contestSubTab === 'leaderboard' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('leaderboard') }}<span class="ps-count">{{ fmtNum(active.leaderboard.length) }}</span>
@@ -871,20 +871,19 @@
       <div v-if="contestSubTab === 'leaderboard'" class="ps-card overflow-hidden">
         <div class="overflow-x-auto w-full">
           <table :class="lbCards ? 'ps-stack ps-lb ps-ranked' : ''" class="w-full min-w-[580px] text-left border-collapse text-sm">
-            <thead>
-              <tr class="border-b border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
-                <th class="py-3 px-4 font-semibold w-14">#</th>
-                <th class="py-3 px-4 font-semibold">{{ t('user') }}</th>
-                <th class="py-3 px-4 font-semibold text-right">{{ t('proofread') }}</th>
+            <thead><tr class="ps-thead">
+                <th class="w-14">#</th>
+                <th>{{ t('user') }}</th>
+                <th class="text-right">{{ t('proofread') }}</th>
                 <template v-if="active.contest.review_enabled">
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('accepted') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('pending') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('needsFix') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('rejected') }}</th>
+                  <th class="text-right">{{ t('accepted') }}</th>
+                  <th class="text-right">{{ t('pending') }}</th>
+                  <th class="text-right">{{ t('needsFix') }}</th>
+                  <th class="text-right">{{ t('rejected') }}</th>
                 </template>
-                <th v-if="active.contest.validation_enabled" class="py-3 px-4 font-semibold text-right">{{ t('validated') }}</th>
-                <th v-if="hasReverted" class="py-3 px-4 font-semibold text-right" :title="t('revertedHelp')">{{ t('reverted') }}</th>
-                <th class="py-3 px-4 font-semibold text-right">{{ t('points') }}</th>
+                <th v-if="active.contest.validation_enabled" class="text-right">{{ t('validated') }}</th>
+                <th v-if="hasReverted" class="text-right" :title="t('revertedHelp')">{{ t('reverted') }}</th>
+                <th class="text-right">{{ t('points') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -922,23 +921,23 @@
       <div v-if="contestSubTab === 'books'" class="space-y-4">
         <div v-if="active.contest.is_admin" class="ps-card p-4 flex flex-col sm:flex-row sm:items-center gap-3">
           <input v-model="newBookTitle" type="text" :placeholder="t('enterIndexPage')"
-                 class="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-ws-cerulean" />
+                 class="ps-input flex-1 min-w-0" />
           <div class="flex flex-wrap items-center gap-2">
             <div class="flex items-center gap-1.5 text-xs">
               <span class="text-slate-500">{{ t('pointsPerPage') }}:</span>
-              <input v-model.number="newBookPoints" type="number" min="0" class="w-16 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-xs tabular-nums" />
+              <input v-model.number="newBookPoints" type="number" min="0" class="ps-input ps-input-sm ps-input-auto !w-20 tabular-nums" />
             </div>
             <div class="flex items-center gap-1.5 text-xs">
               <span class="text-slate-500">{{ t('excludedPages') }}:</span>
-              <input v-model="newBookExcluded" type="text" placeholder="1-5, 12" class="w-28 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono" />
+              <input v-model="newBookExcluded" type="text" placeholder="1-5, 12" class="ps-input ps-input-sm ps-input-auto !w-32 font-mono" />
             </div>
             <div class="flex items-center gap-1 text-xs flex-wrap" :title="t('bookWindowHint')">
               <span class="text-slate-500">{{ t('bookWindow') }}:</span>
-              <input v-model="newBookStart" type="datetime-local" class="w-40 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-[0.6875rem]" />
+              <input v-model="newBookStart" type="datetime-local" class="ps-input ps-input-sm ps-input-auto !w-48" />
               <span>–</span>
-              <input v-model="newBookEnd" type="datetime-local" class="w-40 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-[0.6875rem]" />
+              <input v-model="newBookEnd" type="datetime-local" class="ps-input ps-input-sm ps-input-auto !w-48" />
             </div>
-            <button @click="addBookToContest" :disabled="busy" class="bg-ws-cerulean hover:bg-ws-dark text-white text-xs font-semibold px-3.5 py-2 rounded-lg">
+            <button @click="addBookToContest" :disabled="busy" class="ps-btn ps-btn-primary">
               {{ t('addBook') }}
             </button>
           </div>
@@ -947,13 +946,12 @@
         <div class="ps-card overflow-hidden">
           <div class="overflow-x-auto w-full">
             <table class="ps-stack w-full min-w-[600px] text-left border-collapse text-sm">
-              <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
-                  <th class="py-3.5 px-4 font-medium">{{ t('indexBook') }}</th>
-                  <th class="py-3.5 px-4 font-medium text-center">{{ t('pointsPerPage') }}</th>
-                  <th class="py-3.5 px-4 font-medium w-56">{{ t('progress') }}</th>
-                  <th class="py-3.5 px-4 font-medium text-right">{{ t('totalPages') }}</th>
-                  <th v-if="active.contest.is_jury || active.contest.is_admin" class="py-3.5 px-4 font-medium text-right">{{ t('actions') }}</th>
+              <thead><tr class="ps-thead">
+                  <th>{{ t('indexBook') }}</th>
+                  <th class="text-center">{{ t('pointsPerPage') }}</th>
+                  <th class="w-56">{{ t('progress') }}</th>
+                  <th class="text-right">{{ t('totalPages') }}</th>
+                  <th v-if="active.contest.is_jury || active.contest.is_admin" class="text-right">{{ t('actions') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -977,8 +975,8 @@
                   </td>
                   <td :data-label="t('progress')" class="ps-c-block py-3.5 px-4">
                     <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden flex">
-                      <div class="bg-emerald-500 h-full" :style="{ width: Math.min(100, (b.accepted / Math.max(1, b.effective_pages)) * 100) + '%' }"></div>
-                      <div class="bg-amber-400 h-full" :style="{ width: Math.min(100, (b.pending / Math.max(1, b.effective_pages)) * 100) + '%' }"></div>
+                      <div class="bg-[var(--q-validated)] h-full" :style="{ width: Math.min(100, (b.accepted / Math.max(1, b.effective_pages)) * 100) + '%' }"></div>
+                      <div class="bg-[var(--q-proofread)] h-full" :style="{ width: Math.min(100, (b.pending / Math.max(1, b.effective_pages)) * 100) + '%' }"></div>
                     </div>
                     <div class="flex justify-between text-[0.6875rem] text-slate-500 mt-1 tabular-nums">
                       <span>{{ t('accepted') }}: {{ b.accepted }}</span>
@@ -1007,18 +1005,17 @@
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">{{ t('revertedHelp') }}</div>
         <div class="overflow-x-auto w-full">
           <table class="ps-stack w-full min-w-[640px] text-left border-collapse text-sm">
-            <thead>
-              <tr class="border-b border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
-                <th class="py-3 px-4 font-bold">{{ t('page') }}</th><th class="py-3 px-4 font-bold">{{ t('user') }}</th>
-                <th class="py-3 px-4 font-bold">{{ t('wasStatus') }}</th><th class="py-3 px-4 font-bold">{{ t('reason') }}</th>
-                <th class="py-3 px-4 font-bold text-right">{{ t('when') }}</th>
+            <thead><tr class="ps-thead">
+                <th>{{ t('page') }}</th><th>{{ t('user') }}</th>
+                <th>{{ t('wasStatus') }}</th><th>{{ t('reason') }}</th>
+                <th class="text-right">{{ t('when') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
               <tr v-for="r in active.reverted" :key="r.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(r.page_title)" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="r.page_title">{{ r.page_title }}</a></td>
                 <td :data-label="t('user')" class="py-2.5 px-4"><button @click="openUserPages(r.proofreader)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ r.proofreader }}</button></td>
-                <td :data-label="t('wasStatus')" class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full border text-[0.6875rem]" :class="reviewStatusClass(r.reverted_from)">{{ statusLabel(r.reverted_from) }}</span></td>
+                <td :data-label="t('wasStatus')" class="py-2.5 px-4"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(r.reverted_from)">{{ statusLabel(r.reverted_from) }}</span></td>
                 <td :data-label="t('reason')" class="ps-c-text py-2.5 px-4 text-xs">{{ t('revert_' + r.reason) }}<span v-if="r.reason === 'not_proofread'" class="text-slate-500"> ({{ wikiLevelLabel(r.wiki_level) }})</span></td>
                 <td :data-label="t('when')" class="py-2.5 px-4 text-right text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ formatDateTime(r.reverted_iso) }}</td>
               </tr>
@@ -1031,10 +1028,9 @@
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">{{ t('heldHelp') }}</div>
         <div class="overflow-x-auto w-full">
           <table class="ps-stack w-full min-w-[640px] text-left border-collapse text-sm">
-            <thead>
-              <tr class="border-b border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
-                <th class="py-3 px-4 font-bold">{{ t('page') }}</th><th class="py-3 px-4 font-bold">{{ t('heldEarlier') }}</th>
-                <th class="py-3 px-4 font-bold">{{ t('heldReopener') }}</th><th class="py-3 px-4 font-bold">{{ t('heldDecision') }}</th>
+            <thead><tr class="ps-thead">
+                <th>{{ t('page') }}</th><th>{{ t('heldEarlier') }}</th>
+                <th>{{ t('heldReopener') }}</th><th>{{ t('heldDecision') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1043,7 +1039,7 @@
                 <td :data-label="t('heldEarlier')" class="py-2.5 px-4"><button @click="openUserPages(h.first.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.first.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.first.time) }}</span></td>
                 <td :data-label="t('heldReopener')" class="py-2.5 px-4"><button @click="openUserPages(h.second.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.second.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.second.time) }}</span></td>
                 <td :data-label="t('heldDecision')" class="py-2.5 px-4">
-                  <span v-if="h.status === 'held'" class="px-2 py-0.5 rounded-full border text-[0.6875rem]" :class="reviewStatusClass('held')">{{ t('heldStatus') }}</span>
+                  <span v-if="h.status === 'held'" class="ps-chip ps-chip-sm" :class="reviewStatusClass('held')">{{ t('heldStatus') }}</span>
                   <span v-else class="text-xs font-semibold">{{ heldDecisionText(h) }}</span>
                   <div v-if="active.can_decide_credit" class="flex flex-wrap gap-1.5 mt-1.5">
                     <button @click="decideCredit(h, 'first')" :disabled="busy || h.decision === 'first'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldGiveTo').replace('{u}', h.first.user) }}</button>
@@ -1091,13 +1087,13 @@
             <span class="text-[0.6875rem] text-slate-400">{{ active.contest.last_synced_iso ? t('lastSynced') + ': ' + formatDateTime(active.contest.last_synced_iso) : '' }}</span>
           </div>
           <div class="overflow-x-auto w-full pb-1">
-            <div class="h-28 min-w-[320px] flex items-end gap-2 pt-4 border-b border-slate-100 dark:border-slate-800">
-              <div v-for="d in active.daily_activity" :key="d.date" class="flex-1 flex flex-col items-center group">
-                <span class="text-[0.625rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ d.proofread }}</span>
-                <div class="w-full max-w-[32px] bg-ws-cerulean/85 dark:bg-ws-nature/80 hover:bg-ws-dark rounded-t transition-all"
+            <div class="flex items-end gap-1 w-max min-w-full pt-1">
+              <div v-for="d in active.daily_activity" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center group">
+                <span class="text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ d.proofread }}</span>
+                <div class="h-[76px] w-full flex items-end justify-center border-b border-slate-200 dark:border-slate-700"><div class="w-full max-w-[32px] bg-ws-cerulean/85 dark:bg-ws-nature/80 hover:bg-ws-dark rounded-t transition-all"
                      :style="{ height: Math.max(8, Math.round((d.proofread / maxDailyCount) * 70)) + 'px' }"
-                     :title="d.date + ': ' + d.proofread"></div>
-                <span class="text-[0.625rem] font-mono text-slate-400 mt-1.5">{{ formatDayMonth(d.date) }}</span>
+                     :title="d.date + ': ' + d.proofread"></div></div>
+                <span class="text-[0.6875rem] font-mono text-slate-500 mt-1.5 whitespace-nowrap">{{ formatDayMonth(d.date) }}</span>
               </div>
             </div>
           </div>
@@ -1109,13 +1105,12 @@
           </div>
           <div class="overflow-x-auto w-full">
             <table class="ps-stack ps-lb w-full min-w-[500px] text-left border-collapse text-sm">
-              <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
-                  <th class="py-3 px-4 font-semibold">{{ t('juryMember') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('reviewed') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('accepted') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('needsFix') }}</th>
-                  <th class="py-3 px-4 font-semibold text-right">{{ t('rejected') }}</th>
+              <thead><tr class="ps-thead">
+                  <th>{{ t('juryMember') }}</th>
+                  <th class="text-right">{{ t('reviewed') }}</th>
+                  <th class="text-right">{{ t('accepted') }}</th>
+                  <th class="text-right">{{ t('needsFix') }}</th>
+                  <th class="text-right">{{ t('rejected') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1127,7 +1122,7 @@
                   </td>
                   <td :data-label="t('reviewed')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums font-bold">{{ fmtNum(j.reviewed) }}</td>
                   <td :data-label="t('accepted')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.accepted ? 'text-emerald-600 dark:text-emerald-400' : 'ps-zero'">{{ fmtNum(j.accepted) }}</td>
-                  <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.needs_fix ? 'text-amber-600 dark:text-amber-400' : 'ps-zero'">{{ fmtNum(j.needs_fix) }}</td>
+                  <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(j.needs_fix) }}</td>
                   <td :data-label="t('rejected')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(j.rejected) }}</td>
                 </tr>
               </tbody>
@@ -1139,20 +1134,19 @@
       <div v-if="contestSubTab === 'audit' && active.contest.is_admin" class="ps-card overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <span class="font-semibold text-xs uppercase tracking-wider text-slate-500">{{ t('auditTrail') }} ({{ audit.total }})</span>
-          <select v-model="audit.action" @change="loadAudit(1)" class="bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs">
+          <select v-model="audit.action" @change="loadAudit(1)" class="ps-input ps-input-sm ps-input-auto">
             <option value="">{{ t('allActions') }}</option>
             <option v-for="a in auditActions" :key="a" :value="a">{{ t('act_' + a) }}</option>
           </select>
         </div>
         <div class="overflow-x-auto w-full">
           <table class="ps-stack w-full min-w-[680px] text-left border-collapse text-xs">
-            <thead>
-              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-slate-500 uppercase">
-                <th class="py-2.5 px-4 font-medium">{{ t('time') }} (UTC)</th>
-                <th class="py-2.5 px-4 font-medium">{{ t('user') }}</th>
-                <th class="py-2.5 px-4 font-medium">{{ t('action') }}</th>
-                <th class="py-2.5 px-4 font-medium">{{ t('target') }}</th>
-                <th class="py-2.5 px-4 font-medium">{{ t('change') }}</th>
+            <thead><tr class="ps-thead">
+                <th>{{ t('time') }} (UTC)</th>
+                <th>{{ t('user') }}</th>
+                <th>{{ t('action') }}</th>
+                <th>{{ t('target') }}</th>
+                <th>{{ t('change') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1171,27 +1165,27 @@
           </table>
         </div>
         <div v-if="audit.total > audit.per" class="flex items-center justify-center gap-3 p-3 border-t border-slate-200 dark:border-slate-800 text-xs">
-          <button :disabled="audit.page <= 1" @click="loadAudit(audit.page - 1)" class="px-2.5 py-1 border rounded disabled:opacity-40">‹ {{ t('prev') }}</button>
+          <button :disabled="audit.page <= 1" @click="loadAudit(audit.page - 1)" class="ps-btn ps-btn-sm">‹ {{ t('prev') }}</button>
           <span class="tabular-nums">{{ audit.page }} / {{ Math.ceil(audit.total / audit.per) }}</span>
-          <button :disabled="audit.page * audit.per >= audit.total" @click="loadAudit(audit.page + 1)" class="px-2.5 py-1 border rounded disabled:opacity-40">{{ t('next') }} ›</button>
+          <button :disabled="audit.page * audit.per >= audit.total" @click="loadAudit(audit.page + 1)" class="ps-btn ps-btn-sm">{{ t('next') }} ›</button>
         </div>
       </div>
     </div>
 
     <!-- ===================== CENTRAL CONTEST ===================== -->
     <div v-if="view === 'central' && central" class="space-y-4 ps-view">
-      <div v-if="central.central.approval_status === 'pending'" class="bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300">
+      <div v-if="central.central.approval_status === 'pending'" class="ps-callout is-warn flex flex-wrap items-center justify-between gap-3">
         <div><span class="font-semibold">{{ t('centralPendingTitle') }}</span> — <span class="opacity-80">{{ t('centralPendingDesc') }}</span></div>
         <div v-if="central.central.can_approve" class="flex gap-2">
-          <button @click="approveCentral('approved')" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold">{{ t('approveContest') }}</button>
-          <button @click="approveCentral('rejected')" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold">{{ t('reject') }}</button>
+          <button @click="approveCentral('approved')" class="ps-btn ps-btn-sm ps-btn-success">{{ t('approveContest') }}</button>
+          <button @click="approveCentral('rejected')" class="ps-btn ps-btn-sm ps-btn-danger">{{ t('reject') }}</button>
         </div>
       </div>
-      <div v-if="central.central.delete_request" class="rounded-xl px-4 py-2.5 border border-rose-500/30 bg-rose-500/10 text-xs text-rose-800 dark:text-rose-300 flex flex-wrap items-center justify-between gap-2">
+      <div v-if="central.central.delete_request" class="ps-callout is-danger flex flex-wrap items-center justify-between gap-2">
         <span><b>{{ t('deleteRequested') }}</b> — {{ central.central.delete_request.by }}, {{ formatDateTime(central.central.delete_request.iso) }}<span v-if="central.central.delete_request.reason">: “{{ central.central.delete_request.reason }}”</span></span>
         <span class="flex gap-2">
-          <button v-if="central.central.can_request_delete" @click="cancelDeleteRequest('central')" class="px-2.5 py-1 rounded border border-rose-500/40">{{ t('cancelRequest') }}</button>
-          <button v-if="central.central.can_delete" @click="confirmDelete('central')" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold">{{ t('deletePermanently') }}</button>
+          <button v-if="central.central.can_request_delete" @click="cancelDeleteRequest('central')" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('cancelRequest') }}</button>
+          <button v-if="central.central.can_delete" @click="confirmDelete('central')" class="ps-btn ps-btn-sm ps-btn-danger">{{ t('deletePermanently') }}</button>
         </span>
       </div>
 
@@ -1201,7 +1195,7 @@
           <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
             <div class="min-w-0 space-y-1.5">
               <div class="ps-eyebrow !text-ws-cerulean dark:!text-ws-nature">{{ t('centralContest') }}</div>
-              <h1 :class="titleWeight(central.central.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#8fb8e0] break-words">
+              <h1 :class="titleWeight(central.central.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#6fa3d8] break-words">
                 {{ central.central.title }}
               </h1>
               <p v-if="central.central.description" @click="centralDescOpen = !centralDescOpen" @keydown.enter.prevent="centralDescOpen = !centralDescOpen" @keydown.space.prevent="centralDescOpen = !centralDescOpen"
@@ -1216,13 +1210,13 @@
           </div>
           <div class="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span class="ps-chip !font-semibold !text-slate-700 dark:!text-slate-300 !rounded">
+              <span class="ps-chip !font-semibold !text-slate-700 dark:!text-slate-300">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                 <template v-if="central.central.start_iso">{{ formatDateReadable(central.central.start_iso) }} – {{ formatDateReadable(central.central.end_iso) }} (UTC)</template>
                 <template v-else>{{ t('datesNotSet') }}</template>
               </span>
-              <span v-if="countdownFor(central.central.start_iso, central.central.end_iso)" class="ps-chip !font-bold !rounded !text-slate-900 dark:!text-slate-100">
-                <span class="ps-dot" :class="central.central.status === 'running' ? 'bg-emerald-500 animate-pulse' : central.central.status === 'upcoming' ? 'bg-amber-500' : 'bg-slate-400'"></span>{{ countdownFor(central.central.start_iso, central.central.end_iso) }}
+              <span v-if="countdownFor(central.central.start_iso, central.central.end_iso)" class="ps-chip !font-bold !text-slate-900 dark:!text-slate-100">
+                <span class="ps-dot" :class="central.central.status === 'running' ? 'bg-emerald-500 animate-pulse' : central.central.status === 'upcoming' ? 'bg-sky-500' : 'bg-slate-400'"></span>{{ countdownFor(central.central.start_iso, central.central.end_iso) }}
               </span>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap lg:justify-end max-sm:grid max-sm:grid-cols-2">
@@ -1236,7 +1230,7 @@
         </div>
       </section>
 
-      <div v-if="centralAnnouncementHtml" class="ps-announce bg-ws-nature/10 border border-ws-nature/30 rounded-xl px-4 py-3 text-sm text-slate-800 dark:text-slate-200 break-words flex gap-2">
+      <div v-if="centralAnnouncementHtml" class="ps-announce ps-callout is-info text-slate-800 dark:text-slate-200 break-words flex gap-2">
         <svg class="w-4 h-4 mt-0.5 text-ws-cerulean dark:text-ws-nature shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l18-5v12L3 14v-3z"></path><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"></path></svg>
         <div v-html="centralAnnouncementHtml" class="leading-relaxed min-w-0" :title="t('noticeBoard')"></div>
       </div>
@@ -1244,7 +1238,7 @@
       <div class="ps-stats">
         <div class="ps-stat"><div class="ps-stat-l">{{ t('projectsWordCap') }}</div><div class="ps-stat-v">{{ fmtNum(central.stats.projects) }}</div></div>
         <div class="ps-stat"><div class="ps-stat-l">{{ t('participants') }}</div><div class="ps-stat-v">{{ fmtNum(central.stats.participants) }}</div></div>
-        <div class="ps-stat is-problem"><div class="ps-stat-l">{{ t('books') }}</div><div class="ps-stat-v">{{ fmtNum(central.stats.books) }}</div></div>
+        <div class="ps-stat"><div class="ps-stat-l">{{ t('books') }}</div><div class="ps-stat-v">{{ fmtNum(central.stats.books) }}</div></div>
         <div class="ps-stat is-progressive"><div class="ps-stat-l">{{ t('proofread') }}</div><div class="ps-stat-v text-ws-cerulean dark:text-ws-nature">{{ fmtNum(central.stats.listed) }}</div></div>
         <template v-if="central.stats.review_enabled">
           <div class="ps-stat is-success"><div class="ps-stat-l">{{ t('reviewed') }}</div><div class="ps-stat-v text-emerald-600 dark:text-emerald-400">{{ fmtNum(central.stats.reviewed) }}</div></div>
@@ -1262,7 +1256,7 @@
 
       <div v-if="centralTab === 'leaderboard'" class="ps-card overflow-hidden">
         <table class="ps-ctable w-full text-left text-sm">
-          <thead><tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-600 dark:text-slate-400">
+          <thead><tr class="ps-thead">
             <th class="w-10 sm:w-14">#</th><th>{{ t('user') }}</th>
             <th>{{ t('proofread') }}</th><th v-if="central.central.review_enabled">{{ t('accepted') }}</th>
             <th v-if="central.central.validation_enabled">{{ t('validated') }}</th><th>{{ t('points') }}</th>
@@ -1292,13 +1286,13 @@
               <div class="font-semibold text-ws-cerulean dark:text-ws-nature truncate">{{ projectLabel(p.wiki_domain) }}</div>
               <div class="text-[0.6875rem] text-slate-500 mt-0.5 truncate">{{ t('admins') }}: {{ p.admins_list.join(', ') || '—' }}</div>
             </div>
-            <span v-if="p.is_admin" class="text-[0.625rem] font-semibold px-2 py-0.5 rounded-full bg-ws-nature/15 text-ws-dark dark:text-ws-nature shrink-0">{{ t('youAreAdmin') }}</span>
+            <span v-if="p.is_admin" class="ps-chip ps-chip-sm !bg-ws-nature/15 !border-ws-nature/25 !text-ws-dark dark:!text-ws-nature shrink-0">{{ t('youAreAdmin') }}</span>
           </div>
           <div class="grid grid-cols-4 gap-2 mt-3 text-center">
-            <div><div class="text-[0.625rem] text-slate-500">{{ t('books') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.books) }}</div></div>
-            <div><div class="text-[0.625rem] text-slate-500">{{ t('participants') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.participants) }}</div></div>
-            <div><div class="text-[0.625rem] text-slate-500">{{ t('proofread') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.listed) }}</div></div>
-            <div><div class="text-[0.625rem] text-slate-500">{{ t('points') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.points) }}</div></div>
+            <div><div class="text-[0.6875rem] text-slate-500">{{ t('books') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.books) }}</div></div>
+            <div><div class="text-[0.6875rem] text-slate-500">{{ t('participants') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.participants) }}</div></div>
+            <div><div class="text-[0.6875rem] text-slate-500">{{ t('proofread') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.listed) }}</div></div>
+            <div><div class="text-[0.6875rem] text-slate-500">{{ t('points') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.points) }}</div></div>
           </div>
           <div v-if="p.reverted" class="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]">
             <span v-if="p.reverted" class="ps-chip !text-[0.6875rem]">{{ t('reverted') }}: {{ fmtNum(p.reverted) }}</span>
@@ -1312,7 +1306,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="text-sm font-semibold text-ws-chambray dark:text-ws-nature">{{ t('centralResultsTitle') }}</div>
             <div class="flex gap-2">
-              <button @click="generateCentralWikiTable" class="ps-btn bg-ws-cerulean hover:bg-ws-chambray text-white font-semibold">{{ t('exportWikiTable') }}</button>
+              <button @click="generateCentralWikiTable" class="ps-btn ps-btn-primary">{{ t('exportWikiTable') }}</button>
               <button v-if="centralWikiCode" @click="copyText(centralWikiCode)" class="ps-btn ps-btn-ghost">{{ t('copy') }}</button>
             </div>
           </div>
@@ -1322,20 +1316,20 @@
         <div class="ps-card p-4 sm:p-5">
           <div class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-3">{{ t('dailyActivityChart') }}</div>
           <div v-if="central.stats.daily.length === 0" class="text-xs text-slate-500 py-6 text-center">{{ t('noSubmissionsYet') }}</div>
-          <div v-else class="overflow-x-auto"><div class="h-28 min-w-[320px] flex items-end gap-2 pt-4 border-b border-slate-100 dark:border-slate-800">
-            <div v-for="d in central.stats.daily" :key="d.date" class="flex-1 flex flex-col items-center">
-              <span class="text-[0.625rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
-              <div class="w-full max-w-[32px] bg-ws-nature/80 rounded-t" :style="{ height: Math.max(8, Math.round((d.proofread / Math.max(1, ...central.stats.daily.map(x => x.proofread))) * 70)) + 'px' }"></div>
-              <span class="text-[0.625rem] text-slate-400 mt-1.5">{{ formatDayMonth(d.date) }}</span>
+          <div v-else class="overflow-x-auto"><div class="flex items-end gap-1 w-max min-w-full pt-1">
+            <div v-for="d in central.stats.daily" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center">
+              <span class="text-[0.6875rem] font-semibold text-ws-cerulean mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
+              <div class="h-[76px] w-full flex items-end justify-center border-b border-slate-200 dark:border-slate-700"><div class="w-full max-w-[32px] bg-ws-nature/80 rounded-t" :style="{ height: Math.max(8, Math.round((d.proofread / Math.max(1, ...central.stats.daily.map(x => x.proofread))) * 70)) + 'px' }"></div></div>
+              <span class="text-[0.6875rem] text-slate-500 mt-1.5 whitespace-nowrap">{{ formatDayMonth(d.date) }}</span>
             </div>
           </div></div>
         </div>
         <div class="ps-card overflow-hidden">
           <div class="overflow-x-auto"><table class="ps-stack ps-lb w-full min-w-[520px] text-left text-sm">
-            <thead><tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs text-slate-500 uppercase">
-              <th class="py-3 px-4 font-medium">{{ t('project') }}</th><th class="py-3 px-4 font-medium text-right">{{ t('books') }}</th>
-              <th class="py-3 px-4 font-medium text-right">{{ t('participants') }}</th><th class="py-3 px-4 font-medium text-right">{{ t('proofread') }}</th>
-              <th class="py-3 px-4 font-medium text-right">{{ t('accepted') }}</th><th class="py-3 px-4 font-medium text-right">{{ t('shareOfTotal') }}</th>
+            <thead><tr class="ps-thead">
+              <th>{{ t('project') }}</th><th class="text-right">{{ t('books') }}</th>
+              <th class="text-right">{{ t('participants') }}</th><th class="text-right">{{ t('proofread') }}</th>
+              <th class="text-right">{{ t('accepted') }}</th><th class="text-right">{{ t('shareOfTotal') }}</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
               <tr v-for="p in central.projects" :key="p.contest_id">
@@ -1360,18 +1354,18 @@
             <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ cform.editing ? t('editCentral') : t('newCentral') }}</h2>
             <p class="text-xs text-slate-500 mt-0.5">{{ t('centralFormHint') }}</p>
           </div>
-          <button @click="cform.editing ? openCentral(cform.slug) : goHome()" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">{{ t('cancel') }}</button>
+          <button @click="cform.editing ? openCentral(cform.slug) : goHome()" class="ps-link-btn">{{ t('cancel') }}</button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <p class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400"><span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span> {{ t('requiredLegend') }}</p>
           <div class="sm:col-span-2"><label class="ps-label" for="ps-c-title">{{ t('contestName') }}<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input id="ps-c-title" v-model="cform.title" type="text" required aria-required="true" @input="fieldErr.title = ''" :class="fieldErr.title ? '!border-rose-500' : ''" class="ps-input" />
             <p v-if="fieldErr.title" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.title) }}</p></div>
           <div><label class="ps-label">{{ t('customSlugLabel') }}</label>
-            <div class="flex items-center border border-slate-300 dark:border-slate-700 rounded-lg overflow-hidden"><span class="px-2.5 py-2 text-xs font-mono text-slate-500 bg-slate-50 dark:bg-slate-950 border-r border-slate-300 dark:border-slate-800 shrink-0">/central/</span>
-              <input v-model="cform.slug" :disabled="cform.editing" type="text" :placeholder="t('customSlugPlaceholder')" class="w-full min-w-0 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs font-mono focus:outline-none disabled:opacity-60" /></div></div>
+            <div class="ps-input-group"><span>/central/</span>
+              <input v-model="cform.slug" :disabled="cform.editing" type="text" :placeholder="t('customSlugPlaceholder')" class="disabled:opacity-60" /></div></div>
           <div><label class="ps-label">{{ t('eventPageLink') }}</label><input v-model="cform.link" type="url" placeholder="https://meta.wikimedia.org/wiki/..." class="ps-input" /></div>
           <div class="sm:col-span-2"><label class="ps-label">{{ t('description') }}</label><textarea v-model="cform.description" rows="2" class="ps-input"></textarea></div>
-          <p v-if="centralStarted" class="sm:col-span-2 text-xs p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">{{ t('centralStartedNote') }}</p>
+          <p v-if="centralStarted" class="ps-callout is-warn sm:col-span-2">{{ t('centralStartedNote') }}</p>
           <div><label class="ps-label">{{ t('startTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.start_time" type="datetime-local" required aria-required="true" @input="fieldErr.start_time = ''" :class="fieldErr.start_time ? '!border-rose-500' : ''" class="ps-input" />
             <p v-if="fieldErr.start_time" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.start_time) }}</p></div>
           <div><label class="ps-label">{{ t('endTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.end_time" type="datetime-local" required aria-required="true" @input="fieldErr.end_time = ''" :class="fieldErr.end_time ? '!border-rose-500' : ''" class="ps-input" />
@@ -1394,18 +1388,16 @@
           <div v-for="pol in [['custom_points_policy', 'policyCustomPoints'], ['bonus_policy', 'policyBonus'], ['review_policy', 'policyReview']]" :key="pol[0]"
                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs p-3 rounded-lg border border-slate-200 dark:border-slate-800">
             <span class="font-medium">{{ t(pol[1]) }}</span>
-            <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
+            <div class="ps-seg shrink-0">
               <button v-for="v in ['yes', 'no', 'project']" :key="v" type="button" @click="cform[pol[0]] = v"
-                      :aria-pressed="cform[pol[0]] === v" :class="cform[pol[0]] === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
-                      class="px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-slate-700 transition">{{ t('pol_' + v) }}</button>
+                      :aria-pressed="cform[pol[0]] === v" :class="{ 'is-active': cform[pol[0]] === v }">{{ t('pol_' + v) }}</button>
             </div>
           </div>
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs p-3 rounded-lg border border-slate-200 dark:border-slate-800">
             <span class="font-medium">{{ t('policySubmission') }}</span>
-            <div class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
+            <div class="ps-seg shrink-0">
               <button v-for="v in ['auto', 'enroll', 'manual', 'project']" :key="v" type="button" @click="cform.submission_policy = v"
-                      :aria-pressed="cform.submission_policy === v" :class="cform.submission_policy === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
-                      class="px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-slate-700 transition">{{ v === 'project' ? t('pol_project') : t('mode_' + v) }}</button>
+                      :aria-pressed="cform.submission_policy === v" :class="{ 'is-active': cform.submission_policy === v }">{{ v === 'project' ? t('pol_project') : t('mode_' + v) }}</button>
             </div>
           </div>
         </div>
@@ -1435,14 +1427,14 @@
         </div>
 
         <div class="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
-          <button @click="submitCentral" :disabled="busy" class="bg-ws-cerulean hover:bg-ws-chambray disabled:opacity-50 text-white text-xs font-semibold px-4 py-2 rounded-lg">{{ busy ? t('saving') : t('saveConfiguration') }}</button>
+          <button @click="submitCentral" :disabled="busy" class="ps-btn ps-btn-primary">{{ busy ? t('saving') : t('saveConfiguration') }}</button>
         </div>
       </div>
     </div>
 
     <!-- ===================== USER / MY PAGES ===================== -->
     <div v-if="view === 'userpages' && active && upages" class="space-y-4 ps-view">
-      <button @click="openContest(active.contest.id)" class="inline-flex items-center gap-1.5 text-xs font-semibold text-ws-dark dark:text-ws-nature hover:underline">← {{ active.contest.title }}</button>
+      <button @click="openContest(active.contest.id)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature">← {{ active.contest.title }}</button>
       <div class="ps-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="ps-eyebrow">{{ upages.isMe ? t('myPages') : t('participantPages') }}</div>
@@ -1456,9 +1448,9 @@
           </div>
         </div>
         <div v-if="upages.summary.rank" class="text-center px-5 py-2 rounded-xl bg-ws-nature/10 border border-ws-nature/25">
-          <div class="text-[0.625rem] uppercase text-slate-500">{{ t('rank') }}</div>
+          <div class="text-[0.6875rem] uppercase text-slate-500">{{ t('rank') }}</div>
           <div class="text-2xl font-bold text-ws-dark dark:text-ws-nature tabular-nums">#{{ fmtNum(upages.summary.rank) }}</div>
-          <div class="text-[0.625rem] text-slate-500">/ {{ fmtNum(upages.summary.participants) }}</div>
+          <div class="text-[0.6875rem] text-slate-500">/ {{ fmtNum(upages.summary.participants) }}</div>
         </div>
       </div>
       <div class="ps-stats">
@@ -1466,7 +1458,7 @@
         <template v-if="upages.review_enabled">
           <div class="ps-stat is-success"><div class="ps-stat-l">{{ t('accepted') }}</div><div class="ps-stat-v text-emerald-600 dark:text-emerald-400">{{ fmtNum(upages.summary.accepted) }}</div></div>
           <div class="ps-stat is-warning"><div class="ps-stat-l">{{ t('pending') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.pending) }}</div></div>
-          <div v-if="upages.summary.needs_fix" class="ps-stat is-problem"><div class="ps-stat-l">{{ t('needsFix') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.needs_fix) }}</div></div>
+          <div v-if="upages.summary.needs_fix" class="ps-stat is-needsfix"><div class="ps-stat-l">{{ t('needsFix') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.needs_fix) }}</div></div>
           <div v-if="upages.summary.rejected" class="ps-stat is-danger"><div class="ps-stat-l">{{ t('rejected') }}</div><div class="ps-stat-v text-rose-600 dark:text-rose-400">{{ fmtNum(upages.summary.rejected) }}</div></div>
         </template>
         <div v-if="upages.show_validation" class="ps-stat is-validated"><div class="ps-stat-l">{{ t('validated') }}</div><div class="ps-stat-v text-violet-600 dark:text-violet-400">{{ fmtNum(upages.summary.validated) }}</div></div>
@@ -1476,7 +1468,7 @@
         <div class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ t('byBook') }}</div>
         <div v-for="(n, title) in upages.by_book" :key="title" class="flex items-center gap-3 text-xs">
           <span class="truncate flex-1 min-w-0" :title="title">{{ title }}</span>
-          <div class="w-32 sm:w-56 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden shrink-0"><div class="h-full bg-ws-cerulean" :style="{ width: Math.round(n * 100 / Math.max(1, upages.summary.proofread)) + '%' }"></div></div>
+          <div class="w-32 sm:w-56 h-[.55rem] bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden shrink-0"><div class="h-full bg-ws-cerulean" :style="{ width: Math.round(n * 100 / Math.max(1, upages.summary.proofread)) + '%' }"></div></div>
           <span class="tabular-nums w-10 text-right shrink-0">{{ fmtNum(n) }}</span>
         </div>
       </div>
@@ -1491,17 +1483,17 @@
           </select>
         </div>
         <div class="overflow-x-auto"><table class="ps-stack ps-up w-full min-w-[520px] text-left text-xs">
-          <thead><tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-500 uppercase">
-            <th class="py-2.5 px-4 font-medium">{{ t('page') }}</th><th class="py-2.5 px-4 font-medium">{{ t('status') }}</th>
-            <th class="py-2.5 px-4 font-medium text-right">{{ t('points') }}</th><th v-if="upages.review_enabled" class="py-2.5 px-4 font-medium">{{ t('reviewerNote') }}</th>
+          <thead><tr class="ps-thead">
+            <th>{{ t('page') }}</th><th>{{ t('status') }}</th>
+            <th class="text-right">{{ t('points') }}</th><th v-if="upages.review_enabled" class="">{{ t('reviewerNote') }}</th>
           </tr></thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
             <tr v-if="upages.pages.length === 0"><td colspan="4" class="py-8 text-center text-slate-500">{{ t('noSubmissionsYet') }}</td></tr>
             <tr v-for="p in upages.pages" :key="p.id + p.role" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
               <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[16rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(p.page_title)" target="_blank" rel="noopener" class="font-medium text-ws-cerulean dark:text-ws-nature hover:underline block truncate" :title="p.page_title"><span class="max-sm:hidden">{{ p.page_title }}</span><span class="sm:hidden">{{ shortPageTitle(p.page_title) }}</span></a>
-                <span v-if="p.role === 'validator'" class="text-[0.625rem] text-slate-500">{{ t('validated') }}</span>
+                <span v-if="p.role === 'validator'" class="text-[0.6875rem] text-slate-500">{{ t('validated') }}</span>
                 <span v-if="p.credit_note" class="block text-[0.625rem]" :class="['takeover', 'self_reclaimed'].includes(p.credit_note) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'">{{ creditNote(p) }}</span></td>
-              <td data-label="" class="ps-c-inline py-2.5 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border text-[0.6875rem]" :class="reviewStatusClass(p.review_status)">{{ statusLabel(p.review_status) }}</span></td>
+              <td data-label="" class="ps-c-inline py-2.5 px-4 whitespace-nowrap"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(p.review_status)">{{ statusLabel(p.review_status) }}</span></td>
               <td :data-label="t('points')" class="ps-c-inline py-2.5 px-4 text-right tabular-nums font-semibold">{{ fmtNum(p.total_points) }}</td>
               <td :data-label="t('reviewerNote')" v-if="upages.review_enabled" :class="p.jury_note ? '' : 'ps-empty'" class="ps-c-text ps-c-note py-2.5 px-4 text-slate-500">{{ p.jury_note || '—' }}</td>
             </tr>
@@ -1515,24 +1507,24 @@
 
     <div v-if="view === 'jury' && active" class="space-y-4 min-w-0 ps-view">
       <div class="ps-card p-3.5 space-y-3 min-w-0">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
-          <button @click="openContest(active.contest.id, false)" class="inline-flex items-center gap-1.5 text-xs font-semibold text-ws-dark dark:text-ws-nature hover:underline shrink-0">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
+          <button @click="openContest(active.contest.id, false)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature shrink-0">
             <span>← {{ active.contest.title }}</span>
           </button>
 
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto min-w-0">
+          <div class="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto min-w-0">
             <select v-model="juryBookId" @change="loadNextJuryPage(0)"
-                    class="w-full sm:w-72 max-w-full truncate bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none">
+                    class="ps-input ps-input-sm w-full lg:w-72 max-w-full truncate font-medium">
               <option :value="null">{{ t('anyBook') }}</option>
               <option v-for="b in active.books" :key="b.id" :value="b.id" :title="b.title">
                 {{ shorten(b.title, 48) }} ({{ b.pending }})
               </option>
             </select>
             <input v-model.trim="juryContributor" @change="loadNextJuryPage(0)" list="ps-contributors" type="text" :placeholder="t('filterContributor')"
-                   class="w-full sm:w-44 max-w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none" />
+                   class="ps-input ps-input-sm w-full lg:w-44 max-w-full" />
             <datalist id="ps-contributors"><option v-for="r in active.leaderboard" :key="r.username" :value="r.username"></option></datalist>
             <select v-model="juryStatusFilter" @change="loadNextJuryPage(0)"
-                    class="w-full sm:w-44 max-w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none">
+                    class="ps-input ps-input-sm w-full lg:w-44 max-w-full font-medium">
               <option value="pending_review">{{ t('pending') }}</option>
               <option value="accepted">{{ t('accepted') }}</option>
               <option value="needs_fix">{{ t('needsFix') }}</option>
@@ -1542,20 +1534,19 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
             <span v-if="juryStats">{{ t('myReviewed') }}: <b class="text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(juryStats.done) }}</b></span>
             <span v-if="juryStats && juryStats.mode === 'equal'">{{ t('assignedRemaining') }}: <b class="text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(juryStats.assigned_pending) }}</b></span>
-            <span v-if="juryScope === 'mine' && active.contest.review_assignment === 'equal'" class="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300">{{ t('equalModeBadge') }}</span>
+            <span v-if="juryScope === 'mine' && active.contest.review_assignment === 'equal'" class="ps-chip ps-chip-sm !bg-sky-500/10 !border-sky-500/30 !text-sky-700 dark:!text-sky-300">{{ t('equalModeBadge') }}</span>
           </div>
           <div class="flex items-center gap-2">
-            <div v-if="active.contest.review_assignment === 'equal' && active.contest.is_admin" class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
-              <button @click="setJuryScope('mine')" :aria-pressed="juryScope === 'mine'" :class="juryScope === 'mine' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5">{{ t('scopeMine') }}</button>
-              <button @click="setJuryScope('all')" :aria-pressed="juryScope === 'all'" :class="juryScope === 'all' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5 border-l border-slate-300 dark:border-slate-700">{{ t('scopeAll') }}</button>
+            <div v-if="active.contest.review_assignment === 'equal' && active.contest.is_admin" class="ps-seg">
+              <button @click="setJuryScope('mine')" :aria-pressed="juryScope === 'mine'" :class="{ 'is-active': juryScope === 'mine' }">{{ t('scopeMine') }}</button>
+              <button @click="setJuryScope('all')" :aria-pressed="juryScope === 'all'" :class="{ 'is-active': juryScope === 'all' }">{{ t('scopeAll') }}</button>
             </div>
             <button v-if="active.contest.bulk_review_enabled" @click="toggleSelectMode" :aria-pressed="selectMode"
-                    :class="selectMode ? 'bg-ws-cerulean text-white border-ws-cerulean' : 'border-ws-nature/40 text-ws-chambray dark:text-ws-nature hover:bg-ws-nature/10'"
-                    class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
+                    :class="selectMode ? 'ps-btn-primary' : ''" class="ps-btn ps-btn-sm">
               {{ selectMode ? t('doneSelecting') : t('selectPages') }}
             </button>
           </div>
@@ -1563,13 +1554,13 @@
 
         <div v-if="selectMode" class="flex flex-wrap items-center gap-2 text-xs p-2.5 rounded-lg bg-ws-nature/5 border border-ws-nature/25">
           <span>{{ t('selected') }}: <b class="tabular-nums">{{ fmtNum(selectedIds.length) }}</b></span>
-          <button @click="selectVisible" class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800">{{ t('selectVisible') }}</button>
-          <button v-if="active.contest.is_admin" @click="selectAllFiltered" class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800" :title="t('selectAllFilteredHint')">{{ t('selectAllFiltered') }} ({{ fmtNum(juryQueueTotal) }})</button>
-          <button v-if="selectedIds.length" @click="selectedIds = []" class="px-2 py-1 text-slate-500 hover:underline">{{ t('clearSelection') }}</button>
+          <button @click="selectVisible" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('selectVisible') }}</button>
+          <button v-if="active.contest.is_admin" @click="selectAllFiltered" class="ps-btn ps-btn-sm ps-btn-ghost" :title="t('selectAllFilteredHint')">{{ t('selectAllFiltered') }} ({{ fmtNum(juryQueueTotal) }})</button>
+          <button v-if="selectedIds.length" @click="selectedIds = []" class="ps-btn ps-btn-sm ps-btn-quiet">{{ t('clearSelection') }}</button>
           <label v-if="active.contest.jury_mode === 'in_app_validate'" class="inline-flex items-center gap-1"><input type="checkbox" v-model="bulk.touchWiki" /> {{ t('bulkTouchWiki') }}</label>
           <span class="flex-1"></span>
-          <button :disabled="!selectedIds.length || bulk.running" @click="askBulk('accepted')" class="px-3 py-1.5 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40">{{ t('bulkAccept') }}</button>
-          <button :disabled="!selectedIds.length || bulk.running" @click="askBulk('rejected')" class="px-3 py-1.5 rounded-lg font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-40">{{ t('bulkReject') }}</button>
+          <button :disabled="!selectedIds.length || bulk.running" @click="askBulk('accepted')" class="ps-btn ps-btn-sm ps-btn-success">{{ t('bulkAccept') }}</button>
+          <button :disabled="!selectedIds.length || bulk.running" @click="askBulk('rejected')" class="ps-btn ps-btn-sm ps-btn-danger">{{ t('bulkReject') }}</button>
           <div class="w-full text-[0.6875rem] text-slate-500">{{ t('selectHint') }}</div>
           <div v-if="bulk.running" class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded overflow-hidden"><div class="h-full bg-ws-nature transition-all" :style="{ width: bulk.progress + '%' }"></div></div>
           <div v-if="bulk.result" class="w-full">
@@ -1578,7 +1569,7 @@
           </div>
         </div>
 
-        <div v-if="juryQueue.length > 0" class="flex items-center gap-1.5 pb-1 pt-2 border-t border-slate-100 dark:border-slate-800" :class="selectMode ? 'flex-wrap max-h-40 overflow-y-auto' : 'overflow-x-auto no-scrollbar'">
+        <div v-if="juryQueue.length > 0" class="flex items-center gap-1.5 pb-1 pt-2 border-t border-slate-200 dark:border-slate-800" :class="selectMode ? 'flex-wrap max-h-40 overflow-y-auto' : 'overflow-x-auto no-scrollbar'">
           <span class="text-xs text-slate-500 mr-1 shrink-0">{{ t('pages') }} ({{ fmtNum(juryQueueTotal) }}):</span>
           <button v-for="(q, qi) in juryQueue" :key="q.id"
                   @click="selectMode ? toggleSelect(q, qi, $event) : loadSpecificJuryPage(q.id)"
@@ -1588,7 +1579,7 @@
                     (!selectMode && juryPage && juryPage.id === q.id ? 'ring-2 ring-ws-cerulean font-bold ' : '') + (
                     q.review_status === 'accepted' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' :
                     q.review_status === 'rejected' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' :
-                    q.review_status === 'needs_fix' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' :
+                    q.review_status === 'needs_fix' ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300' :
                     'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300')
                   ]"
                   class="px-2.5 py-1 rounded-md text-xs tabular-nums transition shrink-0 select-none">
@@ -1610,7 +1601,7 @@
             </a>
             <div class="flex items-center gap-2.5 flex-wrap">
               <span class="text-slate-500">{{ t('proofreader') }}: <strong class="text-slate-800 dark:text-slate-200">{{ juryPage.proofreader }}</strong></span>
-              <span v-if="juryPage.credit_note" class="px-2 py-0.5 rounded-full border text-[0.6875rem]" :class="['takeover', 'self_reclaimed'].includes(juryPage.credit_note) ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'border-slate-300 text-slate-600 dark:text-slate-400'">{{ creditNote(juryPage) }}</span>
+              <span v-if="juryPage.credit_note" class="ps-chip ps-chip-sm" :class="['takeover', 'self_reclaimed'].includes(juryPage.credit_note) ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'border-slate-300 text-slate-600 dark:text-slate-400'">{{ creditNote(juryPage) }}</span>
               <span class="px-2 py-0.5 rounded-full font-medium"
                     :class="juryPage.wiki_level === 4 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'">
                 {{ wikiLevelLabel(juryPage.wiki_level) }}
@@ -1622,10 +1613,10 @@
           </div>
           <div class="flex items-center gap-2 shrink-0">
             <a v-if="juryPage.rev_id" :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(juryPage.page_title) + '&diff=' + juryPage.rev_id + '&oldid=' + (juryPage.first_rev_id || 'prev')"
-               target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-ws-cerulean dark:text-ws-nature hover:bg-slate-50 dark:hover:bg-slate-800 font-medium">
+               target="_blank" rel="noopener" class="ps-btn ps-btn-sm">
               {{ t('wikiDiff') }} ↗
             </a>
-            <button @click="nextJuryPage()" :disabled="busy" title="Alt+N" class="disabled:opacity-50 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+            <button @click="nextJuryPage()" :disabled="busy" title="Alt+N" class="ps-btn ps-btn-sm ps-btn-ghost">
               {{ t('skipNext') }} <span class="hidden sm:inline">(Alt+N)</span>
             </button>
           </div>
@@ -1633,11 +1624,10 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
           <div class="ps-card flex flex-col overflow-hidden min-w-0">
-            <div class="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 overflow-x-auto no-scrollbar">
-              <div class="flex items-center gap-1 shrink-0">
+            <div class="ps-pane-head">
+              <div class="flex flex-wrap items-center gap-1 min-w-0">
                 <button @click="setJuryPaneTab('preview')" :aria-pressed="juryPaneTab === 'preview'"
-                        :class="juryPaneTab === 'preview' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
+                        :class="{ 'is-active': juryPaneTab === 'preview' }" class="ps-pane-tab">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                     <circle cx="12" cy="12" r="3"></circle>
@@ -1645,8 +1635,7 @@
                   <span>{{ t('renderedView') }}</span>
                 </button>
                 <button @click="setJuryPaneTab('edit')" :aria-pressed="juryPaneTab === 'edit'"
-                        :class="juryPaneTab === 'edit' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
+                        :class="{ 'is-active': juryPaneTab === 'edit' }" class="ps-pane-tab">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="16 18 22 12 16 6"></polyline>
                     <polyline points="8 6 2 12 8 18"></polyline>
@@ -1654,8 +1643,7 @@
                   <span>{{ t('editor') }}</span>
                 </button>
                 <button @click="setJuryPaneTab('diff')" :aria-pressed="juryPaneTab === 'diff'"
-                        :class="juryPaneTab === 'diff' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
+                        :class="{ 'is-active': juryPaneTab === 'diff' }" class="ps-pane-tab">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="18" cy="18" r="3"></circle>
                     <circle cx="6" cy="6" r="3"></circle>
@@ -1674,19 +1662,19 @@
 
             <div v-else-if="juryPaneTab === 'edit'" class="p-3.5 sm:p-4 space-y-3 flex-1">
               <div>
-                <label class="block text-[0.6875rem] font-medium text-slate-500 uppercase mb-1">{{ t('header') }}</label>
+                <label class="ps-label !text-xs">{{ t('header') }}</label>
                 <input v-model="juryPage.header" type="text"
-                       class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:border-ws-cerulean" />
+                       class="ps-input ps-input-sm font-mono" />
               </div>
               <div>
-                <label class="block text-[0.6875rem] font-medium text-slate-500 uppercase mb-1">{{ t('body') }}</label>
+                <label class="ps-label !text-xs">{{ t('body') }}</label>
                 <textarea v-model="juryPage.body" rows="13"
-                          class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg p-3 text-sm leading-relaxed focus:outline-none focus:border-ws-cerulean"></textarea>
+                          class="ps-input leading-relaxed"></textarea>
               </div>
               <div>
-                <label class="block text-[0.6875rem] font-medium text-slate-500 uppercase mb-1">{{ t('footer') }}</label>
+                <label class="ps-label !text-xs">{{ t('footer') }}</label>
                 <input v-model="juryPage.footer" type="text"
-                       class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono focus:outline-none focus:border-ws-cerulean" />
+                       class="ps-input ps-input-sm font-mono" />
               </div>
             </div>
 
@@ -1716,13 +1704,13 @@
           </div>
 
           <div class="ps-card flex flex-col overflow-hidden min-w-0">
-            <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50">
+            <div class="ps-pane-head">
               <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">{{ t('scannedPage') }}</span>
               <div class="flex items-center gap-1">
-                <button @click="zoom = Math.max(60, zoom - 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :aria-label="t('zoomOut')" :title="t('zoomOut')">-</button>
+                <button @click="zoom = Math.max(60, zoom - 20)" class="ps-btn ps-btn-sm ps-btn-ghost !px-2" :aria-label="t('zoomOut')" :title="t('zoomOut')">-</button>
                 <span class="text-xs tabular-nums px-2">{{ zoom }}%</span>
-                <button @click="zoom = Math.min(220, zoom + 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :aria-label="t('zoomIn')" :title="t('zoomIn')">+</button>
-                <button @click="zoom = 100" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :title="t('resetZoom')">100%</button>
+                <button @click="zoom = Math.min(220, zoom + 20)" class="ps-btn ps-btn-sm ps-btn-ghost !px-2" :aria-label="t('zoomIn')" :title="t('zoomIn')">+</button>
+                <button @click="zoom = 100" class="ps-btn ps-btn-sm ps-btn-ghost !px-2" :title="t('resetZoom')" :aria-label="t('resetZoom')">1:1</button>
               </div>
             </div>
 
@@ -1745,25 +1733,25 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-1 min-w-0">
               <input v-model="juryNote" type="text" :placeholder="t('feedbackNotePlaceholder')"
-                     class="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-ws-cerulean" />
-              <select v-if="active.contest.max_bonus_points > 0" v-model.number="juryBonus" class="bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-semibold shrink-0">
+                     class="ps-input flex-1 min-w-0" />
+              <select v-if="active.contest.max_bonus_points > 0" v-model.number="juryBonus" class="ps-input ps-input-auto font-semibold shrink-0">
                 <option v-for="n in (active.contest.max_bonus_points + 1)" :key="n - 1" :value="n - 1">
                   {{ t('bonus') }}: +{{ n - 1 }}
                 </option>
               </select>
             </div>
 
-            <div class="grid grid-cols-3 sm:flex items-center gap-2 shrink-0">
+            <div class="grid grid-cols-3 sm:flex items-stretch gap-2 shrink-0">
               <button @click="submitJuryDecision('rejected')" :disabled="busy" title="Alt+R"
-                      class="px-3 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition text-center leading-tight sm:whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger sm:!whitespace-nowrap">
                 {{ t('reject') }} <span class="hidden md:inline">(Alt+R)</span>
               </button>
               <button @click="submitJuryDecision('needs_fix')" :disabled="busy" title="Alt+F"
-                      class="px-3 py-2 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white transition text-center leading-tight sm:whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-warn sm:!whitespace-nowrap">
                 {{ t('needsFix') }} <span class="hidden md:inline">(Alt+F)</span>
               </button>
               <button @click="submitJuryDecision('accepted')" :disabled="busy" title="Alt+A"
-                      class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition text-center leading-tight sm:whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-success sm:!whitespace-nowrap">
                 {{ active.contest.jury_mode === 'in_app_validate' ? t('validateAndSaveNext') : t('acceptAndNext') }} <span class="hidden md:inline">(Alt+A)</span>
               </button>
             </div>
@@ -1779,7 +1767,7 @@
             <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ t('trash') }}</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ t('trashHelp').replace('{n}', fmtNum(trash.days)) }}</p>
           </div>
-          <button @click="goHome" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 shrink-0">{{ t('backHome') }}</button>
+          <button @click="goHome" class="ps-link-btn shrink-0">{{ t('backHome') }}</button>
         </div>
         <p v-if="!trash.items.length" class="ps-zero text-sm py-6 text-center">{{ t('trashEmpty') }}</p>
         <ul v-else class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded">
@@ -1811,7 +1799,7 @@
       <div class="ps-card p-5 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
           <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ t('toolAdmins') }}</h2>
-          <button @click="goHome" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-100">{{ t('backHome') }}</button>
+          <button @click="goHome" class="ps-link-btn">{{ t('backHome') }}</button>
         </div>
         <p class="text-sm text-slate-600 dark:text-slate-400">{{ t('toolAdminsHelp') }}</p>
         <ul class="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg">
@@ -1946,12 +1934,12 @@
   </div>
 
   <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
-    <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
-      <h3 id="ps-confirm-title" class="font-semibold text-sm">{{ confirmBox.title }}</h3>
-      <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ confirmBox.message }}</p>
-      <div class="flex justify-end gap-2">
-        <button @click="confirmBox.open = false" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-3 min-h-[2.25rem]">{{ t('cancel') }}</button>
-        <button @click="confirmBox.open = false; confirmBox.onYes()" class="text-xs font-semibold px-3.5 min-h-[2.25rem] rounded-lg text-white" :class="confirmBox.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-ws-cerulean hover:bg-ws-dark'">{{ t('confirm') }}</button>
+    <div class="ps-card ps-dialog max-w-md w-full max-h-[88vh] overflow-y-auto space-y-4 shadow-xl">
+      <h3 id="ps-confirm-title" class="ps-dialog-title">{{ confirmBox.title }}</h3>
+      <p class="text-sm text-slate-600 dark:text-slate-400 break-words">{{ confirmBox.message }}</p>
+      <div class="ps-dialog-foot">
+        <button @click="confirmBox.open = false" class="ps-btn ps-btn-quiet">{{ t('cancel') }}</button>
+        <button @click="confirmBox.open = false; confirmBox.onYes()" class="ps-btn" :class="confirmBox.danger ? 'ps-btn-danger' : 'ps-btn-primary'">{{ t('confirm') }}</button>
       </div>
     </div>
   </div>
@@ -1963,7 +1951,7 @@
           <h3 id="ps-submit-title" class="ps-serif text-xl">{{ t('submitTitle') }}</h3>
           <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('submitHelp') }}</p>
         </div>
-        <button @click="submitDlg.open = false" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('close')">✕</button>
+        <button @click="submitDlg.open = false" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('close')"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
       </div>
       <div class="px-4 sm:px-5 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-sm">
         <label class="inline-flex items-center gap-2 font-semibold cursor-pointer" :class="submitDlg.pages.length ? '' : 'opacity-50 pointer-events-none'">
@@ -1978,7 +1966,7 @@
       <div class="overflow-y-auto flex-1 min-h-[8rem]">
         <div v-if="submitDlg.loading && !submitDlg.pages.length" class="p-8 text-center text-sm text-slate-500">{{ t('loadingWord') }}</div>
         <div v-else-if="!submitDlg.pages.length" class="p-8 text-center text-sm text-slate-600 dark:text-slate-400">{{ t('noEligiblePages') }}</div>
-        <label v-for="p in submitDlg.pages" :key="p.id" class="flex items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer text-sm">
+        <label v-for="p in submitDlg.pages" :key="p.id" class="flex items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer text-sm">
           <input type="checkbox" :value="p.id" v-model="submitDlg.selected" class="shrink-0" />
           <span class="min-w-0 flex-1">
             <span class="font-semibold block truncate" :title="p.page_title">{{ p.page_title }}</span>
@@ -1987,17 +1975,17 @@
           <span class="text-xs tabular-nums text-slate-600 dark:text-slate-400 shrink-0">{{ fmtNum(p.points) }} {{ t('pts') }}</span>
         </label>
       </div>
-      <div class="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-        <button @click="submitDlg.open = false" class="ps-btn">{{ t('cancel') }}</button>
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50 dark:bg-slate-900/60">
+        <button @click="submitDlg.open = false" class="ps-btn ps-btn-quiet">{{ t('cancel') }}</button>
         <button @click="submitSelected" :disabled="!submitDlg.selected.length || busy" class="ps-btn ps-btn-primary">{{ t('submitN').replace('{n}', fmtNum(submitDlg.selected.length)) }}</button>
       </div>
     </div>
   </div>
 
   <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-rmbook-title" @click.self="removingBook || (bookToRemove = null)">
-    <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
-      <h3 id="ps-rmbook-title" class="font-semibold text-sm">{{ t('removeBookConfirmTitle') }}</h3>
-      <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ bookToRemove.title }}</p>
+    <div class="ps-card ps-dialog max-w-md w-full max-h-[88vh] overflow-y-auto space-y-4 shadow-xl">
+      <h3 id="ps-rmbook-title" class="ps-dialog-title">{{ t('removeBookConfirmTitle') }}</h3>
+      <p class="text-sm text-slate-600 dark:text-slate-400 break-words">{{ bookToRemove.title }}</p>
       <div class="space-y-2">
         <button @click="confirmRemoveBook('keep_points')" :disabled="removingBook" class="disabled:opacity-50 w-full text-left p-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-ws-cerulean text-xs">
           <div class="font-semibold">{{ t('softRemoveTitle') }}</div>
@@ -2008,8 +1996,8 @@
           <div class="text-slate-500 mt-0.5">{{ t('hardRemoveDesc') }}</div>
         </button>
       </div>
-      <div class="flex justify-end">
-        <button @click="bookToRemove = null" :disabled="removingBook" class="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white px-3 min-h-[2.25rem]">{{ t('cancel') }}</button>
+      <div class="ps-dialog-foot">
+        <button @click="bookToRemove = null" :disabled="removingBook" class="ps-btn ps-btn-quiet">{{ t('cancel') }}</button>
       </div>
     </div>
   </div>
@@ -2441,7 +2429,7 @@ createApp({
       if (now && !before) this._modalOpener = document.activeElement;
       this.$nextTick(() => {
         if (now) {
-          const boxes = document.querySelectorAll('[role="dialog" v-dialog-focus]');
+          const boxes = document.querySelectorAll('[role="dialog"]');
           const box = boxes[boxes.length - 1];
           const el = box && box.querySelector('button:not([disabled]), input, textarea, select, [href]');
           if (el) el.focus({ preventScroll: true });
@@ -2655,8 +2643,8 @@ createApp({
                pending_approval: 'bg-amber-500', rejected: 'bg-rose-500' }[st] || 'bg-slate-400';
     },
     rankClass(idx) {
-      return ['bg-amber-200 text-amber-900', 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100',
-              'bg-orange-200 text-orange-900'][idx] || 'text-slate-500';
+      return ['bg-amber-200 text-amber-900 dark:bg-amber-400/25 dark:text-amber-200', 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100',
+              'bg-orange-200 text-orange-900 dark:bg-orange-400/25 dark:text-orange-200'][idx] || 'text-slate-500';
     },
     pct(part, whole) { return whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : 0; },
     safeHtml(html) { return safeHtml(html); },
