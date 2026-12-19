@@ -103,7 +103,7 @@
           </div>
         </div>
 
-        <a v-if="!loggedIn" href="/login" class="inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-1.5 text-xs font-semibold rounded bg-white !text-ws-dark hover:bg-slate-100 shadow-sm transition whitespace-nowrap no-underline">
+        <a v-if="!loggedIn" href="/login" class="inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white !text-ws-dark hover:bg-slate-100 shadow-sm transition whitespace-nowrap no-underline">
           <svg class="w-3.5 h-3.5 shrink-0 max-sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
           <span class="sm:hidden">{{ t('loginShort') }}</span><span class="hidden sm:inline">{{ t('loginWikimedia') }}</span>
         </a>
@@ -3737,7 +3737,10 @@ createApp({
       const wr = r.data.wiki_result || {};
       if (wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
       else if (wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', page.page_number), 'success');
-      else if (wr.error && this.active.contest.jury_mode === 'in_app_validate' && decision === 'accepted') this.notify(this.t('acceptedWikiNotice').replace('{e}', wr.error), 'error');
+      else if (!wr.saved_on_wiki && (wr.error || wr.skipped) && decision === 'accepted' && this.active.contest.jury_mode === 'in_app_validate')
+        this.notify(wr.error ? this.t('acceptedWikiNotice').replace('{e}', wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
+      else if (!wr.saved_on_wiki && (wr.error || wr.skipped) && decision === 'rejected' && this.active.contest.reject_action === 'instant_revert')
+        this.notify(wr.error ? this.t('rejectedWikiNotice').replace('{n}', this.digits(page.page_number)).replace('{e}', wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
       else this.notify(this.t('pageUpdated').replace('{n}', page.page_number).replace('{s}', this.statusLabel(decision)), 'success');
       if (!jumped) await this.loadNextJuryPage(page.page_number, page.book_id);
     },
