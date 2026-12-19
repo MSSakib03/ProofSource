@@ -336,6 +336,7 @@
  "lastBackup": "Last backup",
  "never": "never",
  "backupDesc": "JSON is the complete, restorable backup (includes a checksum). CSV files are for spreadsheets. A copy is also kept on the server outside the database.",
+ "dismissReminder": "Dismiss for 3 days",
  "downloadJsonBackup": "Download full backup (JSON)",
  "downloadPagesCsv": "Download all pages (CSV)",
  "restoreTitle": "Restore from a JSON backup",

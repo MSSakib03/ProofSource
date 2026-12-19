@@ -203,10 +203,10 @@
 
   /* stats */
   .ps-stat { position: relative; background: var(--ps-surface); border: 1px solid var(--ps-border-muted); border-radius: 4px;
-             padding: .6rem .9rem .65rem; box-shadow: var(--ps-shadow); overflow: hidden; }
+             padding: .45rem .9rem .5rem; box-shadow: var(--ps-shadow); overflow: hidden; }
   .ps-stat::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--ps-stat-accent, var(--ps-border)); }
   .ps-stat-l { font-size: .75rem; font-weight: 600; color: var(--ps-text-subtle); }
-  .ps-stat-v { font-family: theme('fontFamily.serif'); font-size: 1.6rem; line-height: 1.15; margin-top: .1rem; font-variant-numeric: tabular-nums lining-nums; }
+  .ps-stat-v { font-family: theme('fontFamily.serif'); font-size: 1.45rem; line-height: 1.1; margin-top: 0; font-variant-numeric: tabular-nums lining-nums; }
   /* Stat strip: the same cards on every screen. md+: one row, equal widths. Below md: at most three
    * per row and never a lone card on the last row (3 | 2+2 | 3+2 | 3+3 | 3+2+2 | 3+3+2). A 6-column
    * grid where a card normally spans 2 (three a row) and spans 3 in a row of two. */
@@ -527,6 +527,14 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 .ps-ctable th { color: var(--ps-text); font-weight: 700; }
 /* ranks: a ring instead of a coloured disc */
 .ps-serif.tabular-nums.rounded-full[class*="bg-"] { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
+/* medals: gold, silver, bronze */
+.ps-medal { font-weight: 700; }
+.ps-medal-1 { background: #f6dc7a; color: #6b4a00; box-shadow: inset 0 0 0 1.5px #c9981a; }
+.ps-medal-2 { background: #e6e9ee; color: #3f4753; box-shadow: inset 0 0 0 1.5px #8d96a3; }
+.ps-medal-3 { background: #efc79d; color: #6a3a14; box-shadow: inset 0 0 0 1.5px #b46a2c; }
+.dark .ps-medal-1 { background: #7a5c0e; color: #ffe9a3; box-shadow: inset 0 0 0 1.5px #e0b030; }
+.dark .ps-medal-2 { background: #4b5563; color: #f1f5f9; box-shadow: inset 0 0 0 1.5px #aab3c0; }
+.dark .ps-medal-3 { background: #6b3f1c; color: #ffd9b3; box-shadow: inset 0 0 0 1.5px #d08a4a; }
 /* review on phones and tablets: the decision bar stays within thumb reach */
 @media (max-width: 1023px) {
   .ps-decisions { position: sticky; bottom: 0; z-index: 20; margin-inline: -.75rem; border-radius: 0; border-width: 2px 0 0; border-top-color: var(--ps-text); }
