@@ -400,7 +400,7 @@
  * tokens above so every surface, border and muted text follows one palette. Declared after the
  * utilities so these win at equal specificity. */
 .dark ::selection { background: #2b6aa3; color: #fff; }
-.dark header { background-image: linear-gradient(90deg, #111b2e, #13223a 55%, #172f4d); border-bottom-color: #222e41; }
+.dark header { background-color: #111b2e; border-bottom-color: #222e41; }
 .dark .dark\:bg-slate-950 { background-color: var(--ps-surface-2); }
 .dark .dark\:bg-slate-950\/40 { background-color: rgba(13, 20, 32, .5); }
 .dark .dark\:bg-slate-900 { background-color: var(--ps-surface); }
