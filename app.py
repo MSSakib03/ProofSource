@@ -570,6 +570,11 @@ def contest_status(c: Contest, now=None) -> str:
     return "running"
 
 
+def sync_admin_only(c: Contest) -> bool:
+    """A contest without review is semi-closed once its time is over: from then on only its admins sync it."""
+    return not c.is_review_enabled and contest_status(c) == "ended"
+
+
 def find_contest_by_slug(slug: str):
     slug = (slug or "").lower()
     c = Contest.query.filter_by(slug=slug).first()
@@ -2034,7 +2039,8 @@ def contest_payload(c: Contest, current_user):
             "my_pages_count": my_pages_count,
             "last_backup_iso": iso(c.last_backup_at) if is_adm else None,
             "backup_reminder": backup_reminder(c, now) if is_adm else None,
-            "needs_sync": stale and c.approval_status == "approved" and not c.closed_at,
+            "needs_sync": stale and c.approval_status == "approved" and not c.closed_at and (is_adm or not sync_admin_only(c)),
+            "can_sync": not c.closed_at and (is_adm or not sync_admin_only(c)),
             "closed": bool(c.closed_at), "closed_iso": iso(c.closed_at), "closed_by": c.closed_by or "",
             "submission_mode": mode,
             "submission_choice": (c.hub.submission_policy or "project") if c.hub else "project",
@@ -2075,6 +2081,7 @@ def api_get_contest(cid):
     if c.approval_status == "rejected" and not (is_contest_admin(c, user) or can_approve_contest(c, user)):
         abort(404)       # the list hides rejected contests too
     if request.args.get("sync") == "1" and c.approval_status == "approved" and user \
+            and (not sync_admin_only(c) or is_contest_admin(c, user)) \
             and not _sync_too_soon(c, True) and rate_limit("sync", 10, 600, user) is None:
         sync_contest_books(c, deadline=sync_deadline())
     return jsonify(contest_payload(c, user))
@@ -2120,6 +2127,8 @@ def api_sync_contest(cid):
     if c.closed_at:
         return jsonify({"success": True, "skipped": True, "reason": "closed"})
     user = get_current_user()
+    if sync_admin_only(c) and not is_contest_admin(c, user):
+        return jsonify({"success": True, "skipped": True, "reason": "admin_only"})
     force = bool(json_body().get("force")) and bool(user)   # only logged-in users can force a sync
     if _sync_too_soon(c, force):
         return jsonify({"success": True, "skipped": True, "reason": "fresh"})
