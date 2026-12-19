@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="overflow-x-hidden">
+<html lang="en" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
@@ -28,10 +28,10 @@
   <script src="{{ asset_url('vendor/vue-3.4.21.global.prod.js') }}"></script>
   <script src="{{ asset_url('vendor/dompurify-3.2.6.min.js') }}"></script>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased overflow-x-hidden">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased overflow-x-clip">
 {% raw %}
 <div id="ps-boot" class="ps-boot">ProofSource…</div>
-<div id="app" v-cloak class="min-h-screen flex flex-col w-full max-w-[100vw] overflow-x-hidden">
+<div id="app" v-cloak class="min-h-screen flex flex-col w-full max-w-[100vw] overflow-x-clip">
   <a href="#ps-main" class="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:top-2 focus:left-2 ps-btn ps-btn-primary">{{ t('skipToContent') }}</a>
 
   <header class="bg-gradient-to-r from-ws-dark via-ws-chambray to-ws-cerulean dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-white border-b border-white/10 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
@@ -1271,7 +1271,7 @@
           </tbody>
         </table>
         <div v-if="central.leaderboard.length > leaderboardLimit" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="leaderboardLimit += 200" class="text-xs font-semibold text-ws-cerulean hover:underline">{{ t('showMore') }}</button>
+          <button @click="leaderboardLimit += 200" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }}</button>
         </div>
       </div>
 
@@ -1315,7 +1315,7 @@
           <div v-if="central.stats.daily.length === 0" class="text-xs text-slate-500 py-6 text-center">{{ t('noSubmissionsYet') }}</div>
           <div v-else class="overflow-x-auto"><div class="h-28 min-w-[320px] flex items-end gap-2 pt-4 border-b border-slate-100 dark:border-slate-800">
             <div v-for="d in central.stats.daily" :key="d.date" class="flex-1 flex flex-col items-center">
-              <span class="text-[0.625rem] font-semibold text-ws-cerulean mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
+              <span class="text-[0.625rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
               <div class="w-full max-w-[32px] bg-ws-nature/80 rounded-t" :style="{ height: Math.max(8, Math.round((d.proofread / Math.max(1, ...central.stats.daily.map(x => x.proofread))) * 70)) + 'px' }"></div>
               <span class="text-[0.625rem] text-slate-400 mt-1.5">{{ formatDayMonth(d.date) }}</span>
             </div>
@@ -1499,7 +1499,7 @@
           </tbody>
         </table></div>
         <div v-if="upages.pages.length < upages.total" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="loadUserPages(upages.page + 1, true)" class="text-xs font-semibold text-ws-cerulean hover:underline">{{ t('showMore') }} ({{ fmtNum(upages.total - upages.pages.length) }})</button>
+          <button @click="loadUserPages(upages.page + 1, true)" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }} ({{ fmtNum(upages.total - upages.pages.length) }})</button>
         </div>
       </div>
     </div>
@@ -2150,7 +2150,9 @@ const MONTHS = {
 const AUDIT_ACTIONS = ['contest_create', 'contest_approval', 'config_change', 'contest_dates_change', 'reviewers_change', 'user_exclusion',
   'page_reverted', 'page_restored', 'enroll', 'manual_submit',
   'announcement_change', 'points_change', 'book_add', 'book_edit', 'book_remove', 'review_decision', 'bulk_review',
-  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed', 'credit_held', 'credit_decided'];
+  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed', 'credit_held', 'credit_decided',
+  'contest_closed', 'contest_reopened', 'delete_requested', 'delete_request_cancelled', 'credit_moved', 'user_notified',
+  'contest_deleted', 'contest_purged', 'project_removed', 'trash_restored'];
 
 function safeStore(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage may be unavailable */ } }
 function safeDrop(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }
@@ -2562,7 +2564,7 @@ createApp({
       h = h.replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g, '<b>$1</b>').replace(/&#39;&#39;(.+?)&#39;&#39;/g, '<i>$1</i>');
       return safeHtml(h.replace(/\n/g, '<br>'));
     },
-    t(key) { return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || key; },
+    t(key) { return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || (key.startsWith('act_') ? key.slice(4).replace(/_/g, ' ') : key); },
     fmtNum(n) {
       const v = Number(n || 0);
       return this.lang === 'bn' ? v.toLocaleString('bn-BD') : v.toLocaleString('en-US');
@@ -2629,7 +2631,8 @@ createApp({
     },
     startLoad() { this.loadingBar = 15; clearTimeout(this._lb); this._lb = setTimeout(() => { if (this.loadingBar && this.loadingBar < 80) this.loadingBar = 70; }, 150); },
     endLoad() { this.loadingBar = 100; setTimeout(() => { this.loadingBar = 0; }, 350); },
-    parseIso(iso) { if (!iso) return null; const d = new Date(iso); return isNaN(d) ? null : d; },
+    // server times are UTC; a value without a zone ("2026-01-01T10:00:00") would be read as local time
+    parseIso(iso) { if (!iso) return null; const s = String(iso); const d = new Date(/T[\d:.]+$/.test(s) ? s + 'Z' : s); return isNaN(d) ? null : d; },
     formatDateReadable(iso) {
       const d = this.parseIso(iso); if (!d) return '';
       const m = (MONTHS[this.lang] || MONTHS.en)[d.getUTCMonth()];
@@ -2685,6 +2688,11 @@ createApp({
         let data = {};
         try { data = await res.json(); } catch (e) { data = {}; }
         if (data && typeof data.csrf_token === 'string' && data.csrf_token) this.csrfToken = data.csrf_token;
+        if (res.status === 403 && data && data.error_code === 'csrf_failed' && !opts._retried && init.method !== 'GET') {
+          // the session changed in another tab: fetch the new token once and send the same request again
+          const s = await fetch('/api/session', { credentials: 'same-origin' }).then(x => x.json()).catch(() => null);
+          if (s && s.csrf_token) { this.csrfToken = s.csrf_token; return this.api(url, { ...opts, _retried: true }); }
+        }
         return { ok: res.ok && data.success !== false, status: res.status, data };
       } catch (e) {
         return { ok: false, status: 0, data: { error: this.t('networkError') } };
@@ -2950,6 +2958,7 @@ createApp({
       this.cform = this.blankCentral(); this.fieldErr = {}; this.view = 'central_form';
     },
     openCentralEdit() {
+      this.fieldErr = {};
       const c = this.central.central;
       this.cform = { editing: true, slug: c.slug, title: c.title, description: c.description, link: c.link,
                      start_time: c.start_time, end_time: c.end_time, proofread_points: c.proofread_points, validate_points: c.validate_points,
@@ -3248,6 +3257,7 @@ createApp({
       if (!silent) { this.showAllJuries = false; this.descOpen = false; this.contestSubTab = this.contestSubTab === 'audit' && !r.data.contest.is_admin ? 'leaderboard' : this.contestSubTab; this.leaderboardLimit = 200; }
       this.applyContestData(r.data);
       if (!silent) this.view = 'contest';
+      if (!silent && prevId !== cid && (this.contestSubTab === 'held' || this.contestSubTab === 'reverted')) this.contestSubTab = 'leaderboard';   // another contest may have no such tab
       if (!silent && prevId !== cid && this.contestSubTab === 'audit') this.loadAudit(1);
       if ((sync || r.data.contest.needs_sync) && !r.data.contest.sync_running) this.backgroundSync(cid, false);
     },
@@ -3279,6 +3289,7 @@ createApp({
     },
     syncContestNow() { if (this.active) this.backgroundSync(this.active.contest.id, true); },
     openEditConfig(keepDraft = false) {
+      if (!(keepDraft && this.view === 'edit_config')) this.fieldErr = {};
       const c = this.active.contest;
       const keep = keepDraft && this.view === 'edit_config' && this.formDirty;   // book actions must not throw away unsaved edits
       const draft = keep ? this.form : null;
@@ -3309,7 +3320,9 @@ createApp({
     async saveBookSettings(b) {
       this.busy = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${b.id}/update`, {
-        method: 'POST', json: { points: b.points, excluded_pages: b.excluded_pages, start_time: b.start_local || '', end_time: b.end_local || '' }
+        method: 'POST', json: { points: b.points, excluded_pages: b.excluded_pages,
+          // dates are sent only while the editor holds them: after a background refresh the fields are gone, and an empty value would clear the book's own window
+          ...(b.start_local !== undefined ? { start_time: b.start_local || '' } : {}), ...(b.end_local !== undefined ? { end_time: b.end_local || '' } : {}) }
       });
       this.busy = false;
       if (r.ok) { await this.openContest(this.active.contest.id, false, true); this.openEditConfig(true); this.bookOpen = null; this.notify(this.t('bookUpdated'), 'success'); }
@@ -3673,7 +3686,7 @@ createApp({
       for (let i = 0; i < ids.length; i += size) {
         const chunk = ids.slice(i, i + size);
         const r = await this.api(`/api/contests/${cid}/bulk/review`, {
-          method: 'POST', json: { decision, page_ids: chunk, touch_wiki: this.bulk.touchWiki, jury_note: this.juryNote }
+          method: 'POST', json: { decision, page_ids: chunk, touch_wiki: this.bulk.touchWiki }
         });
         if (r.ok) {
           total.done += r.data.done.length; total.skipped_own += r.data.skipped_own.length;

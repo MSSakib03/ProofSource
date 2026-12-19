@@ -9,6 +9,11 @@ import requests
 USER_AGENT = "ProofSource/5.0 (https://proofsource.toolforge.org; User:MS_Sakib)"
 
 
+def _ascii_int(s) -> bool:
+    """Only plain 0-9: str.isdigit() also accepts superscripts and other scripts' digits that int() rejects or reads as another page."""
+    return bool(s) and s.isascii() and s.isdigit()
+
+
 def canonical_username(name) -> str:
     """MediaWiki canonical form: '_' -> ' ', single spaces, first letter upper-case.
     Usernames are case-sensitive after the first letter, so 'MS Sakib' != 'Ms sakib'."""
@@ -219,12 +224,12 @@ def parse_excluded_pages_spec(spec: str) -> set:
             continue
         if "-" in part:
             bounds = part.split("-", 1)
-            if bounds[0].strip().isdigit() and bounds[1].strip().isdigit():
+            if _ascii_int(bounds[0].strip()) and _ascii_int(bounds[1].strip()):
                 start_p = int(bounds[0].strip())
                 end_p = int(bounds[1].strip())
                 if start_p <= end_p <= MAX_PAGE_NUMBER and (end_p - start_p) <= 5000:
                     result.update(range(start_p, end_p + 1))
-        elif part.isdigit() and int(part) <= MAX_PAGE_NUMBER:
+        elif _ascii_int(part) and int(part) <= MAX_PAGE_NUMBER:
             result.add(int(part))
         if len(result) > MAX_EXCLUDED_PAGES:
             break
@@ -246,7 +251,7 @@ def parse_excluded_pages_strict(spec: str, max_page: int = 0):
                 errors.append(part)
                 continue
             pages.update(range(a, b + 1))
-        elif part.isdigit() and int(part) >= 1:
+        elif _ascii_int(part) and int(part) >= 1:
             if (max_page and int(part) > max_page) or int(part) > MAX_PAGE_NUMBER:
                 errors.append(part)
                 continue
@@ -655,7 +660,8 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         lvl = parsed["level"] if (has_tag or prev_key is None) else prev_level
         key = _content_key(parsed)
         rev_dt = parse_wiki_timestamp(rev.get("timestamp"))
-        actor = rev.get("user") or parsed["user"] or "Unknown"
+        # a hidden user name is never taken from the page text: that attribute is free for anyone to write
+        actor = rev.get("user") or "Unknown"
         # Comparing the stored text itself (not its length): a same-size substitution is a change.
         text_changed = prev_key is None or key != prev_key
         if rev_dt < start_time:
@@ -886,6 +892,7 @@ def fetch_all_existing_page_levels(wiki_domain: str, base_name: str) -> dict:
         params = {
             "action": "query",
             "generator": "allpages",
+            "gapfilterredir": "nonredirects",   # a moved index leaves #REDIRECT pages behind: not pages of the book
             "gapnamespace": prefixes["page_ns_id"],
             "gapprefix": f"{base_name}/",
             "gaplimit": 50,
@@ -902,7 +909,7 @@ def fetch_all_existing_page_levels(wiki_domain: str, base_name: str) -> dict:
             for _, pdata in pages.items():
                 title = pdata.get("title", "")
                 parts = title.rsplit("/", 1)
-                if len(parts) < 2 or not parts[1].isdigit():
+                if len(parts) < 2 or not _ascii_int(parts[1]):
                     continue
                 p_num = int(parts[1])
                 revs = pdata.get("revisions", [])
@@ -952,6 +959,7 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
         params = {
             "action": "query",
             "generator": "allpages",
+            "gapfilterredir": "nonredirects",   # a moved index leaves #REDIRECT pages behind: not pages of the book
             "gapnamespace": prefixes["page_ns_id"],
             "gapprefix": f"{base_name}/",
             "gaplimit": 50,
@@ -972,7 +980,7 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
             for _, pdata in pages.items():
                 title = pdata.get("title", "")
                 parts = title.rsplit("/", 1)
-                if len(parts) < 2 or not parts[1].isdigit():
+                if len(parts) < 2 or not _ascii_int(parts[1]):
                     continue
                 page_num = int(parts[1])
                 revs = pdata.get("revisions", [])

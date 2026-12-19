@@ -584,5 +584,15 @@
  "revert_no_credit": "Admins decided: no credit",
  "act_credit_held": "Page held for a decision",
  "act_credit_decided": "Credit decided",
+ "act_contest_closed": "Contest closed",
+ "act_contest_reopened": "Contest reopened",
+ "act_delete_requested": "Deletion requested",
+ "act_delete_request_cancelled": "Deletion request withdrawn",
+ "act_credit_moved": "Credit moved to another proofreader",
+ "act_user_notified": "Proofreader notified",
+ "act_contest_deleted": "Contest moved to trash",
+ "act_contest_purged": "Contest deleted for good",
+ "act_project_removed": "Project removed",
+ "act_trash_restored": "Restored from trash",
  "err_no_dispute": "This page has nothing to decide"
 }

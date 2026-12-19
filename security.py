@@ -56,7 +56,7 @@ def csrf_failure_reason(allowed_hosts=()):
             return "bad_origin"
     sent = request.headers.get(CSRF_HEADER, "")
     expected = session.get(CSRF_SESSION_KEY, "")
-    if not sent or not expected or not hmac.compare_digest(sent, expected):
+    if not sent or not expected or not hmac.compare_digest(sent.encode("utf-8"), expected.encode("utf-8")):
         return "bad_token"
     return None
 

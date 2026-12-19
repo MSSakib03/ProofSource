@@ -194,7 +194,7 @@ def validate_backup(payload, expected_contest_id=None, secret: str = None, allow
         errs.append("checksum_mismatch")
     elif secret and not allow_unsigned:
         sig = payload.get("signature")
-        if not isinstance(sig, str) or not hmac.compare_digest(sig, _signature(payload.get("contest_id"), checksum, secret)):
+        if not isinstance(sig, str) or not hmac.compare_digest(sig.encode("utf-8"), _signature(payload.get("contest_id"), checksum, secret).encode("utf-8")):
             errs.append("signature_invalid")
     counts = payload.get("counts")
     if not isinstance(counts, dict):
