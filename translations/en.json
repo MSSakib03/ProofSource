@@ -262,7 +262,7 @@
  "noAuditEntries": "No activity recorded yet.",
  "prev": "Previous",
  "next": "Next",
- "centralStartedNote": "This central contest has started: its start time can no longer change, and projects can be added but not removed.",
+ "centralStartedNote": "This central contest has started: projects can be added but not removed. The start time can still be moved, after you accept a warning.",
  "noticeButton": "Message about pages",
  "noticeButtonHelp": "Tell this user which pages need a fix or were not accepted",
  "noticeNothing": "No new pages to message about",
@@ -300,7 +300,7 @@
  "noChanges": "No changes to save",
  "discardTitle": "Discard your changes?",
  "discardMsg": "Some changes are not saved yet. Leaving now will throw them away.",
- "startedLockNote": "This contest has started: the start time, the link slug and the Wikisource project can no longer be changed. The end time can (but not into the past).",
+ "startedLockNote": "This contest has started: the link slug and the Wikisource project can no longer be changed. The start and end times can still be moved, after you accept a warning.",
  "requiredLegend": "required",
  "err_slug_locked": "The link slug cannot change once the contest has started",
  "err_end_in_past": "A running contest’s end time cannot be moved into the past",
@@ -594,5 +594,7 @@
  "act_contest_purged": "Contest deleted for good",
  "act_project_removed": "Project removed",
  "act_trash_restored": "Restored from trash",
+ "warn_start_changed": "The contest is already running. A new start time changes which pages count: pages proofread before the new start stop counting (they are kept as “outside the contest dates”), and moving it earlier lets older pages count. Check the dates before you continue.",
+ "startChangeTitle": "Change the start of a running contest?",
  "err_no_dispute": "This page has nothing to decide"
 }

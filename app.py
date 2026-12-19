@@ -2148,8 +2148,10 @@ def api_update_contest_config(cid):
     if new_end <= new_start:
         return err("end_before_start")
     if started and _minute(new_start) != _minute(c.start_time):
-        return err("start_locked")            # the end can still move, the start cannot
-    if started:
+        # moving the start of a running contest changes which pages count: only after the warning was accepted
+        if not as_bool(data.get("confirm_start_change"), False):
+            return err("start_locked", 409)
+    elif started:
         new_start = c.start_time
 
     new_slug = re.sub(r'[^a-zA-Z0-9_-]', '', str(data.get("slug") or "").strip()).lower()[:60]
@@ -3830,7 +3832,7 @@ def _central_fields_from(data: dict, h: Hub, lock_started: bool = False):
         new_start = _dt(data["start_time"])
         if lock_started and h.start_time and utcnow() >= h.start_time:
             if _minute(new_start) != _minute(h.start_time):
-                raise ValueError("start_locked")      # once begun, the start cannot move
+                raise ValueError("start_locked")      # once begun, the start moves only with the warning accepted
         else:
             h.start_time = new_start
     if data.get("end_time"):
@@ -3924,7 +3926,7 @@ def api_update_central(slug):
     data = json_body()
     old = (h.start_time, h.end_time, h.proofread_points, h.custom_points_policy)
     try:
-        _central_fields_from(data, h, lock_started=True)
+        _central_fields_from(data, h, lock_started=not as_bool(data.get("confirm_start_change"), False))
         if "projects" in data:
             projects = _parse_projects(data["projects"])
             if h.start_time and utcnow() >= h.start_time and \

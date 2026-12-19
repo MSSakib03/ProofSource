@@ -1363,7 +1363,7 @@
           <div><label class="ps-label">{{ t('eventPageLink') }}</label><input v-model="cform.link" type="url" placeholder="https://meta.wikimedia.org/wiki/..." class="ps-input" /></div>
           <div class="sm:col-span-2"><label class="ps-label">{{ t('description') }}</label><textarea v-model="cform.description" rows="2" class="ps-input"></textarea></div>
           <p v-if="centralStarted" class="sm:col-span-2 text-xs p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">{{ t('centralStartedNote') }}</p>
-          <div><label class="ps-label">{{ t('startTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.start_time" :disabled="centralStarted" type="datetime-local" required aria-required="true" @input="fieldErr.start_time = ''" :class="fieldErr.start_time ? '!border-rose-500' : ''" class="ps-input" />
+          <div><label class="ps-label">{{ t('startTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.start_time" type="datetime-local" required aria-required="true" @input="fieldErr.start_time = ''" :class="fieldErr.start_time ? '!border-rose-500' : ''" class="ps-input" />
             <p v-if="fieldErr.start_time" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.start_time) }}</p></div>
           <div><label class="ps-label">{{ t('endTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.end_time" type="datetime-local" required aria-required="true" @input="fieldErr.end_time = ''" :class="fieldErr.end_time ? '!border-rose-500' : ''" class="ps-input" />
             <p v-if="fieldErr.end_time" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.end_time) }}</p></div>
@@ -2323,6 +2323,7 @@ createApp({
         let warn = '';
         if (this.contestStarted) {
           if (RISK[k]) warn = t(RISK[k]);
+          else if (k === 'start_time') warn = t('warn_start_changed');
           else if (k === 'end_time') warn = t(f.end_time < b.end_time ? 'warn_end_earlier' : 'warn_end_later');
         }
         out.push({ key: k, label, from: fmt(b[k]), to: fmt(f[k]), warn });
@@ -2617,7 +2618,7 @@ createApp({
     toggleTree(slug) { const h = this.centrals.find(x => x.slug === slug); this.expanded = { ...this.expanded, [slug]: !this.isExpanded(h) }; },
     isLocked(f) {
       if (this.view !== 'edit_config' || !this.active) return false;
-      if (this.contestStarted && (f === 'start_time' || f === 'wiki_domain' || f === 'slug')) return true;
+      if (this.contestStarted && (f === 'wiki_domain' || f === 'slug')) return true;
       return (this.active.contest.locked_fields || []).includes(f);
     },
     projectShort(dom) { return (dom || '').split('.')[0]; },
@@ -2973,9 +2974,16 @@ createApp({
       if (!this.validateCentral()) return;
       const body = Object.assign({}, this.cform); delete body.editing; delete body.lockedDomains;
       if (!this.centralHasBn) body.announcement_bn = '';
-      if (this.centralStarted) delete body.start_time;
       body.projects = body.projects.filter(p => p.wiki_domain);
       if (body.projects.some(p => !this.wikiDomainOk(p.wiki_domain))) { this.notify(this.t('err_invalid_project'), 'error'); return; }
+      if (this.centralStarted) {
+        if (body.start_time === this.central.central.start_time) delete body.start_time;
+        else if (!this._startConfirmed) {   // a running contest: warn first, then send it again with the OK
+          this.confirmBox = { open: true, title: this.t('startChangeTitle'), message: this.t('warn_start_changed'), danger: true,
+                              onYes: () => { this._startConfirmed = true; this.submitCentral().finally(() => { this._startConfirmed = false; }); } };
+          return;
+        } else body.confirm_start_change = true;
+      }
       this.busy = true;
       const url = this.cform.editing ? `/api/central/${this.cform.slug}/config` : '/api/central';
       const r = await this.api(url, { method: 'POST', json: body });
@@ -3127,7 +3135,11 @@ createApp({
     formPayload() {
       const body = Object.assign({}, this.form); delete body.books;
       if (!this.showBnAnnouncement) body.announcement_bn = '';
-      if (this.contestStarted) { delete body.start_time; delete body.wiki_domain; }   // fixed once the contest has begun
+      if (this.contestStarted) {
+        delete body.wiki_domain;                                                    // fixed once the contest has begun
+        // the start may move after the warning in the confirmation popup was accepted
+        if (this.formBase && body.start_time !== this.formBase.start_time) body.confirm_start_change = true; else delete body.start_time;
+      }
       return body;
     },   // books go through addPendingBooks
 

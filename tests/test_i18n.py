@@ -60,4 +60,5 @@ class DeliveryTests(Base):
         # +2 KB for the end-date warnings and the "outside the contest dates" reason (en + bn),
         # +7 KB for the "Awaiting decision" tab (self-reopened pages) and its texts (en + bn)
         # +1 KB for the audit-trail texts of ten more actions (en + bn)
-        self.assertLess(len(self.c.get("/").data), 387_000)
+        # +1.5 KB for the warning when the start of a running contest moves (en + bn)
+        self.assertLess(len(self.c.get("/").data), 390_000)
