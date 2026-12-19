@@ -840,8 +840,8 @@
         </div>
       </div>
 
-      <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
-        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px xl:min-w-0" role="tablist">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
+        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px lg:min-w-0" role="tablist">
           <button role="tab" :aria-selected="contestSubTab === 'leaderboard'" @click="contestSubTab = 'leaderboard'" :class="contestSubTab === 'leaderboard' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('leaderboard') }}<span class="ps-count">{{ fmtNum(active.leaderboard.length) }}</span>
           </button>
@@ -862,8 +862,8 @@
           </button>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 pb-2">
-          <select v-model="reserveBookId" class="ps-input sm:!w-44 xl:!w-64 max-w-full truncate" :aria-label="t('anyBook')">
+        <div class="ps-lbbar flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 pb-2">
+          <select v-model="reserveBookId" class="ps-input sm:!w-36 lg:!w-24 xl:!w-64 max-w-full truncate" :aria-label="t('anyBook')">
             <option value="">{{ t('anyBook') }}</option>
             <option v-for="b in active.books.filter(x => x.is_active)" :key="b.id" :value="b.id" :title="b.title">{{ shorten(b.title, 48) }} ({{ b.points }} {{ t('pts') }})</option>
           </select>
