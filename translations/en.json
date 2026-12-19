@@ -377,6 +377,8 @@
  "bookRemoved": "Book removed",
  "pageValidatedOnWiki": "Page /{n} validated on Wikisource",
  "acceptedWikiNotice": "Accepted in tool. Wiki notice: {e}",
+ "rejectedWikiNotice": "Page /{n} was rejected here, but it could not be reverted on Wikisource: {e}",
+ "wikiSkippedNotice": "Page /{n} was saved here, but its text on Wikisource had already changed, so it was left untouched.",
  "pageUpdated": "Page /{n} updated ({s})",
  "revertedN": "Reverted {n} pages on Wikisource",
  "revertRemaining": "{n} remaining — run again",

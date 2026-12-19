@@ -41,11 +41,12 @@ fixed. Every fix has a test in `tests/test_audit_fixes.py`.
 | Start date | Locked once the contest began | Can be moved after accepting a warning (contests and central contests) |
 | Accessibility | No dialog focus, unnamed fields, missing toggle states, small tap targets, low contrast | See `tests/test_accessibility.py` |
 | Navigation | Header links dropped an unsaved form | Confirmation, and a warning when closing the tab |
+| Restore | An older backup moved a started contest's start date back; `notified_at` was not exported | A started contest keeps its start (`start_kept` in the result); notice state is part of the backup |
+| Sync | Book add/update synced without the sync lock; closing a contest did not stop a running sync | The single-book sync takes the same lock (and waits for the running sync if there is one); a sync stops between books once the contest is closed |
+| Review | A failed or skipped wiki edit on reject (instant revert) or accept showed a plain success | The reviewer is told that the wiki edit failed, or that the wiki page had changed and was left alone |
+| UI design | See `docs/UI_AUDIT.md` | One recipe per component; consistent status colours |
 
 ## Found, not fixed yet
 
-- Book add/update runs a sync without the sync lock; closing a contest does not stop a running sync.
-- Restore can move a started contest's start date and does not export `notified_at`.
-- `in_app_validate` reports success when the wiki edit failed.
 - Public central/leaderboard endpoints are uncached; `GET next-page` takes a lock.
 - `migrate_schema` string defaults, 100-character username columns, `maybe_auto_snapshot` inside a request.

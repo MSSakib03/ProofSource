@@ -1189,6 +1189,35 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
     return complete
 
 
+def _take_sync_lock(contest_id: int) -> bool:
+    """The same one-statement lock the full sync uses, for the single-book syncs that follow adding or changing a book."""
+    now = utcnow()
+    got = (Contest.query.filter(Contest.id == contest_id,
+                                or_(Contest.sync_started_at.is_(None),
+                                    Contest.sync_started_at < now - timedelta(seconds=SYNC_LOCK_SECONDS)))
+           .update({"sync_started_at": now}, synchronize_session=False))
+    db.session.commit()
+    return bool(got)
+
+
+def _release_sync_lock(contest_id: int) -> None:
+    Contest.query.filter(Contest.id == contest_id).update({"sync_started_at": None}, synchronize_session=False)
+    db.session.commit()
+
+
+def sync_book_if_free(contest: Contest, book: IndexBook, full: bool) -> None:
+    """Sync one book right away unless a sync of this contest is already running; then that sync (or the next
+    one) picks the book up, so two workers never insert the same pages."""
+    if not _take_sync_lock(contest.id):
+        return
+    try:
+        sync_book_with_wikisource(contest, book, full=full, deadline=sync_deadline())
+    except Exception:
+        db.session.rollback()
+    finally:
+        _release_sync_lock(contest.id)
+
+
 def sync_contest_books(contest: Contest, full: bool = False, deadline: float = None) -> dict:
     """Guarded so two workers never sync the same contest at the same time.
     With a deadline the sync stops when time is up and reports partial=True; books are taken
@@ -1225,6 +1254,9 @@ def sync_contest_books(contest: Contest, full: bool = False, deadline: float = N
         for book in books:
             if deadline is not None and time.monotonic() > deadline:
                 partial = True
+                break
+            if db.session.query(Contest.closed_at).filter(Contest.id == contest.id).scalar():
+                partial = True          # closed while this sync was running: results are final, stop here
                 break
             try:
                 complete = sync_book_with_wikisource(contest, book, full=full, deadline=deadline) and complete
@@ -2321,10 +2353,7 @@ def api_add_contest_book(cid):
     log_action(cid, "book_add", norm_title, new={"points": get_book_points(c, b_obj), "excluded": vals["excluded_pages"],
                                                  "start": iso(vals["start_time"]), "end": iso(vals["end_time"])})
     db.session.commit()
-    try:
-        sync_book_with_wikisource(c, b_obj, full=True, deadline=sync_deadline())
-    except Exception:
-        db.session.rollback()
+    sync_book_if_free(c, b_obj, full=True)
     return jsonify({"success": True, "book_id": b_obj.id, "total_pages": b_obj.total_pages})
 
 
@@ -2363,10 +2392,7 @@ def api_update_contest_book(cid, bid):
         # still re-checks the remaining pages next time instead of skipping them as unchanged
         forget_page_revs(book_id=book.id)
     db.session.commit()
-    try:
-        sync_book_with_wikisource(c, book, full=recheck, deadline=sync_deadline())
-    except Exception:
-        db.session.rollback()
+    sync_book_if_free(c, book, full=recheck)
     return jsonify({"success": True})
 
 
