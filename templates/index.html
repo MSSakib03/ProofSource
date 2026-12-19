@@ -819,10 +819,11 @@
         <div v-html="announcementHtml" class="leading-relaxed min-w-0" :title="t('noticeBoard')"></div>
       </div>
 
-      <div v-if="active.contest.backup_reminder" class="ps-callout flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+      <div v-if="active.contest.backup_reminder && !backupSnoozed(active.contest.id)" class="ps-callout flex flex-col sm:flex-row sm:items-center justify-between gap-2"
            :class="active.contest.backup_reminder.level === 'month' ? 'is-danger' : 'is-warn'">
         <span>{{ active.contest.backup_reminder.level === 'month' ? t('backupReminderMonth') : t('backupReminderWeek') }} ({{ fmtNum(active.contest.backup_reminder.days) }} {{ t('days') }})</span>
         <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="font-semibold underline shrink-0">{{ t('downloadJsonBackup') }}</a>
+        <button type="button" @click="snoozeBackup(active.contest.id)" class="font-semibold underline shrink-0 sm:ml-3">{{ t('dismissReminder') }}</button>
       </div>
 
       <div v-if="active.needs_fix_alerts.length > 0" class="ps-callout is-warn !p-4 space-y-2">
@@ -2243,6 +2244,7 @@ createApp({
   components: { WikiPicker },
   data() {
     return {
+      snoozeRev: 0,
       lang: safeLoad('ws_lang') || 'en',
       darkMode: document.documentElement.classList.contains('dark'), csrfToken: (window.PS_INITIAL || {}).csrf_token || '',
       view: 'home', homeFilter: 'running', busy: false, syncing: false,
@@ -2671,8 +2673,7 @@ createApp({
                pending_approval: 'bg-amber-500', rejected: 'bg-rose-500' }[st] || 'bg-slate-400';
     },
     rankClass(idx) {
-      return ['bg-amber-200 text-amber-900 dark:bg-amber-400/25 dark:text-amber-200', 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100',
-              'bg-orange-200 text-orange-900 dark:bg-orange-400/25 dark:text-orange-200'][idx] || 'text-slate-500';
+      return ['ps-medal ps-medal-1', 'ps-medal ps-medal-2', 'ps-medal ps-medal-3'][idx] || 'text-slate-500';
     },
     pct(part, whole) { return whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : 0; },
     safeHtml(html) { return safeHtml(html); },
@@ -3624,6 +3625,13 @@ createApp({
     },
 
     // ---------- backup / restore ----------
+    backupSnoozed(id) {
+      try { this.snoozeRev; return Number(localStorage.getItem('ps_backup_snooze_' + id) || 0) > Date.now(); } catch (e) { return false; }
+    },
+    snoozeBackup(id) {
+      try { localStorage.setItem('ps_backup_snooze_' + id, String(Date.now() + 3 * 86400000)); } catch (e) {}
+      this.snoozeRev++;
+    },
     markBackupSoon() { setTimeout(() => this.refreshContest(), 4000); },
     onRestoreFile(ev) {
       const file = ev.target.files && ev.target.files[0];
