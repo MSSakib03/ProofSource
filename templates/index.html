@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="v2 overflow-x-clip">
+<html lang="en" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
@@ -241,7 +241,7 @@
         <button v-if="homeProject || homeSearch" @click="clearHomeFilters" class="ps-btn ps-btn-quiet">{{ t('clearFilters') }}</button>
       </div>
 
-      <div v-else class="space-y-2.5 ps-ledger">
+      <div v-else class="space-y-2.5">
         <template v-for="row in homeRows" :key="row.key">
           <!-- central contest: a folder with its projects -->
           <div v-if="row.type === 'central'" class="ps-row overflow-hidden">
@@ -692,7 +692,7 @@
       </div>
 
       <section class="ps-card overflow-hidden">
-        <div class="h-1 bg-ws-dark"></div>
+        <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
           <a v-if="active.contest.hub_slug" :href="'/central/' + active.contest.hub_slug" @click.prevent="openCentral(active.contest.hub_slug)" @mouseenter="prefetchCentral(active.contest.hub_slug)"
              class="inline-flex items-center gap-1 text-xs font-bold hover:underline">
@@ -1190,7 +1190,7 @@
       </div>
 
       <section class="ps-card overflow-hidden">
-        <div class="h-1 bg-ws-dark"></div>
+        <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
           <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
             <div class="min-w-0 space-y-1.5">
@@ -1825,7 +1825,7 @@
   </main>
 
   <footer class="ps-footer mt-5">
-    <div class="h-[3px] bg-ws-dark" aria-hidden="true"></div>
+    <div class="h-[3px] bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature" aria-hidden="true"></div>
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-baseline justify-center gap-x-2 max-[360px]:gap-x-1.5 gap-y-0.5 max-[360px]:text-[0.6875rem] sm:grid sm:gap-4 sm:grid-cols-[1fr_auto] sm:justify-normal sm:items-center text-xs leading-normal">
       <div class="contents sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-2">
         <span class="ps-wordmark !text-base max-[360px]:!text-sm !font-bold">ProofSource</span>
@@ -1847,7 +1847,7 @@
   <!-- contest configuration: compact summary to confirm before saving -->
   <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
-      <div class="h-1 bg-ws-dark shrink-0"></div>
+      <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature shrink-0"></div>
       <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="ps-eyebrow">{{ t('pv_title') }}</div>
         <h3 id="ps-cfgpv-title" class="ps-serif text-lg leading-snug text-slate-900 dark:text-slate-50 break-words">{{ form.title }}</h3>

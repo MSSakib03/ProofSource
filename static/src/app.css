@@ -520,58 +520,14 @@ html:not(.dark) #ps-main .text-amber-600 { color: #b45309; }
 html:not(.dark) #ps-main .text-emerald-600 { color: #047857; }
 html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 
-/* ================================================================ design "new" (html.v2)
- * A proof-sheet / ledger look instead of white cards on grey: warm paper, ink text, hairline rules,
- * numbers set like a printed table, rows instead of boxes. Everything is under html.v2, so the
- * display menu can switch back to "Classic" at any time. */
-html.v2 { --ps-rule: #18202f; }
-html.v2.dark { --ps-rule: #c9d3e2; }
-html.v2 ::selection { background: #18202f; color: #fff; }
-html.v2.dark ::selection { background: #c9d3e2; color: #0d1420; }
-
-/* surfaces: flat, hairline, a hint of corner */
-html.v2 .ps-card, html.v2 .ps-hero, html.v2 .ps-row { border-radius: 3px; box-shadow: none; }
-html.v2.dark .ps-card, html.v2.dark .ps-stat, html.v2.dark .ps-row, html.v2.dark .ps-hero { box-shadow: none; }
-
-/* figures band: one ruled strip, big serif numerals, a coloured rule over each figure */
-html.v2 .ps-stats { gap: 1px; background: var(--ps-border); border: 1px solid var(--ps-border); border-radius: 3px; overflow: hidden; }
-html.v2 .ps-stat { border: 0; border-radius: 0; box-shadow: none; background: var(--ps-surface); padding: .7rem 1rem .8rem; }
-html.v2 .ps-stat::before { inset: 0 0 auto 0; width: auto; height: 3px; }
-html.v2 .ps-stat-l { font-size: .75rem; font-weight: 600; color: var(--ps-text-subtle); }
-html.v2 .ps-stat-v { font-size: 2rem; line-height: 1.1; margin-top: .25rem; letter-spacing: -.015em; }
-@media (max-width: 639px) { html.v2 .ps-stats .ps-stat-v { font-size: 1.55rem; } html.v2 .ps-stats .ps-stat { padding: .55rem .7rem .65rem; } }
-
-/* home masthead: no box; a double rule underneath like a newspaper */
-html.v2 .ps-hero { background: transparent; border: 0; border-bottom: 3px double var(--ps-border); border-radius: 0; padding-bottom: .5rem; }
-html.v2 .ps-hero-lines, html.v2 .ps-hero-margin { display: none; }
-html.v2 .ps-hero > .relative { padding-left: 0; padding-right: 0; }
-html.v2 .ps-hero h1 { font-size: clamp(2.05rem, 5.2vw, 3.15rem); line-height: 1.08; letter-spacing: -.02em; }
-html.v2 .ps-hero dl { gap: 0; }
-html.v2 .ps-hero dl .ps-stat { background: transparent; border-bottom: 1px solid var(--ps-border-subtle); padding: .55rem 0; }
-html.v2 .ps-hero dl .ps-stat:last-child { border-bottom: 0; }
-html.v2 .ps-hero dl .ps-stat::before { display: none; }
-
-/* contest list: rows of a ledger, ruled from above in ink */
-html.v2 .ps-ledger { border-top: 2px solid var(--ps-rule); }
-html.v2 .ps-ledger > * + * { margin-top: 0 !important; }
-html.v2 .ps-row { border: 0; border-bottom: 1px solid var(--ps-border-subtle); border-radius: 0; background: transparent; }
-html.v2 a.ps-row:hover, html.v2 .ps-row.is-link:hover { background: var(--ps-surface); border-color: var(--ps-border-subtle); box-shadow: none; }
-html.v2 .ps-spine::before, html.v2 .ps-spine-inner::before { left: 0; top: 0; bottom: 0; width: 4px; border-radius: 0; }
-
-/* tables: ink rule under the head, hairlines between rows */
-html.v2 .ps-thead { background: transparent; border-bottom: 2px solid var(--ps-rule); }
-html.v2 .ps-thead th { font-weight: 700; color: var(--ps-text); }
-html.v2 .ps-ctable th { color: var(--ps-text); font-weight: 700; }
-/* ranks: set numerals; the first three get a stamp ring instead of a coloured disc */
-html.v2 .ps-serif.tabular-nums.rounded-full[class*="bg-"] { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
-
-/* tags: small rectangles, like stamps */
-html.v2 .ps-chip { border-radius: 3px; }
-
-/* section cards that open a page get an ink top rule instead of a gradient */
-html.v2 .ps-footer { border-top: 2px solid var(--ps-rule); }
-
+/* ---- small refinements ---- */
+/* tables: an ink rule under the head */
+.ps-thead { border-bottom: 2px solid var(--ps-text); }
+.ps-thead th { font-weight: 700; color: var(--ps-text); }
+.ps-ctable th { color: var(--ps-text); font-weight: 700; }
+/* ranks: a ring instead of a coloured disc */
+.ps-serif.tabular-nums.rounded-full[class*="bg-"] { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
 /* review on phones and tablets: the decision bar stays within thumb reach */
 @media (max-width: 1023px) {
-  html.v2 .ps-decisions { position: sticky; bottom: 0; z-index: 20; margin-inline: -.75rem; border-radius: 0; border-width: 2px 0 0; border-top-color: var(--ps-rule); }
+  .ps-decisions { position: sticky; bottom: 0; z-index: 20; margin-inline: -.75rem; border-radius: 0; border-width: 2px 0 0; border-top-color: var(--ps-text); }
 }
