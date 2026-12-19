@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="overflow-x-hidden">
+<html lang="en" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
@@ -28,16 +28,16 @@
   <script src="{{ asset_url('vendor/vue-3.4.21.global.prod.js') }}"></script>
   <script src="{{ asset_url('vendor/dompurify-3.2.6.min.js') }}"></script>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased overflow-x-hidden">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased overflow-x-clip">
 {% raw %}
 <div id="ps-boot" class="ps-boot">ProofSource…</div>
-<div id="app" v-cloak class="min-h-screen flex flex-col w-full max-w-[100vw] overflow-x-hidden">
+<div id="app" v-cloak class="min-h-screen flex flex-col w-full max-w-[100vw] overflow-x-clip">
   <a href="#ps-main" class="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:top-2 focus:left-2 ps-btn ps-btn-primary">{{ t('skipToContent') }}</a>
 
   <header class="bg-gradient-to-r from-ws-dark via-ws-chambray to-ws-cerulean dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-white border-b border-white/10 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[46px] sm:h-[48px] flex items-center justify-between gap-2" ref="headerRow">
       <div class="flex items-center gap-4 sm:gap-7 self-stretch" :class="userMenuCompact ? 'shrink-0' : 'min-w-0'">
-        <a href="/" @click.prevent="goHome" class="flex items-center gap-2.5 shrink-0 no-underline !text-white" aria-label="ProofSource">
+        <a href="/" @click.prevent="guardLeave(goHome)" class="flex items-center gap-2.5 shrink-0 no-underline !text-white" aria-label="ProofSource">
           <span class="ps-logo-tile shrink-0" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 12 58 40" class="ps-logo shrink-0" aria-hidden="true">
   <defs>
@@ -60,18 +60,18 @@
           <span ref="wordmark" v-show="!wordmarkHidden" class="ps-wordmark !text-white leading-none whitespace-nowrap" :class="wordmarkSmall ? 'is-small' : ''">ProofSource</span>
         </a>
         <nav class="hidden md:flex items-stretch gap-5 self-stretch" :aria-label="t('contests')">
-          <a href="/" @click.prevent="goHome" class="ps-nav-link flex items-center" :class="view === 'home' ? 'is-active' : ''">{{ t('contests') }}</a>
-          <a v-if="loggedIn" href="/" @click.prevent="openCreateContest" class="ps-nav-link flex items-center" :class="view === 'create' ? 'is-active' : ''">{{ t('newContest') }}</a>
-          <a v-if="loggedIn" href="/" @click.prevent="openCreateCentral" class="ps-nav-link flex items-center" :class="view === 'central_form' ? 'is-active' : ''">{{ t('newCentral') }}</a>
-          <a v-if="isSuperAdmin" href="/" @click.prevent="openToolAdmins" class="ps-nav-link flex items-center" :class="view === 'tooladmins' ? 'is-active' : ''">{{ t('toolAdmins') }}</a>
-          <a v-if="isSuperAdmin" href="/" @click.prevent="openTrash" class="ps-nav-link flex items-center" :class="view === 'trash' ? 'is-active' : ''">{{ t('trash') }}</a>
+          <a href="/" @click.prevent="guardLeave(goHome)" class="ps-nav-link flex items-center" :class="view === 'home' ? 'is-active' : ''">{{ t('contests') }}</a>
+          <a v-if="loggedIn" href="/" @click.prevent="guardLeave(openCreateContest)" class="ps-nav-link flex items-center" :class="view === 'create' ? 'is-active' : ''">{{ t('newContest') }}</a>
+          <a v-if="loggedIn" href="/" @click.prevent="guardLeave(openCreateCentral)" class="ps-nav-link flex items-center" :class="view === 'central_form' ? 'is-active' : ''">{{ t('newCentral') }}</a>
+          <a v-if="isSuperAdmin" href="/" @click.prevent="guardLeave(openToolAdmins)" class="ps-nav-link flex items-center" :class="view === 'tooladmins' ? 'is-active' : ''">{{ t('toolAdmins') }}</a>
+          <a v-if="isSuperAdmin" href="/" @click.prevent="guardLeave(openTrash)" class="ps-nav-link flex items-center" :class="view === 'trash' ? 'is-active' : ''">{{ t('trash') }}</a>
         </nav>
       </div>
 
       <div ref="headerRight" class="flex items-center gap-1.5 sm:gap-2" :class="userMenuCompact ? 'min-w-0 justify-end' : 'shrink-0'">
         <button @click="toggleLang" class="ps-hbtn shrink-0" :title="t('switchLanguage')">
           <svg class="w-3.5 h-3.5 shrink-0 max-sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-          <span>{{ lang === 'en' ? 'বাংলা' : 'EN' }}</span>
+          <span :lang="lang === 'en' ? 'bn' : 'en'">{{ lang === 'en' ? 'বাংলা' : 'EN' }}</span>
         </button>
         <button @click="toggleTheme" :title="darkMode ? t('light') : t('dark')" :aria-label="darkMode ? t('light') : t('dark')" class="ps-hbtn shrink-0 max-sm:!hidden">
           <svg v-if="darkMode" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
@@ -89,8 +89,8 @@
             </span>
             <span class="ps-size-glyph max-sm:hidden" aria-hidden="true"><span>A</span>A</span>
           </button>
-          <div v-if="sizeMenuOpen" role="menu" :aria-label="t('textSize')" @click.stop class="absolute right-0 top-full mt-1.5 ps-card shadow-xl p-2.5 z-40 w-max text-slate-800 dark:text-slate-100">
-            <button role="menuitem" @click="toggleTheme" class="sm:hidden ps-btn w-full mb-2.5 !justify-start">
+          <div v-if="sizeMenuOpen" :aria-label="t('textSize')" @click.stop class="absolute right-0 top-full mt-1.5 ps-card shadow-xl p-2.5 z-40 w-max text-slate-800 dark:text-slate-100">
+            <button @click="toggleTheme" class="sm:hidden ps-btn w-full mb-2.5 !justify-start">
               <svg v-if="darkMode" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
               <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
               <span>{{ darkMode ? t('light') : t('dark') }}</span>
@@ -119,9 +119,9 @@
             <span v-else class="font-medium truncate whitespace-nowrap min-w-0">{{ currentUser }}</span>
             <svg class="w-3 h-3 shrink-0 transition-transform" :class="userMenuOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
-          <div v-if="userMenuOpen" role="menu" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
+          <div v-if="userMenuOpen" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
             <div class="px-3 py-2 text-xs text-slate-500 dark:text-slate-400 break-words border-b border-slate-200 dark:border-slate-800">{{ currentUser }}</div>
-            <button role="menuitem" @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
+            <button @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
               {{ t('logout') }}
             </button>
@@ -131,7 +131,9 @@
     </div>
   </header>
 
-  <div v-if="notice" role="status" aria-live="polite" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-[60] ps-card pl-3 pr-2 py-2.5 text-sm flex items-start gap-2.5 shadow-xl border-l-4"
+  <div class="sr-only" role="status" aria-live="polite">{{ noticeType !== 'error' ? notice : '' }}</div>
+  <div class="sr-only" role="alert">{{ noticeType === 'error' ? notice : '' }}</div>
+  <div v-if="notice" @mouseenter="pauseNotice" @focusin="pauseNotice" @mouseleave="resumeNotice" @focusout="resumeNotice" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-[60] ps-card pl-3 pr-2 py-2.5 text-sm flex items-start gap-2.5 shadow-xl border-l-4"
        :class="noticeType === 'error' ? 'border-l-rose-600 dark:border-l-rose-400' : noticeType === 'success' ? 'border-l-emerald-600 dark:border-l-emerald-400' : 'border-l-ws-cerulean dark:border-l-ws-nature'">
     <svg v-if="noticeType === 'error'" class="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
     <svg v-else-if="noticeType === 'success'" class="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
@@ -157,17 +159,17 @@
             <h1 class="ps-serif text-[1.9rem] sm:text-[2.45rem] leading-[1.12] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
             <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 max-w-xl">{{ t('heroSubtitle') }}</p>
             <div class="flex flex-wrap gap-2 pt-1">
-              <button v-if="loggedIn" @click="openCreateContest" class="ps-btn ps-btn-primary">
+              <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 <span>{{ t('createContest') }}</span>
               </button>
-              <button v-if="loggedIn" @click="openCreateCentral" class="ps-btn">
+              <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
                 <span>{{ t('newCentral') }}</span>
               </button>
               <a v-if="!loggedIn" href="/login" class="ps-btn ps-btn-primary no-underline">{{ t('loginToTakePart') }}</a>
-              <button v-if="isSuperAdmin" @click="openToolAdmins" class="ps-btn md:hidden">{{ t('toolAdmins') }}</button>
-              <button v-if="isSuperAdmin" @click="openTrash" class="ps-btn md:hidden">{{ t('trash') }}</button>
+              <button v-if="isSuperAdmin" @click="guardLeave(openToolAdmins)" class="ps-btn md:hidden">{{ t('toolAdmins') }}</button>
+              <button v-if="isSuperAdmin" @click="guardLeave(openTrash)" class="ps-btn md:hidden">{{ t('trash') }}</button>
               <a href="https://github.com/MSSakib03/ProofSource#readme" target="_blank" rel="noopener" class="ps-btn ps-btn-quiet no-underline max-md:hidden">{{ t('howItWorks') }} ↗</a>
             </div>
           </div>
@@ -229,6 +231,10 @@
         <div v-for="i in 4" :key="i" class="h-[4.5rem] rounded-lg bg-slate-100 dark:bg-slate-900 animate-pulse"></div>
       </div>
 
+      <div v-else-if="contestsError && !contests.length" class="ps-card p-10 sm:p-14 text-center space-y-3" role="alert">
+        <p class="text-sm text-rose-700 dark:text-rose-400">{{ t('contestsLoadFailed') }}</p>
+        <button @click="loadContests" class="ps-btn ps-btn-primary">{{ t('retry') }}</button>
+      </div>
       <div v-else-if="homeRows.length === 0" class="ps-card p-10 sm:p-14 text-center space-y-2">
         <svg class="w-10 h-10 mx-auto text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>
         <p class="text-sm text-slate-600 dark:text-slate-400">{{ t('noContests') }}</p>
@@ -335,6 +341,7 @@
             <label class="ps-label">{{ t('wikisourceProject') }}<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label>
             <wiki-picker v-model="form.wiki_domain" :wikis="wikiProjects" :disabled="isLocked('wiki_domain')"
                          :other-label="t('otherWikisource')" :hint="t('wikiDomainHint')" :search-label="t('wikiSearchPh')" :back-label="t('wikiBackToList')" :use-label="t('wikiUseCode')"></wiki-picker>
+            <p v-if="fieldErr.wiki_domain" role="alert" class="text-xs text-rose-700 dark:text-rose-400 mt-1">{{ t(fieldErr.wiki_domain) }}</p>
           </div>
 
           <div v-show="cfgTab === 'general'">
@@ -703,7 +710,8 @@
                 <a v-if="safeUrl(active.contest.link)" :href="safeUrl(active.contest.link)" target="_blank" rel="noopener" class="ps-title-link">{{ active.contest.title }}</a>
                 <template v-else>{{ active.contest.title }}</template>
               </h1>
-              <p v-if="active.contest.description" @click="descOpen = !descOpen" :class="descOpen ? '' : 'line-clamp-2'"
+              <p v-if="active.contest.description" @click="descOpen = !descOpen" @keydown.enter.prevent="descOpen = !descOpen" @keydown.space.prevent="descOpen = !descOpen"
+                 role="button" tabindex="0" :aria-expanded="descOpen" :class="descOpen ? '' : 'line-clamp-2'"
                  class="text-sm sm:text-[0.9375rem] text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl cursor-pointer">{{ active.contest.description }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full">
@@ -1196,7 +1204,8 @@
               <h1 :class="titleWeight(central.central.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#8fb8e0] break-words">
                 {{ central.central.title }}
               </h1>
-              <p v-if="central.central.description" class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl line-clamp-2">{{ central.central.description }}</p>
+              <p v-if="central.central.description" @click="centralDescOpen = !centralDescOpen" @keydown.enter.prevent="centralDescOpen = !centralDescOpen" @keydown.space.prevent="centralDescOpen = !centralDescOpen"
+                 role="button" tabindex="0" :aria-expanded="centralDescOpen" :class="centralDescOpen ? '' : 'line-clamp-2'" class="cursor-pointer text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl">{{ central.central.description }}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <a v-if="safeUrl(central.central.link)" :href="safeUrl(central.central.link)" target="_blank" rel="noopener" class="ps-btn no-underline">{{ t('eventPage') }} ↗</a>
@@ -1244,7 +1253,7 @@
       </div>
 
       <div class="ps-tabs" role="tablist">
-        <button v-for="tab in ['leaderboard', 'projects', 'stats']" :key="tab" @click="centralTab = tab"
+        <button v-for="tab in ['leaderboard', 'projects', 'stats']" :key="tab" @click="centralTab = tab" role="tab" :aria-selected="centralTab === tab"
                 :class="centralTab === tab ? 'ps-tab is-active' : 'ps-tab'"
                >
           {{ tab === 'leaderboard' ? t('globalLeaderboard') : tab === 'projects' ? t('includedProjects') : t('resultsAndStats') }}
@@ -1271,7 +1280,7 @@
           </tbody>
         </table>
         <div v-if="central.leaderboard.length > leaderboardLimit" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="leaderboardLimit += 200" class="text-xs font-semibold text-ws-cerulean hover:underline">{{ t('showMore') }}</button>
+          <button @click="leaderboardLimit += 200" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }}</button>
         </div>
       </div>
 
@@ -1315,7 +1324,7 @@
           <div v-if="central.stats.daily.length === 0" class="text-xs text-slate-500 py-6 text-center">{{ t('noSubmissionsYet') }}</div>
           <div v-else class="overflow-x-auto"><div class="h-28 min-w-[320px] flex items-end gap-2 pt-4 border-b border-slate-100 dark:border-slate-800">
             <div v-for="d in central.stats.daily" :key="d.date" class="flex-1 flex flex-col items-center">
-              <span class="text-[0.625rem] font-semibold text-ws-cerulean mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
+              <span class="text-[0.625rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
               <div class="w-full max-w-[32px] bg-ws-nature/80 rounded-t" :style="{ height: Math.max(8, Math.round((d.proofread / Math.max(1, ...central.stats.daily.map(x => x.proofread))) * 70)) + 'px' }"></div>
               <span class="text-[0.625rem] text-slate-400 mt-1.5">{{ formatDayMonth(d.date) }}</span>
             </div>
@@ -1363,7 +1372,7 @@
           <div><label class="ps-label">{{ t('eventPageLink') }}</label><input v-model="cform.link" type="url" placeholder="https://meta.wikimedia.org/wiki/..." class="ps-input" /></div>
           <div class="sm:col-span-2"><label class="ps-label">{{ t('description') }}</label><textarea v-model="cform.description" rows="2" class="ps-input"></textarea></div>
           <p v-if="centralStarted" class="sm:col-span-2 text-xs p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200">{{ t('centralStartedNote') }}</p>
-          <div><label class="ps-label">{{ t('startTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.start_time" :disabled="centralStarted" type="datetime-local" required aria-required="true" @input="fieldErr.start_time = ''" :class="fieldErr.start_time ? '!border-rose-500' : ''" class="ps-input" />
+          <div><label class="ps-label">{{ t('startTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.start_time" type="datetime-local" required aria-required="true" @input="fieldErr.start_time = ''" :class="fieldErr.start_time ? '!border-rose-500' : ''" class="ps-input" />
             <p v-if="fieldErr.start_time" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.start_time) }}</p></div>
           <div><label class="ps-label">{{ t('endTime') }} (UTC)<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label><input v-model="cform.end_time" type="datetime-local" required aria-required="true" @input="fieldErr.end_time = ''" :class="fieldErr.end_time ? '!border-rose-500' : ''" class="ps-input" />
             <p v-if="fieldErr.end_time" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.end_time) }}</p></div>
@@ -1387,7 +1396,7 @@
             <span class="font-medium">{{ t(pol[1]) }}</span>
             <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
               <button v-for="v in ['yes', 'no', 'project']" :key="v" type="button" @click="cform[pol[0]] = v"
-                      :class="cform[pol[0]] === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
+                      :aria-pressed="cform[pol[0]] === v" :class="cform[pol[0]] === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
                       class="px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-slate-700 transition">{{ t('pol_' + v) }}</button>
             </div>
           </div>
@@ -1395,7 +1404,7 @@
             <span class="font-medium">{{ t('policySubmission') }}</span>
             <div class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
               <button v-for="v in ['auto', 'enroll', 'manual', 'project']" :key="v" type="button" @click="cform.submission_policy = v"
-                      :class="cform.submission_policy === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
+                      :aria-pressed="cform.submission_policy === v" :class="cform.submission_policy === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
                       class="px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-slate-700 transition">{{ v === 'project' ? t('pol_project') : t('mode_' + v) }}</button>
             </div>
           </div>
@@ -1499,7 +1508,7 @@
           </tbody>
         </table></div>
         <div v-if="upages.pages.length < upages.total" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="loadUserPages(upages.page + 1, true)" class="text-xs font-semibold text-ws-cerulean hover:underline">{{ t('showMore') }} ({{ fmtNum(upages.total - upages.pages.length) }})</button>
+          <button @click="loadUserPages(upages.page + 1, true)" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }} ({{ fmtNum(upages.total - upages.pages.length) }})</button>
         </div>
       </div>
     </div>
@@ -1541,10 +1550,10 @@
           </div>
           <div class="flex items-center gap-2">
             <div v-if="active.contest.review_assignment === 'equal' && active.contest.is_admin" class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
-              <button @click="setJuryScope('mine')" :class="juryScope === 'mine' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5">{{ t('scopeMine') }}</button>
-              <button @click="setJuryScope('all')" :class="juryScope === 'all' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5 border-l border-slate-300 dark:border-slate-700">{{ t('scopeAll') }}</button>
+              <button @click="setJuryScope('mine')" :aria-pressed="juryScope === 'mine'" :class="juryScope === 'mine' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5">{{ t('scopeMine') }}</button>
+              <button @click="setJuryScope('all')" :aria-pressed="juryScope === 'all'" :class="juryScope === 'all' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5 border-l border-slate-300 dark:border-slate-700">{{ t('scopeAll') }}</button>
             </div>
-            <button v-if="active.contest.bulk_review_enabled" @click="toggleSelectMode"
+            <button v-if="active.contest.bulk_review_enabled" @click="toggleSelectMode" :aria-pressed="selectMode"
                     :class="selectMode ? 'bg-ws-cerulean text-white border-ws-cerulean' : 'border-ws-nature/40 text-ws-chambray dark:text-ws-nature hover:bg-ws-nature/10'"
                     class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
               {{ selectMode ? t('doneSelecting') : t('selectPages') }}
@@ -1626,7 +1635,7 @@
           <div class="ps-card flex flex-col overflow-hidden min-w-0">
             <div class="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 overflow-x-auto no-scrollbar">
               <div class="flex items-center gap-1 shrink-0">
-                <button @click="setJuryPaneTab('preview')"
+                <button @click="setJuryPaneTab('preview')" :aria-pressed="juryPaneTab === 'preview'"
                         :class="juryPaneTab === 'preview' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1635,7 +1644,7 @@
                   </svg>
                   <span>{{ t('renderedView') }}</span>
                 </button>
-                <button @click="setJuryPaneTab('edit')"
+                <button @click="setJuryPaneTab('edit')" :aria-pressed="juryPaneTab === 'edit'"
                         :class="juryPaneTab === 'edit' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1644,7 +1653,7 @@
                   </svg>
                   <span>{{ t('editor') }}</span>
                 </button>
-                <button @click="setJuryPaneTab('diff')"
+                <button @click="setJuryPaneTab('diff')" :aria-pressed="juryPaneTab === 'diff'"
                         :class="juryPaneTab === 'diff' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1710,15 +1719,15 @@
             <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50">
               <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">{{ t('scannedPage') }}</span>
               <div class="flex items-center gap-1">
-                <button @click="zoom = Math.max(60, zoom - 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded">-</button>
+                <button @click="zoom = Math.max(60, zoom - 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :aria-label="t('zoomOut')" :title="t('zoomOut')">-</button>
                 <span class="text-xs tabular-nums px-2">{{ zoom }}%</span>
-                <button @click="zoom = Math.min(220, zoom + 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded">+</button>
+                <button @click="zoom = Math.min(220, zoom + 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :aria-label="t('zoomIn')" :title="t('zoomIn')">+</button>
                 <button @click="zoom = 100" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :title="t('resetZoom')">100%</button>
               </div>
             </div>
 
             <div class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start justify-center max-h-[460px] sm:max-h-[520px]">
-              <img v-if="juryPage.image_url" :src="juryPage.image_url" :style="{ width: zoom + '%' }" class="border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
+              <img v-if="juryPage.image_url" :src="juryPage.image_url" :alt="juryPage.page_title" :style="{ width: zoom + '%' }" class="border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
               <div v-else class="py-24 text-xs text-slate-500">{{ t('noScanAvailable') }}</div>
             </div>
           </div>
@@ -1848,7 +1857,7 @@
   </footer>
 
   <!-- contest configuration: compact summary to confirm before saving -->
-  <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
+  <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
       <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature shrink-0"></div>
       <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
@@ -1912,7 +1921,7 @@
   </div>
 
   <!-- message to a proofreader: prefilled, editable wikitext posted to their talk page -->
-  <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-notice-title">
+  <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-notice-title">
     <div class="ps-card max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
         <h3 id="ps-notice-title" class="ps-serif text-xl">{{ t('noticeTitle') }}</h3>
@@ -1936,7 +1945,7 @@
     </div>
   </div>
 
-  <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
+  <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
     <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
       <h3 id="ps-confirm-title" class="font-semibold text-sm">{{ confirmBox.title }}</h3>
       <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ confirmBox.message }}</p>
@@ -1947,7 +1956,7 @@
     </div>
   </div>
 
-  <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-submit-title">
+  <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-submit-title">
     <div class="ps-card max-w-2xl w-full max-h-[88vh] flex flex-col shadow-xl">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
         <div class="space-y-1 min-w-0">
@@ -1985,7 +1994,7 @@
     </div>
   </div>
 
-  <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ps-rmbook-title" @click.self="removingBook || (bookToRemove = null)">
+  <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-rmbook-title" @click.self="removingBook || (bookToRemove = null)">
     <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
       <h3 id="ps-rmbook-title" class="font-semibold text-sm">{{ t('removeBookConfirmTitle') }}</h3>
       <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ bookToRemove.title }}</p>
@@ -2150,7 +2159,9 @@ const MONTHS = {
 const AUDIT_ACTIONS = ['contest_create', 'contest_approval', 'config_change', 'contest_dates_change', 'reviewers_change', 'user_exclusion',
   'page_reverted', 'page_restored', 'enroll', 'manual_submit',
   'announcement_change', 'points_change', 'book_add', 'book_edit', 'book_remove', 'review_decision', 'bulk_review',
-  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed', 'credit_held', 'credit_decided'];
+  'batch_revert', 'backup_export', 'backup_restore', 'user_renamed', 'credit_held', 'credit_decided',
+  'contest_closed', 'contest_reopened', 'delete_requested', 'delete_request_cancelled', 'credit_moved', 'user_notified',
+  'contest_deleted', 'contest_purged', 'project_removed', 'trash_restored'];
 
 function safeStore(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage may be unavailable */ } }
 function safeDrop(key) { try { localStorage.removeItem(key); } catch (e) { /* ignore */ } }
@@ -2190,6 +2201,50 @@ function safeUrl(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 const { createApp } = Vue;
+// Dialogs: focus moves in when one opens, Tab stays inside, and focus goes back to where it was on close.
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const DIALOG_FOCUS = {
+  mounted(el) {
+    el._ret = document.activeElement;
+    const visible = n => n.offsetParent !== null || n === document.activeElement;
+    const first = el.querySelector('[autofocus]') || [...el.querySelectorAll(FOCUSABLE)].find(visible);
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    (first || el).focus({ preventScroll: true });
+    el._trap = e => {
+      if (e.key !== 'Tab') return;
+      const f = [...el.querySelectorAll(FOCUSABLE)].filter(visible);
+      if (!f.length) { e.preventDefault(); return; }
+      const a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === a || document.activeElement === el)) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    };
+    el.addEventListener('keydown', el._trap);
+  },
+  unmounted(el) {
+    el.removeEventListener('keydown', el._trap);
+    const r = el._ret;
+    if (r && document.contains(r) && typeof r.focus === 'function') r.focus({ preventScroll: true });
+  }
+};
+// Names for controls that only have a placeholder or a neighbouring label (screen readers and voice control).
+function linkFieldNames(root) {
+  let n = 0;
+  root.querySelectorAll('label.ps-label:not([for])').forEach(l => {
+    if (l.querySelector('input,select,textarea')) return;
+    let c = l.nextElementSibling;
+    if (!c || !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) c = l.parentElement && l.parentElement.querySelector('input:not([type=radio]):not([type=checkbox]),select,textarea');
+    if (!c) return;
+    if (!c.id) c.id = 'ps-auto-' + (++LABEL_SEQ);
+    l.htmlFor = c.id;
+  });
+  root.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea').forEach(c => {
+    if (c.getAttribute('aria-label') || c.getAttribute('aria-labelledby') || c.closest('label')) return;
+    if (c.id && root.querySelector('label[for="' + CSS.escape(c.id) + '"]')) return;
+    const name = c.getAttribute('placeholder') || c.getAttribute('title');
+    if (name) c.setAttribute('aria-label', name);
+  });
+}
+let LABEL_SEQ = 0;
 
 createApp({
   components: { WikiPicker },
@@ -2201,7 +2256,7 @@ createApp({
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
       textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
-      contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
+      contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
       active: null, nowTick: Date.now(),
@@ -2321,6 +2376,7 @@ createApp({
         let warn = '';
         if (this.contestStarted) {
           if (RISK[k]) warn = t(RISK[k]);
+          else if (k === 'start_time') warn = t('warn_start_changed');
           else if (k === 'end_time') warn = t(f.end_time < b.end_time ? 'warn_end_earlier' : 'warn_end_later');
         }
         out.push({ key: k, label, from: fmt(b[k]), to: fmt(f[k]), warn });
@@ -2385,7 +2441,7 @@ createApp({
       if (now && !before) this._modalOpener = document.activeElement;
       this.$nextTick(() => {
         if (now) {
-          const boxes = document.querySelectorAll('[role="dialog"]');
+          const boxes = document.querySelectorAll('[role="dialog" v-dialog-focus]');
           const box = boxes[boxes.length - 1];
           const el = box && box.querySelector('button:not([disabled]), input, textarea, select, [href]');
           if (el) el.focus({ preventScroll: true });
@@ -2562,7 +2618,7 @@ createApp({
       h = h.replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g, '<b>$1</b>').replace(/&#39;&#39;(.+?)&#39;&#39;/g, '<i>$1</i>');
       return safeHtml(h.replace(/\n/g, '<br>'));
     },
-    t(key) { return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || key; },
+    t(key) { return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || (key.startsWith('act_') ? key.slice(4).replace(/_/g, ' ') : key); },
     fmtNum(n) {
       const v = Number(n || 0);
       return this.lang === 'bn' ? v.toLocaleString('bn-BD') : v.toLocaleString('en-US');
@@ -2615,7 +2671,7 @@ createApp({
     toggleTree(slug) { const h = this.centrals.find(x => x.slug === slug); this.expanded = { ...this.expanded, [slug]: !this.isExpanded(h) }; },
     isLocked(f) {
       if (this.view !== 'edit_config' || !this.active) return false;
-      if (this.contestStarted && (f === 'start_time' || f === 'wiki_domain' || f === 'slug')) return true;
+      if (this.contestStarted && (f === 'wiki_domain' || f === 'slug')) return true;
       return (this.active.contest.locked_fields || []).includes(f);
     },
     projectShort(dom) { return (dom || '').split('.')[0]; },
@@ -2629,7 +2685,8 @@ createApp({
     },
     startLoad() { this.loadingBar = 15; clearTimeout(this._lb); this._lb = setTimeout(() => { if (this.loadingBar && this.loadingBar < 80) this.loadingBar = 70; }, 150); },
     endLoad() { this.loadingBar = 100; setTimeout(() => { this.loadingBar = 0; }, 350); },
-    parseIso(iso) { if (!iso) return null; const d = new Date(iso); return isNaN(d) ? null : d; },
+    // server times are UTC; a value without a zone ("2026-01-01T10:00:00") would be read as local time
+    parseIso(iso) { if (!iso) return null; const s = String(iso); const d = new Date(/T[\d:.]+$/.test(s) ? s + 'Z' : s); return isNaN(d) ? null : d; },
     formatDateReadable(iso) {
       const d = this.parseIso(iso); if (!d) return '';
       const m = (MONTHS[this.lang] || MONTHS.en)[d.getUTCMonth()];
@@ -2674,6 +2731,18 @@ createApp({
       clearTimeout(this.noticeTimer);
       this.noticeTimer = setTimeout(() => { this.notice = ''; }, ms || (type === 'error' ? 8000 : 5000));
     },
+    pauseNotice() { clearTimeout(this.noticeTimer); },
+    resumeNotice() { clearTimeout(this.noticeTimer); this.noticeTimer = setTimeout(() => { this.notice = ''; }, 4000); },
+    hasUnsavedForm() {
+      if (this.view === 'create' || this.view === 'edit_config') return !!(this.formDirty || this.bookAdd.pending.length);
+      if (this.view === 'central_form') return JSON.stringify(this.cform) !== this._cformSnap;
+      return false;
+    },
+    /* header links and buttons that leave a form: ask first when it holds changes that were not saved */
+    guardLeave(fn) {
+      if (!this.hasUnsavedForm()) { fn.call(this); return; }
+      this.confirmBox = { open: true, title: this.t('discardTitle'), message: this.t('discardMsg'), danger: true, onYes: () => fn.call(this) };
+    },
     ask(title, message, onYes, danger = false) { this.confirmBox = { open: true, title, message, onYes, danger }; },
     async api(url, opts = {}) {
       const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
@@ -2685,6 +2754,11 @@ createApp({
         let data = {};
         try { data = await res.json(); } catch (e) { data = {}; }
         if (data && typeof data.csrf_token === 'string' && data.csrf_token) this.csrfToken = data.csrf_token;
+        if (res.status === 403 && data && data.error_code === 'csrf_failed' && !opts._retried && init.method !== 'GET') {
+          // the session changed in another tab: fetch the new token once and send the same request again
+          const s = await fetch('/api/session', { credentials: 'same-origin' }).then(x => x.json()).catch(() => null);
+          if (s && s.csrf_token) { this.csrfToken = s.csrf_token; return this.api(url, { ...opts, _retried: true }); }
+        }
         return { ok: res.ok && data.success !== false, status: res.status, data };
       } catch (e) {
         return { ok: false, status: 0, data: { error: this.t('networkError') } };
@@ -2693,6 +2767,10 @@ createApp({
 
     // ---------- boot & routing ----------
     async initApp() {
+      let labelTimer = null;
+      new MutationObserver(() => { clearTimeout(labelTimer); labelTimer = setTimeout(() => linkFieldNames(document.getElementById('app')), 120); })
+        .observe(document.getElementById('app'), { childList: true, subtree: true });
+      window.addEventListener('beforeunload', e => { if (this.hasUnsavedForm()) { e.preventDefault(); e.returnValue = ''; } });
       this._navIdx = (history.state && history.state.ps && history.state.ps.idx) || 0;
       this._navKeys = [];
       this._navRestoring = true;
@@ -2907,6 +2985,7 @@ createApp({
     },
     async loadContests() {
       const r = await this.api('/api/contests');
+      this.contestsError = !r.data.contests;
       if (r.data.contests) { this.contests = r.data.contests; this.centrals = r.data.centrals || []; this.deleteRequests = r.data.delete_requests || []; }
       this.contestsLoaded = true;
     },
@@ -2947,9 +3026,10 @@ createApp({
     },
     openCreateCentral() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
-      this.cform = this.blankCentral(); this.fieldErr = {}; this.view = 'central_form';
+      this.cform = this.blankCentral(); this._cformSnap = JSON.stringify(this.cform); this.fieldErr = {}; this.view = 'central_form';
     },
     openCentralEdit() {
+      this.fieldErr = {};
       const c = this.central.central;
       this.cform = { editing: true, slug: c.slug, title: c.title, description: c.description, link: c.link,
                      start_time: c.start_time, end_time: c.end_time, proofread_points: c.proofread_points, validate_points: c.validate_points,
@@ -2958,15 +3038,23 @@ createApp({
                      announcement_en: c.announcement_en || '', announcement_bn: c.announcement_bn || '',
                      lockedDomains: this.central.projects.map(p => p.wiki_domain),
                      admins: c.admins, projects: this.central.projects.map(p => ({ wiki_domain: p.wiki_domain, admins: p.admins_list.join(', ') })) };
+      this._cformSnap = JSON.stringify(this.cform);
       this.view = 'central_form';
     },
     async submitCentral() {
       if (!this.validateCentral()) return;
       const body = Object.assign({}, this.cform); delete body.editing; delete body.lockedDomains;
       if (!this.centralHasBn) body.announcement_bn = '';
-      if (this.centralStarted) delete body.start_time;
       body.projects = body.projects.filter(p => p.wiki_domain);
       if (body.projects.some(p => !this.wikiDomainOk(p.wiki_domain))) { this.notify(this.t('err_invalid_project'), 'error'); return; }
+      if (this.centralStarted) {
+        if (body.start_time === this.central.central.start_time) delete body.start_time;
+        else if (!this._startConfirmed) {   // a running contest: warn first, then send it again with the OK
+          this.confirmBox = { open: true, title: this.t('startChangeTitle'), message: this.t('warn_start_changed'), danger: true,
+                              onYes: () => { this._startConfirmed = true; this.submitCentral().finally(() => { this._startConfirmed = false; }); } };
+          return;
+        } else body.confirm_start_change = true;
+      }
       this.busy = true;
       const url = this.cform.editing ? `/api/central/${this.cform.slug}/config` : '/api/central';
       const r = await this.api(url, { method: 'POST', json: body });
@@ -3118,7 +3206,11 @@ createApp({
     formPayload() {
       const body = Object.assign({}, this.form); delete body.books;
       if (!this.showBnAnnouncement) body.announcement_bn = '';
-      if (this.contestStarted) { delete body.start_time; delete body.wiki_domain; }   // fixed once the contest has begun
+      if (this.contestStarted) {
+        delete body.wiki_domain;                                                    // fixed once the contest has begun
+        // the start may move after the warning in the confirmation popup was accepted
+        if (this.formBase && body.start_time !== this.formBase.start_time) body.confirm_start_change = true; else delete body.start_time;
+      }
       return body;
     },   // books go through addPendingBooks
 
@@ -3248,6 +3340,7 @@ createApp({
       if (!silent) { this.showAllJuries = false; this.descOpen = false; this.contestSubTab = this.contestSubTab === 'audit' && !r.data.contest.is_admin ? 'leaderboard' : this.contestSubTab; this.leaderboardLimit = 200; }
       this.applyContestData(r.data);
       if (!silent) this.view = 'contest';
+      if (!silent && prevId !== cid && (this.contestSubTab === 'held' || this.contestSubTab === 'reverted')) this.contestSubTab = 'leaderboard';   // another contest may have no such tab
       if (!silent && prevId !== cid && this.contestSubTab === 'audit') this.loadAudit(1);
       if ((sync || r.data.contest.needs_sync) && !r.data.contest.sync_running) this.backgroundSync(cid, false);
     },
@@ -3279,6 +3372,7 @@ createApp({
     },
     syncContestNow() { if (this.active) this.backgroundSync(this.active.contest.id, true); },
     openEditConfig(keepDraft = false) {
+      if (!(keepDraft && this.view === 'edit_config')) this.fieldErr = {};
       const c = this.active.contest;
       const keep = keepDraft && this.view === 'edit_config' && this.formDirty;   // book actions must not throw away unsaved edits
       const draft = keep ? this.form : null;
@@ -3309,7 +3403,9 @@ createApp({
     async saveBookSettings(b) {
       this.busy = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${b.id}/update`, {
-        method: 'POST', json: { points: b.points, excluded_pages: b.excluded_pages, start_time: b.start_local || '', end_time: b.end_local || '' }
+        method: 'POST', json: { points: b.points, excluded_pages: b.excluded_pages,
+          // dates are sent only while the editor holds them: after a background refresh the fields are gone, and an empty value would clear the book's own window
+          ...(b.start_local !== undefined ? { start_time: b.start_local || '' } : {}), ...(b.end_local !== undefined ? { end_time: b.end_local || '' } : {}) }
       });
       this.busy = false;
       if (r.ok) { await this.openContest(this.active.contest.id, false, true); this.openEditConfig(true); this.bookOpen = null; this.notify(this.t('bookUpdated'), 'success'); }
@@ -3638,7 +3734,7 @@ createApp({
       if (!this.juryPage || this.busy) return;
       const page = this.juryPage, snapshot = { page, note: this.juryNote, bonus: this.juryBonus, queue: this.juryQueue };
       const payload = { page_id: page.id, decision, bonus_points: this.juryBonus, jury_note: this.juryNote,
-                        header: page.header, body: page.body, footer: page.footer };
+                        header: page.header, body: page.body, footer: page.footer, rev_id: page.rev_id || null };
       this.busy = true;
       // Optimistic UI: jump to the prefetched page immediately, roll back if the server refuses.
       const jumped = this.showPrefetched();
@@ -3651,7 +3747,8 @@ createApp({
       }
       const q = this.juryQueue.find(x => x.id === page.id); if (q) q.review_status = decision;
       const wr = r.data.wiki_result || {};
-      if (wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', page.page_number), 'success');
+      if (wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
+      else if (wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', page.page_number), 'success');
       else if (wr.error && this.active.contest.jury_mode === 'in_app_validate' && decision === 'accepted') this.notify(this.t('acceptedWikiNotice').replace('{e}', wr.error), 'error');
       else this.notify(this.t('pageUpdated').replace('{n}', page.page_number).replace('{s}', this.statusLabel(decision)), 'success');
       if (!jumped) await this.loadNextJuryPage(page.page_number, page.book_id);
@@ -3673,7 +3770,7 @@ createApp({
       for (let i = 0; i < ids.length; i += size) {
         const chunk = ids.slice(i, i + size);
         const r = await this.api(`/api/contests/${cid}/bulk/review`, {
-          method: 'POST', json: { decision, page_ids: chunk, touch_wiki: this.bulk.touchWiki, jury_note: this.juryNote }
+          method: 'POST', json: { decision, page_ids: chunk, touch_wiki: this.bulk.touchWiki }
         });
         if (r.ok) {
           total.done += r.data.done.length; total.skipped_own += r.data.skipped_own.length;
@@ -3712,12 +3809,22 @@ createApp({
     triggerBatchRevert() {
       this.ask(this.t('batchRevertRejected'), this.t('batchRevertConfirm'), async () => {
         this.busy = true;
-        const r = await this.api(`/api/contests/${this.active.contest.id}/batch-revert`, { method: 'POST' });
+        const cid = this.active.contest.id;
+        let done = 0, error = '', cursor = 0, remaining = 0;
+        for (let guard = 0; guard < 500; guard++) {         // 10 pages per request, until none are left
+          const r = await this.api(`/api/contests/${cid}/batch-revert`, { method: 'POST', json: { after_id: cursor } });
+          if (!r.ok) { error = this.errText(r.data); break; }
+          done += r.data.reverted_on_wiki || 0;
+          if (r.data.error && !error) error = r.data.error;
+          remaining = r.data.remaining || 0;
+          cursor = r.data.next_after_id || 0;
+          this.notify(this.t('revertedN').replace('{n}', this.fmtNum(done)) + (remaining ? ' · ' + this.t('revertRemaining').replace('{n}', this.fmtNum(remaining)) : ''), 'info', 4000);
+          if (!remaining || !cursor || !(this.active && this.active.contest.id === cid)) break;
+        }
         this.busy = false;
-        let msg = this.t('revertedN').replace('{n}', this.fmtNum(r.data.reverted_on_wiki || 0));
-        if (r.data.remaining) msg += ' · ' + this.t('revertRemaining').replace('{n}', this.fmtNum(r.data.remaining));
-        if (r.data.error) msg += ' · ' + r.data.error;
-        this.notify(msg, r.data.error ? 'error' : 'success');
+        let msg = this.t('revertedN').replace('{n}', this.fmtNum(done));
+        if (error) msg += ' · ' + error;
+        this.notify(msg, error ? 'error' : 'success');
         await this.refreshContest();
       }, true);
     },
@@ -3743,7 +3850,7 @@ createApp({
       this.wikiTableCode = wt;
     }
   }
-}).mount('#app');
+}).directive('dialogFocus', DIALOG_FOCUS).mount('#app');
 </script>
 {% endraw %}
 </body>

@@ -60,6 +60,9 @@ def _read_key_file(path: str) -> str:
         return ""
 
 
+log = logging.getLogger("proofsource")
+
+
 def _load_secret_key() -> str:
     """Same key for every uWSGI worker: env var first, else a file kept in the tool's home.
 
@@ -123,7 +126,6 @@ app.config["FORCED_SYNC_MIN_SECONDS"] = int(os.environ.get("PROOFSOURCE_FORCED_S
 # so a big book can never run into the web server's time limit. 0 = no limit.
 app.config["SYNC_BUDGET_SECONDS"] = float(os.environ.get("PROOFSOURCE_SYNC_SECONDS", "25"))
 LOGIN_LIFETIME = app.config["PERMANENT_SESSION_LIFETIME"]
-log = logging.getLogger("proofsource")
 
 # ---------- MediaWiki OAuth 2.0 ----------
 OAUTH2_BASE = os.environ.get("OAUTH2_BASE", "https://meta.wikimedia.org/w/rest.php/oauth2").rstrip("/")
@@ -357,17 +359,17 @@ def split_users(raw: str) -> list:
 def user_in_list(username: str, raw: str) -> bool:
     if not username:
         return False
-    u_low = username.strip().lower()
-    return any(u_low == item.lower() for item in split_users(raw))
+    u_low = canonical_username(username).lower()
+    return any(u_low == canonical_username(item).lower() for item in split_users(raw))
 
 
 def is_contest_admin(contest: Contest, username: str) -> bool:
     if not username:
         return False
-    u_low = username.strip().lower()
+    u_low = canonical_username(username).lower()
     if is_super_admin_name(username):
         return True
-    if contest.created_by and contest.created_by.strip().lower() == u_low:
+    if contest.created_by and canonical_username(contest.created_by).lower() == u_low:
         return True
     return user_in_list(username, contest.admins)
 
@@ -393,6 +395,30 @@ def can_delete(obj, username: str) -> bool:
     return bool(obj.delete_requested_by) or is_listed_admin(obj, username)
 
 
+def _text_value(value) -> str:
+    """A text field of a request: absent is empty, anything but a string is refused (400) instead of crashing."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError("invalid_value")
+    return value
+
+
+def as_bool(value, default=False) -> bool:
+    """A real boolean (or 0/1, 'true'/'false'); bool("false") would be True, so anything else is refused."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if value in (0, 1):
+        return bool(value)
+    if isinstance(value, str) and value.strip().lower() in ("true", "1", "yes", "on"):
+        return True
+    if isinstance(value, str) and value.strip().lower() in ("false", "0", "no", "off", ""):
+        return False
+    raise ValueError("invalid_value")
+
+
 def delete_request_info(obj):
     if not obj.delete_requested_by:
         return None
@@ -411,7 +437,7 @@ def excluded_user_keys(contest) -> set:
 
 
 def same_user(a, b) -> bool:
-    return bool(a) and bool(b) and a.strip().lower() == b.strip().lower()
+    return bool(a) and bool(b) and canonical_username(a).lower() == canonical_username(b).lower()
 
 
 def generate_unique_slug(custom_slug: str = "") -> str:
@@ -856,8 +882,8 @@ def _detect_renames_in_listing(contest: Contest, book: IndexBook, live_map: dict
     exists = user_exists(contest.wiki_domain, [o for o, _ in pairs.values()])
     done = 0
     for old, new in pairs.values():
-        if exists.get(canonical_username(old)) is True:
-            continue                   # the old account still exists: not a rename
+        if exists.get(canonical_username(old)) is not False:
+            continue                   # still exists, or the wiki gave no answer: not (yet) a rename
         done += record_user_rename(contest.wiki_domain, old, new, utcnow(), None, "revision")
     db.session.commit()
     return done
@@ -1089,9 +1115,12 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     _list_page(p_obj, book_pts)
                     p_obj.proofread_time = when
                 elif p_obj.review_status == 'needs_fix':
-                    p_obj.review_status = 'pending_review'
+                    if old_rev_id and old_rev_id != lp.get("rev_id"):
+                        # the proofreader fixed the page (a new revision): back to the reviewers.
+                        # A re-read of the same revision (rules changed) keeps the reviewer's decision.
+                        p_obj.review_status = 'pending_review'
+                        p_obj.proofread_time = when
                     p_obj.base_points = book_pts
-                    p_obj.proofread_time = when
                 elif p_obj.review_status in ('accepted', 'pending_review'):
                     p_obj.base_points = book_pts
             p_obj.credit_note = lp.get("credit_note") or None
@@ -1829,27 +1858,27 @@ def api_create_contest():
         validate_points=to_int(data.get("validate_points"), 0, 0, 10000),
         max_bonus_points=to_int(data.get("max_bonus_points"), 0, 0, 10000),
         jury_mode=data.get("jury_mode", "accept_reject"),
-        jury_gets_points=bool(data.get("jury_gets_points", False)),
+        jury_gets_points=as_bool(data.get("jury_gets_points"), False),
         reject_action=data.get("reject_action", "hold_batch"),
         created_by=current_user, admins=admins_raw,
         juries=clip(data.get("juries") or current_user, LEN_USERS),
         excluded_users=clip(data.get("excluded_users"), LEN_USERS),
         approval_status='approved' if auto_approved else 'pending',
         approved_by=current_user if auto_approved else None,
-        review_enabled=bool(data.get("review_enabled", True)),
-        bulk_review_enabled=bool(data.get("bulk_review_enabled", False)),
+        review_enabled=as_bool(data.get("review_enabled"), True),
+        bulk_review_enabled=as_bool(data.get("bulk_review_enabled"), False),
         announcement_en=clip(data.get("announcement_en"), LEN_TEXT),
         announcement_bn=clip(data.get("announcement_bn"), LEN_TEXT),
         link=link,
         review_assignment="equal" if data.get("review_assignment") == "equal" else "open",
         submission_mode=data.get("submission_mode") if data.get("submission_mode") in SUBMISSION_MODES else "auto",
-        allow_custom_points=bool(data.get("allow_custom_points", True)),
+        allow_custom_points=as_bool(data.get("allow_custom_points"), True),
         last_synced_at=utcnow())
     db.session.add(c)
     db.session.flush()
     log_action(c.id, "contest_create", c.slug, new={"title": c.title, "start": iso(c.start_time), "end": iso(c.end_time)})
     db.session.commit()
-    add_books_from_multiline(c, data.get("books", "") or "")
+    add_books_from_multiline(c, _text_value(data.get("books")))
     db.session.commit()
     return jsonify({"success": True, "contest_id": c.id, "slug": c.slug, "lang_code": c.lang_code,
                     "approval_status": c.approval_status})
@@ -1862,6 +1891,8 @@ def api_approve_contest(cid):
     if not can_approve_contest(c, current_user):
         return err("approve_forbidden", 403)
     decision = json_body().get("decision", "approved")
+    if decision not in ("approved", "rejected"):
+        return err("invalid_value", 400)
     old = c.approval_status
     c.approval_status = "approved" if decision == "approved" else "rejected"
     c.approved_by = current_user
@@ -1957,7 +1988,7 @@ def contest_payload(c: Contest, current_user):
             "link": security.safe_http_url(c.link or ""),
             "hub_slug": c.hub.slug if c.hub else "", "hub_title": c.hub.title if c.hub else "",
             "locked_fields": locked_fields(c),
-            "delete_request": delete_request_info(c),
+            "delete_request": delete_request_info(c) if is_adm else None,
             "can_request_delete": is_listed_admin(c, current_user) and not c.hub_id,
             "can_delete": can_delete(c, current_user) and not c.hub_id,
             "is_super_admin": is_super_admin(current_user),
@@ -2009,6 +2040,8 @@ def api_get_contest(cid):
     """Returns cached data immediately. ?sync=1 forces a blocking sync (manual button)."""
     c = live_contest(cid)
     user = get_current_user()
+    if c.approval_status == "rejected" and not (is_contest_admin(c, user) or can_approve_contest(c, user)):
+        abort(404)       # the list hides rejected contests too
     if request.args.get("sync") == "1" and c.approval_status == "approved" and user \
             and not _sync_too_soon(c, True) and rate_limit("sync", 10, 600, user) is None:
         sync_contest_books(c, deadline=sync_deadline())
@@ -2115,8 +2148,10 @@ def api_update_contest_config(cid):
     if new_end <= new_start:
         return err("end_before_start")
     if started and _minute(new_start) != _minute(c.start_time):
-        return err("start_locked")            # the end can still move, the start cannot
-    if started:
+        # moving the start of a running contest changes which pages count: only after the warning was accepted
+        if not as_bool(data.get("confirm_start_change"), False):
+            return err("start_locked", 409)
+    elif started:
         new_start = c.start_time
 
     new_slug = re.sub(r'[^a-zA-Z0-9_-]', '', str(data.get("slug") or "").strip()).lower()[:60]
@@ -2154,9 +2189,13 @@ def api_update_contest_config(cid):
             if val != getattr(c, f):
                 changes[f] = (getattr(c, f), val)
                 setattr(c, f, val)
+    if "max_bonus_points" in changes:
+        # lowering the ceiling also lowers bonuses already given (they may never exceed it)
+        ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.bonus_points > (c.max_bonus_points or 0)) \
+            .update({"bonus_points": c.max_bonus_points or 0}, synchronize_session=False)
     for f in CONFIG_FIELDS_BOOL:
         if f in data:
-            val = bool(data[f])
+            val = as_bool(data[f])
             cur = getattr(c, f)
             cur = BOOL_DEFAULTS.get(f, False) if cur is None else bool(cur)
             if val != cur:
@@ -2200,7 +2239,7 @@ def api_update_contest_config(cid):
     if {"review_assignment", "juries", "review_enabled", "submission_mode"} & set(changes):
         assign_pending(c, rebalance=True)
 
-    if (data.get("books") or "").strip():
+    if _text_value(data.get("books")).strip():
         add_books_from_multiline(c, data["books"])
         db.session.commit()
     return jsonify({"success": True, "changes": list(changes.keys())})
@@ -2215,7 +2254,14 @@ def _recalc_points(contest: Contest, book: IndexBook = None):
          .update({"base_points": pts}, synchronize_session=False))
 
 
-def _validate_book_input(data, total_pages=0, contest=None):
+def _same_minute(a, b) -> bool:
+    """Book dates travel as minutes; a stored value with seconds is still 'the same' date."""
+    if not a or not b:
+        return a == b
+    return a.replace(second=0, microsecond=0) == b.replace(second=0, microsecond=0)
+
+
+def _validate_book_input(data, total_pages=0, contest=None, current=(None, None)):
     excl = clip(data.get("excluded_pages"), 5000)
     _, bad = parse_excluded_pages_strict(excl, total_pages or 0)
     if bad:
@@ -2229,8 +2275,9 @@ def _validate_book_input(data, total_pages=0, contest=None):
         return None, err("end_before_start")
     if contest is not None:
         # a book's own dates narrow the contest window, they never reach outside it
-        for d in (bs, be):
-            if d and not (contest.start_time <= d <= contest.end_time):
+        # (dates the book already has are not re-judged: the contest window may have moved since)
+        for d, cur in ((bs, current[0]), (be, current[1])):
+            if d and not _same_minute(d, cur) and not (contest.start_time <= d <= contest.end_time):
                 return None, err("book_dates_outside_contest")
     return {"excluded_pages": excl, "start_time": bs, "end_time": be}, None
 
@@ -2257,6 +2304,7 @@ def api_add_contest_book(cid):
     pts = pts if pts is not None and pts != c.proofread_points else None
 
     b_obj = IndexBook.query.filter_by(contest_id=cid, base_name=base_name).first()
+    existing_book = b_obj is not None
     if b_obj:
         b_obj.is_active = True
         b_obj.title = norm_title
@@ -2268,6 +2316,8 @@ def api_add_contest_book(cid):
     b_obj.excluded_pages = vals["excluded_pages"]
     b_obj.start_time, b_obj.end_time = vals["start_time"], vals["end_time"]
     db.session.flush()
+    if existing_book:
+        _recalc_points(c, b_obj)       # pages kept from an earlier removal follow the points chosen now
     log_action(cid, "book_add", norm_title, new={"points": get_book_points(c, b_obj), "excluded": vals["excluded_pages"],
                                                  "start": iso(vals["start_time"]), "end": iso(vals["end_time"])})
     db.session.commit()
@@ -2290,7 +2340,7 @@ def api_update_contest_book(cid, bid):
     payload = {"excluded_pages": data.get("excluded_pages", book.excluded_pages or ""),
                "start_time": data.get("start_time", book.start_time.strftime(DT_FMT_IN) if book.start_time else ""),
                "end_time": data.get("end_time", book.end_time.strftime(DT_FMT_IN) if book.end_time else "")}
-    vals, e = _validate_book_input(payload, book.total_pages, c)
+    vals, e = _validate_book_input(payload, book.total_pages, c, current=(book.start_time, book.end_time))
     if e:
         return e
     old = {"points": get_book_points(c, book), "excluded": book.excluded_pages or "",
@@ -2298,9 +2348,10 @@ def api_update_contest_book(cid, bid):
     if "points" in data and data["points"] not in (None, ""):
         p = to_int(data["points"], 0, 0, 10000)
         book.custom_points = None if p == c.proofread_points else p
-    window_changed = (vals["start_time"] != book.start_time) or (vals["end_time"] != book.end_time)
+    window_changed = not (_same_minute(vals["start_time"], book.start_time) and _same_minute(vals["end_time"], book.end_time))
     book.excluded_pages = vals["excluded_pages"]
-    book.start_time, book.end_time = vals["start_time"], vals["end_time"]
+    if window_changed:
+        book.start_time, book.end_time = vals["start_time"], vals["end_time"]
     _recalc_points(c, book)
     new = {"points": get_book_points(c, book), "excluded": book.excluded_pages,
            "start": iso(book.start_time), "end": iso(book.end_time)}
@@ -2328,6 +2379,8 @@ def api_remove_contest_book(cid, bid):
         return err("unauthorized", 403)
     book = IndexBook.query.filter_by(id=bid, contest_id=cid).first_or_404()
     mode = json_body().get("mode", "keep_points")
+    if mode not in ("keep_points", "delete_all"):
+        return err("invalid_value", 400)     # only the two choices the dialog offers; a typo must never wipe a book
     if mode == "keep_points":
         book.is_active = False
         # keep everything that was ever listed (incl. reverted); unsubmitted pages go with the book
@@ -2955,7 +3008,7 @@ def api_jury_preview(cid):
 
 
 def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, bonus: int, note: str,
-                  oauth_creds: dict, header="", body="", footer="", touch_wiki=True) -> dict:
+                  oauth_creds: dict, header="", body="", footer="", touch_wiki=True, base_revid=None) -> dict:
     """Single place that applies a review decision. Caller commits."""
     old_status = page.review_status
     page.review_status = decision
@@ -2974,7 +3027,7 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
                 wiki_domain=c.wiki_domain, page_title=page.page_title, level=4, username=reviewer,
                 header=header, body=body, footer=footer,
                 summary=f"Validated via ProofSource ({c.title})", oauth_creds=oauth_creds,
-                fetch_existing_if_empty=not body)
+                fetch_existing_if_empty=not body, base_revid=base_revid)
             if wiki_result.get("saved_on_wiki"):
                 page.wiki_level = wiki_result.get("level", 4)
                 page.validator = wiki_result.get("user", reviewer)
@@ -3084,7 +3137,7 @@ def api_jury_submit(cid):
     wiki_result = _apply_review(c, page, reviewer, decision, data.get("bonus_points", 0),
                                 clip(data.get("jury_note"), LEN_NOTE), get_oauth_creds(),
                                 str(data.get("header") or ""), str(data.get("body") or ""),
-                                str(data.get("footer") or ""))
+                                str(data.get("footer") or ""), base_revid=to_int(data.get("rev_id"), 0, 0, 2**62) or None)
     db.session.commit()
     return jsonify({"success": True, "book_id": page.book_id, "page_number": page.page_number,
                     "wiki_result": wiki_result})
@@ -3128,7 +3181,7 @@ def api_bulk_review(cid):
     if not isinstance(raw_ids, list):
         return err("invalid_value")
     ids = [to_int(x, 0) for x in raw_ids][:50]
-    touch_wiki = bool(data.get("touch_wiki", True))
+    touch_wiki = as_bool(data.get("touch_wiki"), True)
     creds = get_oauth_creds()
     done, skipped_own, unchanged, failed = [], [], [], []
     for pid in ids:
@@ -3152,7 +3205,9 @@ def api_bulk_review(cid):
             failed.append({"id": pid, "error_code": "page_locked", "locked_by": page.locked_by_jury})
             continue
         try:
-            res = _apply_review(c, page, reviewer, decision, 0, clip(data.get("jury_note"), LEN_NOTE), creds, touch_wiki=touch_wiki)
+            # no note in the request = each page keeps its own note (a bulk decision has no note of its own)
+            note = clip(data.get("jury_note"), LEN_NOTE) if "jury_note" in data else (page.jury_note or "")
+            res = _apply_review(c, page, reviewer, decision, 0, note, creds, touch_wiki=touch_wiki)
             db.session.commit()
             done.append(pid)
             if touch_wiki and res.get("error"):
@@ -3177,25 +3232,35 @@ def api_batch_revert(cid):
     if not is_contest_admin(c, reviewer):
         return err("unauthorized", 403)
     creds = get_oauth_creds()
-    rejected_pages = ContestPage.query.filter_by(contest_id=cid, review_status='rejected', wiki_level=3).limit(50).all()
-    reverted, errors = 0, []
+    data = json_body()
+    after_id = to_int(data.get("after_id"), 0, 0, 2**62)
+    todo = ContestPage.query.filter(ContestPage.contest_id == cid, ContestPage.review_status == 'rejected',
+                                    ContestPage.wiki_level == 3)
+    # a small batch per request (each page is a wiki edit); the caller continues from `next_after_id`, so pages
+    # that failed (protected, no rights) are passed over instead of being picked again and again
+    rejected_pages = todo.filter(ContestPage.id > after_id).order_by(ContestPage.id).limit(10).all()
+    reverted, errors, last_id = 0, [], after_id
     for p in rejected_pages:
+        last_id = p.id
         res = edit_wikisource_live(wiki_domain=c.wiki_domain, page_title=p.page_title, level=1, username=reviewer,
                                    header="", body="", footer="",
                                    summary=f"Batch revert rejected page via ProofSource ({c.title})",
-                                   oauth_creds=creds, fetch_existing_if_empty=True)
+                                   oauth_creds=creds, fetch_existing_if_empty=True, expect_level=3)
         if res.get("saved_on_wiki"):
             p.wiki_level = 1
             p.last_rev_id = res.get("revid") or p.last_rev_id
             reverted += 1
-            db.session.commit()
+        elif res.get("skipped"):
+            p.wiki_level = res.get("current_level", p.wiki_level)   # someone changed it on the wiki since: leave it as it is
         else:
             errors.append(res.get("error", "Failed"))
-    remaining = ContestPage.query.filter_by(contest_id=cid, review_status='rejected', wiki_level=3).count()
+        db.session.commit()
+    remaining = todo.filter(ContestPage.id > last_id).count()
     log_action(cid, "batch_revert", str(len(rejected_pages)), details={"reverted": reverted, "errors": len(errors)})
     db.session.commit()
     return jsonify({"success": True, "total_rejected": len(rejected_pages), "reverted_on_wiki": reverted,
-                    "remaining": remaining, "error": errors[0] if errors else None})
+                    "remaining": remaining, "next_after_id": last_id if remaining else 0,
+                    "error": errors[0] if errors else None})
 
 
 # =====================================================================
@@ -3768,17 +3833,22 @@ def _central_fields_from(data: dict, h: Hub, lock_started: bool = False):
     for f, n in (("description", LEN_TEXT), ("admins", LEN_USERS), ("announcement_en", LEN_TEXT), ("announcement_bn", LEN_TEXT)):
         if f in data and data[f] is not None:
             setattr(h, f, clip(data[f], n))
+    def _dt(raw):
+        try:
+            return parse_dt_in(raw)
+        except ValueError:
+            raise ValueError("invalid_dates")      # never the raw text the user typed
     if data.get("start_time"):
-        new_start = parse_dt_in(data["start_time"])
+        new_start = _dt(data["start_time"])
         if lock_started and h.start_time and utcnow() >= h.start_time:
             if _minute(new_start) != _minute(h.start_time):
-                raise ValueError("start_locked")      # once begun, the start cannot move
+                raise ValueError("start_locked")      # once begun, the start moves only with the warning accepted
         else:
             h.start_time = new_start
     if data.get("end_time"):
         # the end may move either way, also into the past or after the contest ended: the next sync
         # counts the pages again for the new dates (see _drop_page / outside_window)
-        h.end_time = parse_dt_in(data["end_time"])
+        h.end_time = _dt(data["end_time"])
     if not h.start_time or not h.end_time:
         raise ValueError("invalid_dates")
     if h.end_time <= h.start_time:
@@ -3866,7 +3936,7 @@ def api_update_central(slug):
     data = json_body()
     old = (h.start_time, h.end_time, h.proofread_points, h.custom_points_policy)
     try:
-        _central_fields_from(data, h, lock_started=True)
+        _central_fields_from(data, h, lock_started=not as_bool(data.get("confirm_start_change"), False))
         if "projects" in data:
             projects = _parse_projects(data["projects"])
             if h.start_time and utcnow() >= h.start_time and \
@@ -3896,6 +3966,8 @@ def api_approve_central(slug):
     if not can_approve_central(h, user):
         return err("approve_forbidden", 403)
     decision = json_body().get("decision", "approved")
+    if decision not in ("approved", "rejected"):
+        return err("invalid_value", 400)
     h.approval_status = "approved" if decision == "approved" else "rejected"
     h.approved_by = user
     for c in h.contests:
@@ -3910,6 +3982,8 @@ def api_approve_central(slug):
 def api_get_central(slug):
     h = live_hub(slug)
     user = get_current_user()
+    if h.approval_status == "rejected" and not is_central_admin(h, user):
+        abort(404)
     now = utcnow()
     combined, projects, daily = {}, [], {}
     totals = {"listed": 0, "accepted": 0, "books": 0, "pending": 0, "reviewed": 0}
@@ -3966,7 +4040,7 @@ def api_get_central(slug):
             "admins": h.admins or "", "admins_list": split_users(h.admins), "created_by": h.created_by,
             "is_admin": is_adm,
             "can_approve": can_approve_central(h, user) if h.approval_status == 'pending' and user else False,
-            "delete_request": delete_request_info(h),
+            "delete_request": delete_request_info(h) if is_adm else None,   # the reason is for the admins only
             "can_request_delete": is_listed_admin(h, user), "can_delete": can_delete(h, user),
         },
         "projects": projects,
