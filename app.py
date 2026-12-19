@@ -1423,6 +1423,8 @@ def compute_daily_activity(contest: Contest) -> list:
 
 def backup_reminder(contest: Contest, now=None):
     now = now or utcnow()
+    if contest.closed_at or contest_status(contest) in ("ended", "rejected"):
+        return None  # nothing more will change: no reminder once the contest is over
     if contest.last_backup_at:
         days = (now - contest.last_backup_at).days
         return {"level": "week", "days": days} if days >= 7 else None
