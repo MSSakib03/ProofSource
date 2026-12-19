@@ -3008,7 +3008,7 @@ def api_jury_preview(cid):
 
 
 def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, bonus: int, note: str,
-                  oauth_creds: dict, header="", body="", footer="", touch_wiki=True) -> dict:
+                  oauth_creds: dict, header="", body="", footer="", touch_wiki=True, base_revid=None) -> dict:
     """Single place that applies a review decision. Caller commits."""
     old_status = page.review_status
     page.review_status = decision
@@ -3027,7 +3027,7 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
                 wiki_domain=c.wiki_domain, page_title=page.page_title, level=4, username=reviewer,
                 header=header, body=body, footer=footer,
                 summary=f"Validated via ProofSource ({c.title})", oauth_creds=oauth_creds,
-                fetch_existing_if_empty=not body)
+                fetch_existing_if_empty=not body, base_revid=base_revid)
             if wiki_result.get("saved_on_wiki"):
                 page.wiki_level = wiki_result.get("level", 4)
                 page.validator = wiki_result.get("user", reviewer)
@@ -3137,7 +3137,7 @@ def api_jury_submit(cid):
     wiki_result = _apply_review(c, page, reviewer, decision, data.get("bonus_points", 0),
                                 clip(data.get("jury_note"), LEN_NOTE), get_oauth_creds(),
                                 str(data.get("header") or ""), str(data.get("body") or ""),
-                                str(data.get("footer") or ""))
+                                str(data.get("footer") or ""), base_revid=to_int(data.get("rev_id"), 0, 0, 2**62) or None)
     db.session.commit()
     return jsonify({"success": True, "book_id": page.book_id, "page_number": page.page_number,
                     "wiki_result": wiki_result})
@@ -3232,25 +3232,35 @@ def api_batch_revert(cid):
     if not is_contest_admin(c, reviewer):
         return err("unauthorized", 403)
     creds = get_oauth_creds()
-    rejected_pages = ContestPage.query.filter_by(contest_id=cid, review_status='rejected', wiki_level=3).limit(50).all()
-    reverted, errors = 0, []
+    data = json_body()
+    after_id = to_int(data.get("after_id"), 0, 0, 2**62)
+    todo = ContestPage.query.filter(ContestPage.contest_id == cid, ContestPage.review_status == 'rejected',
+                                    ContestPage.wiki_level == 3)
+    # a small batch per request (each page is a wiki edit); the caller continues from `next_after_id`, so pages
+    # that failed (protected, no rights) are passed over instead of being picked again and again
+    rejected_pages = todo.filter(ContestPage.id > after_id).order_by(ContestPage.id).limit(10).all()
+    reverted, errors, last_id = 0, [], after_id
     for p in rejected_pages:
+        last_id = p.id
         res = edit_wikisource_live(wiki_domain=c.wiki_domain, page_title=p.page_title, level=1, username=reviewer,
                                    header="", body="", footer="",
                                    summary=f"Batch revert rejected page via ProofSource ({c.title})",
-                                   oauth_creds=creds, fetch_existing_if_empty=True)
+                                   oauth_creds=creds, fetch_existing_if_empty=True, expect_level=3)
         if res.get("saved_on_wiki"):
             p.wiki_level = 1
             p.last_rev_id = res.get("revid") or p.last_rev_id
             reverted += 1
-            db.session.commit()
+        elif res.get("skipped"):
+            p.wiki_level = res.get("current_level", p.wiki_level)   # someone changed it on the wiki since: leave it as it is
         else:
             errors.append(res.get("error", "Failed"))
-    remaining = ContestPage.query.filter_by(contest_id=cid, review_status='rejected', wiki_level=3).count()
+        db.session.commit()
+    remaining = todo.filter(ContestPage.id > last_id).count()
     log_action(cid, "batch_revert", str(len(rejected_pages)), details={"reverted": reverted, "errors": len(errors)})
     db.session.commit()
     return jsonify({"success": True, "total_rejected": len(rejected_pages), "reverted_on_wiki": reverted,
-                    "remaining": remaining, "error": errors[0] if errors else None})
+                    "remaining": remaining, "next_after_id": last_id if remaining else 0,
+                    "error": errors[0] if errors else None})
 
 
 # =====================================================================

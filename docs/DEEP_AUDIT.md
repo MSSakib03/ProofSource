@@ -31,15 +31,21 @@ fixed. Every fix has a test in `tests/test_audit_fixes.py`.
 | UI | A stale CSRF token after a login in another tab lost the user's work | One automatic retry with the new token |
 | UI | Another contest's empty Awaiting/Reverted tab; red borders left from another form | Reset on open |
 
+## Also fixed afterwards
+
+| Area | Problem | Fix |
+|---|---|---|
+| Wiki edits | A reviewer's older copy could silently overwrite a page edited after it was opened | The reviewer's revision is sent along; if the wiki moved on, the page is validated as it is now (and the reviewer is told). The edit is sent with `baserevid`, so a simultaneous edit is a conflict, not an overwrite |
+| Batch revert | The same 50 failing pages were picked again and again; a page validated meanwhile was blindly lowered | 10 pages per request with a cursor; the level is checked before writing |
+| Names | No MediaWiki-style normalisation | NFC (ড়/ঢ়/য় become base letter + nukta, as the wiki stores them), direction marks and odd spaces removed |
+| Start date | Locked once the contest began | Can be moved after accepting a warning (contests and central contests) |
+| Accessibility | No dialog focus, unnamed fields, missing toggle states, small tap targets, low contrast | See `tests/test_accessibility.py` |
+| Navigation | Header links dropped an unsaved form | Confirmation, and a warning when closing the tab |
+
 ## Found, not fixed yet
 
-- Wiki edits carry no `baserevid`, so a reviewer's stale text can overwrite a newer fix.
-- `canonical_username` does no Unicode (NFC) or bidi-mark normalisation.
 - Book add/update runs a sync without the sync lock; closing a contest does not stop a running sync.
 - Restore can move a started contest's start date and does not export `notified_at`.
-- New central children are approved by the approval of any one wiki's admin.
-- `batch-revert` repeats the same 50 failing pages; `in_app_validate` reports success when the wiki edit failed.
+- `in_app_validate` reports success when the wiki edit failed.
 - Public central/leaderboard endpoints are uncached; `GET next-page` takes a lock.
 - `migrate_schema` string defaults, 100-character username columns, `maybe_auto_snapshot` inside a request.
-- Accessibility: dialog focus trap, tab/menu ARIA, form label association, tap-target size, light-mode contrast.
-- Unsaved-form guard on navigation (logo, header links).

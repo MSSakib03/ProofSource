@@ -3,6 +3,7 @@ import os
 import re
 import time
 import difflib
+import unicodedata
 from datetime import datetime, timedelta
 import requests
 
@@ -14,10 +15,15 @@ def _ascii_int(s) -> bool:
     return bool(s) and s.isascii() and s.isdigit()
 
 
+_BIDI_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"))
+
+
 def canonical_username(name) -> str:
-    """MediaWiki canonical form: '_' -> ' ', single spaces, first letter upper-case.
-    Usernames are case-sensitive after the first letter, so 'MS Sakib' != 'Ms sakib'."""
-    n = re.sub(r"[\s_]+", " ", str(name or "")).strip()
+    """MediaWiki canonical form: Unicode NFC (so a typed ড়/ঢ়/য় becomes base letter + nukta, as the wiki
+    stores it), invisible direction marks removed, '_' and odd spaces -> ' ', single spaces, first letter
+    upper-case. Usernames are case-sensitive after the first letter, so 'MS Sakib' != 'Ms sakib'."""
+    n = unicodedata.normalize("NFC", str(name or "")).translate(_BIDI_MARKS)
+    n = re.sub(r"[\s_]+", " ", n).strip()
     return (n[:1].upper() + n[1:]) if n else ""
 
 
@@ -597,7 +603,7 @@ def _content_key(parsed: dict) -> str:
 
 
 def _same(a, b) -> bool:
-    return (a or "").strip().lower() == (b or "").strip().lower()
+    return canonical_username(a).lower() == canonical_username(b).lower()
 
 
 def analyze_page_history(revisions: list, start_time: datetime, end_time: datetime, trusted=None) -> dict:
@@ -1197,8 +1203,14 @@ def edit_wikisource_live(
     footer: str,
     summary: str,
     oauth_creds: dict = None,
-    fetch_existing_if_empty: bool = False
+    fetch_existing_if_empty: bool = False,
+    base_revid: int = None,
+    expect_level: int = None,
 ) -> dict:
+    """Saves a page on the wiki as the logged-in user.
+    base_revid: the revision the reviewer was looking at. If the page has changed since, the text on the
+      wiki is kept as it is (only the level changes): the reviewer's older copy never overwrites a newer edit.
+    expect_level: skip the page (saved_on_wiki False, skipped True) when its current level is another one."""
     if not oauth_creds or not oauth_creds.get("access_token"):
         return {"saved_on_wiki": False, "error": "Please log in with MediaWiki Login first."}
 
@@ -1227,7 +1239,7 @@ def edit_wikisource_live(
             "action": "query",
             "titles": page_title,
             "prop": "revisions",
-            "rvprop": "user|content",
+            "rvprop": "ids|user|content",
             "rvlimit": 1,
             "rvslots": "main",
             "format": "json"
@@ -1236,16 +1248,24 @@ def edit_wikisource_live(
         p_obj = next(iter(pages.values()), {})
         revs = p_obj.get("revisions", [])
         curr_parsed = {"level": 1, "user": "", "header": "", "body": "", "footer": ""}
+        current_revid, text_changed = None, False
         if revs:
             raw_text = revs[0].get("slots", {}).get("main", {}).get("*", "")
             curr_parsed = parse_proofread_page(raw_text)
-            if fetch_existing_if_empty and not body:
+            current_revid = revs[0].get("revid")
+            if expect_level is not None and curr_parsed["level"] != expect_level:
+                return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
+                        "error": "The page is no longer at the expected level on the wiki."}
+            moved_on = bool(base_revid and current_revid and int(base_revid) != int(current_revid))
+            if (fetch_existing_if_empty and not body) or moved_on:
+                # someone edited the page after the reviewer opened it: keep what is on the wiki now
+                text_changed = moved_on and bool(body)
                 header = curr_parsed["header"]
                 body = curr_parsed["body"]
                 footer = curr_parsed["footer"]
 
         if level == 4 and curr_parsed["level"] == 3:
-            if curr_parsed["user"].strip().lower() == actual_username.strip().lower() and "pagequality-admin" not in user_rights:
+            if _same(curr_parsed["user"], actual_username) and "pagequality-admin" not in user_rights:
                 return {
                     "saved_on_wiki": False,
                     "error": "You cannot validate a page that you proofread yourself."
@@ -1262,7 +1282,7 @@ def edit_wikisource_live(
 
         full_wikitext = build_proofread_wikitext(target_level, actual_username, header, body, footer)
 
-        r4 = s.post(api_url, data={
+        post = {
             "action": "edit",
             "title": page_title,
             "text": full_wikitext,
@@ -1270,10 +1290,14 @@ def edit_wikisource_live(
             "summary": summary,
             "token": csrf_token,
             "format": "json"
-        }, timeout=15).json()
+        }
+        if current_revid:
+            post["baserevid"] = current_revid     # an edit made while we were saving is an edit conflict, not overwritten
+        r4 = s.post(api_url, data=post, timeout=15).json()
 
         if r4.get("edit", {}).get("result") == "Success":
-            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": actual_username, "level": target_level}
+            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": actual_username,
+                    "level": target_level, "wiki_text_changed": text_changed}
         err_info = r4.get("error", {}).get("info") or str(r4.get("error") or r4)
         return {"saved_on_wiki": False, "error": err_info}
     except Exception:

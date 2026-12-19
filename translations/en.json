@@ -596,5 +596,10 @@
  "act_trash_restored": "Restored from trash",
  "warn_start_changed": "The contest is already running. A new start time changes which pages count: pages proofread before the new start stop counting (they are kept as “outside the contest dates”), and moving it earlier lets older pages count. Check the dates before you continue.",
  "startChangeTitle": "Change the start of a running contest?",
+ "wikiTextChangedNotice": "Page {n} was edited on the wiki after you opened it. It was validated as it is on the wiki now; your older copy was not saved over it.",
+ "zoomIn": "Zoom in",
+ "zoomOut": "Zoom out",
+ "contestsLoadFailed": "The contests could not be loaded. Check your connection and try again.",
+ "retry": "Try again",
  "err_no_dispute": "This page has nothing to decide"
 }

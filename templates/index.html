@@ -37,7 +37,7 @@
   <header class="bg-gradient-to-r from-ws-dark via-ws-chambray to-ws-cerulean dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-white border-b border-white/10 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[46px] sm:h-[48px] flex items-center justify-between gap-2" ref="headerRow">
       <div class="flex items-center gap-4 sm:gap-7 self-stretch" :class="userMenuCompact ? 'shrink-0' : 'min-w-0'">
-        <a href="/" @click.prevent="goHome" class="flex items-center gap-2.5 shrink-0 no-underline !text-white" aria-label="ProofSource">
+        <a href="/" @click.prevent="guardLeave(goHome)" class="flex items-center gap-2.5 shrink-0 no-underline !text-white" aria-label="ProofSource">
           <span class="ps-logo-tile shrink-0" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 12 58 40" class="ps-logo shrink-0" aria-hidden="true">
   <defs>
@@ -60,18 +60,18 @@
           <span ref="wordmark" v-show="!wordmarkHidden" class="ps-wordmark !text-white leading-none whitespace-nowrap" :class="wordmarkSmall ? 'is-small' : ''">ProofSource</span>
         </a>
         <nav class="hidden md:flex items-stretch gap-5 self-stretch" :aria-label="t('contests')">
-          <a href="/" @click.prevent="goHome" class="ps-nav-link flex items-center" :class="view === 'home' ? 'is-active' : ''">{{ t('contests') }}</a>
-          <a v-if="loggedIn" href="/" @click.prevent="openCreateContest" class="ps-nav-link flex items-center" :class="view === 'create' ? 'is-active' : ''">{{ t('newContest') }}</a>
-          <a v-if="loggedIn" href="/" @click.prevent="openCreateCentral" class="ps-nav-link flex items-center" :class="view === 'central_form' ? 'is-active' : ''">{{ t('newCentral') }}</a>
-          <a v-if="isSuperAdmin" href="/" @click.prevent="openToolAdmins" class="ps-nav-link flex items-center" :class="view === 'tooladmins' ? 'is-active' : ''">{{ t('toolAdmins') }}</a>
-          <a v-if="isSuperAdmin" href="/" @click.prevent="openTrash" class="ps-nav-link flex items-center" :class="view === 'trash' ? 'is-active' : ''">{{ t('trash') }}</a>
+          <a href="/" @click.prevent="guardLeave(goHome)" class="ps-nav-link flex items-center" :class="view === 'home' ? 'is-active' : ''">{{ t('contests') }}</a>
+          <a v-if="loggedIn" href="/" @click.prevent="guardLeave(openCreateContest)" class="ps-nav-link flex items-center" :class="view === 'create' ? 'is-active' : ''">{{ t('newContest') }}</a>
+          <a v-if="loggedIn" href="/" @click.prevent="guardLeave(openCreateCentral)" class="ps-nav-link flex items-center" :class="view === 'central_form' ? 'is-active' : ''">{{ t('newCentral') }}</a>
+          <a v-if="isSuperAdmin" href="/" @click.prevent="guardLeave(openToolAdmins)" class="ps-nav-link flex items-center" :class="view === 'tooladmins' ? 'is-active' : ''">{{ t('toolAdmins') }}</a>
+          <a v-if="isSuperAdmin" href="/" @click.prevent="guardLeave(openTrash)" class="ps-nav-link flex items-center" :class="view === 'trash' ? 'is-active' : ''">{{ t('trash') }}</a>
         </nav>
       </div>
 
       <div ref="headerRight" class="flex items-center gap-1.5 sm:gap-2" :class="userMenuCompact ? 'min-w-0 justify-end' : 'shrink-0'">
         <button @click="toggleLang" class="ps-hbtn shrink-0" :title="t('switchLanguage')">
           <svg class="w-3.5 h-3.5 shrink-0 max-sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-          <span>{{ lang === 'en' ? 'বাংলা' : 'EN' }}</span>
+          <span :lang="lang === 'en' ? 'bn' : 'en'">{{ lang === 'en' ? 'বাংলা' : 'EN' }}</span>
         </button>
         <button @click="toggleTheme" :title="darkMode ? t('light') : t('dark')" :aria-label="darkMode ? t('light') : t('dark')" class="ps-hbtn shrink-0 max-sm:!hidden">
           <svg v-if="darkMode" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
@@ -89,8 +89,8 @@
             </span>
             <span class="ps-size-glyph max-sm:hidden" aria-hidden="true"><span>A</span>A</span>
           </button>
-          <div v-if="sizeMenuOpen" role="menu" :aria-label="t('textSize')" @click.stop class="absolute right-0 top-full mt-1.5 ps-card shadow-xl p-2.5 z-40 w-max text-slate-800 dark:text-slate-100">
-            <button role="menuitem" @click="toggleTheme" class="sm:hidden ps-btn w-full mb-2.5 !justify-start">
+          <div v-if="sizeMenuOpen" :aria-label="t('textSize')" @click.stop class="absolute right-0 top-full mt-1.5 ps-card shadow-xl p-2.5 z-40 w-max text-slate-800 dark:text-slate-100">
+            <button @click="toggleTheme" class="sm:hidden ps-btn w-full mb-2.5 !justify-start">
               <svg v-if="darkMode" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
               <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
               <span>{{ darkMode ? t('light') : t('dark') }}</span>
@@ -119,9 +119,9 @@
             <span v-else class="font-medium truncate whitespace-nowrap min-w-0">{{ currentUser }}</span>
             <svg class="w-3 h-3 shrink-0 transition-transform" :class="userMenuOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
-          <div v-if="userMenuOpen" role="menu" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
+          <div v-if="userMenuOpen" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
             <div class="px-3 py-2 text-xs text-slate-500 dark:text-slate-400 break-words border-b border-slate-200 dark:border-slate-800">{{ currentUser }}</div>
-            <button role="menuitem" @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
+            <button @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
               {{ t('logout') }}
             </button>
@@ -131,7 +131,9 @@
     </div>
   </header>
 
-  <div v-if="notice" role="status" aria-live="polite" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-[60] ps-card pl-3 pr-2 py-2.5 text-sm flex items-start gap-2.5 shadow-xl border-l-4"
+  <div class="sr-only" role="status" aria-live="polite">{{ noticeType !== 'error' ? notice : '' }}</div>
+  <div class="sr-only" role="alert">{{ noticeType === 'error' ? notice : '' }}</div>
+  <div v-if="notice" @mouseenter="pauseNotice" @focusin="pauseNotice" @mouseleave="resumeNotice" @focusout="resumeNotice" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-[60] ps-card pl-3 pr-2 py-2.5 text-sm flex items-start gap-2.5 shadow-xl border-l-4"
        :class="noticeType === 'error' ? 'border-l-rose-600 dark:border-l-rose-400' : noticeType === 'success' ? 'border-l-emerald-600 dark:border-l-emerald-400' : 'border-l-ws-cerulean dark:border-l-ws-nature'">
     <svg v-if="noticeType === 'error'" class="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
     <svg v-else-if="noticeType === 'success'" class="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
@@ -157,17 +159,17 @@
             <h1 class="ps-serif text-[1.9rem] sm:text-[2.45rem] leading-[1.12] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
             <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 max-w-xl">{{ t('heroSubtitle') }}</p>
             <div class="flex flex-wrap gap-2 pt-1">
-              <button v-if="loggedIn" @click="openCreateContest" class="ps-btn ps-btn-primary">
+              <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                 <span>{{ t('createContest') }}</span>
               </button>
-              <button v-if="loggedIn" @click="openCreateCentral" class="ps-btn">
+              <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
                 <span>{{ t('newCentral') }}</span>
               </button>
               <a v-if="!loggedIn" href="/login" class="ps-btn ps-btn-primary no-underline">{{ t('loginToTakePart') }}</a>
-              <button v-if="isSuperAdmin" @click="openToolAdmins" class="ps-btn md:hidden">{{ t('toolAdmins') }}</button>
-              <button v-if="isSuperAdmin" @click="openTrash" class="ps-btn md:hidden">{{ t('trash') }}</button>
+              <button v-if="isSuperAdmin" @click="guardLeave(openToolAdmins)" class="ps-btn md:hidden">{{ t('toolAdmins') }}</button>
+              <button v-if="isSuperAdmin" @click="guardLeave(openTrash)" class="ps-btn md:hidden">{{ t('trash') }}</button>
               <a href="https://github.com/MSSakib03/ProofSource#readme" target="_blank" rel="noopener" class="ps-btn ps-btn-quiet no-underline max-md:hidden">{{ t('howItWorks') }} ↗</a>
             </div>
           </div>
@@ -229,6 +231,10 @@
         <div v-for="i in 4" :key="i" class="h-[4.5rem] rounded-lg bg-slate-100 dark:bg-slate-900 animate-pulse"></div>
       </div>
 
+      <div v-else-if="contestsError && !contests.length" class="ps-card p-10 sm:p-14 text-center space-y-3" role="alert">
+        <p class="text-sm text-rose-700 dark:text-rose-400">{{ t('contestsLoadFailed') }}</p>
+        <button @click="loadContests" class="ps-btn ps-btn-primary">{{ t('retry') }}</button>
+      </div>
       <div v-else-if="homeRows.length === 0" class="ps-card p-10 sm:p-14 text-center space-y-2">
         <svg class="w-10 h-10 mx-auto text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>
         <p class="text-sm text-slate-600 dark:text-slate-400">{{ t('noContests') }}</p>
@@ -335,6 +341,7 @@
             <label class="ps-label">{{ t('wikisourceProject') }}<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></label>
             <wiki-picker v-model="form.wiki_domain" :wikis="wikiProjects" :disabled="isLocked('wiki_domain')"
                          :other-label="t('otherWikisource')" :hint="t('wikiDomainHint')" :search-label="t('wikiSearchPh')" :back-label="t('wikiBackToList')" :use-label="t('wikiUseCode')"></wiki-picker>
+            <p v-if="fieldErr.wiki_domain" role="alert" class="text-xs text-rose-700 dark:text-rose-400 mt-1">{{ t(fieldErr.wiki_domain) }}</p>
           </div>
 
           <div v-show="cfgTab === 'general'">
@@ -703,7 +710,8 @@
                 <a v-if="safeUrl(active.contest.link)" :href="safeUrl(active.contest.link)" target="_blank" rel="noopener" class="ps-title-link">{{ active.contest.title }}</a>
                 <template v-else>{{ active.contest.title }}</template>
               </h1>
-              <p v-if="active.contest.description" @click="descOpen = !descOpen" :class="descOpen ? '' : 'line-clamp-2'"
+              <p v-if="active.contest.description" @click="descOpen = !descOpen" @keydown.enter.prevent="descOpen = !descOpen" @keydown.space.prevent="descOpen = !descOpen"
+                 role="button" tabindex="0" :aria-expanded="descOpen" :class="descOpen ? '' : 'line-clamp-2'"
                  class="text-sm sm:text-[0.9375rem] text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl cursor-pointer">{{ active.contest.description }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full">
@@ -1196,7 +1204,8 @@
               <h1 :class="titleWeight(central.central.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#8fb8e0] break-words">
                 {{ central.central.title }}
               </h1>
-              <p v-if="central.central.description" class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl line-clamp-2">{{ central.central.description }}</p>
+              <p v-if="central.central.description" @click="centralDescOpen = !centralDescOpen" @keydown.enter.prevent="centralDescOpen = !centralDescOpen" @keydown.space.prevent="centralDescOpen = !centralDescOpen"
+                 role="button" tabindex="0" :aria-expanded="centralDescOpen" :class="centralDescOpen ? '' : 'line-clamp-2'" class="cursor-pointer text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl">{{ central.central.description }}</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <a v-if="safeUrl(central.central.link)" :href="safeUrl(central.central.link)" target="_blank" rel="noopener" class="ps-btn no-underline">{{ t('eventPage') }} ↗</a>
@@ -1244,7 +1253,7 @@
       </div>
 
       <div class="ps-tabs" role="tablist">
-        <button v-for="tab in ['leaderboard', 'projects', 'stats']" :key="tab" @click="centralTab = tab"
+        <button v-for="tab in ['leaderboard', 'projects', 'stats']" :key="tab" @click="centralTab = tab" role="tab" :aria-selected="centralTab === tab"
                 :class="centralTab === tab ? 'ps-tab is-active' : 'ps-tab'"
                >
           {{ tab === 'leaderboard' ? t('globalLeaderboard') : tab === 'projects' ? t('includedProjects') : t('resultsAndStats') }}
@@ -1387,7 +1396,7 @@
             <span class="font-medium">{{ t(pol[1]) }}</span>
             <div class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
               <button v-for="v in ['yes', 'no', 'project']" :key="v" type="button" @click="cform[pol[0]] = v"
-                      :class="cform[pol[0]] === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
+                      :aria-pressed="cform[pol[0]] === v" :class="cform[pol[0]] === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
                       class="px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-slate-700 transition">{{ t('pol_' + v) }}</button>
             </div>
           </div>
@@ -1395,7 +1404,7 @@
             <span class="font-medium">{{ t('policySubmission') }}</span>
             <div class="inline-flex flex-wrap rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
               <button v-for="v in ['auto', 'enroll', 'manual', 'project']" :key="v" type="button" @click="cform.submission_policy = v"
-                      :class="cform.submission_policy === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
+                      :aria-pressed="cform.submission_policy === v" :class="cform.submission_policy === v ? 'bg-ws-cerulean text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'"
                       class="px-3 py-1.5 border-r last:border-r-0 border-slate-300 dark:border-slate-700 transition">{{ v === 'project' ? t('pol_project') : t('mode_' + v) }}</button>
             </div>
           </div>
@@ -1541,10 +1550,10 @@
           </div>
           <div class="flex items-center gap-2">
             <div v-if="active.contest.review_assignment === 'equal' && active.contest.is_admin" class="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden text-xs">
-              <button @click="setJuryScope('mine')" :class="juryScope === 'mine' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5">{{ t('scopeMine') }}</button>
-              <button @click="setJuryScope('all')" :class="juryScope === 'all' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5 border-l border-slate-300 dark:border-slate-700">{{ t('scopeAll') }}</button>
+              <button @click="setJuryScope('mine')" :aria-pressed="juryScope === 'mine'" :class="juryScope === 'mine' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5">{{ t('scopeMine') }}</button>
+              <button @click="setJuryScope('all')" :aria-pressed="juryScope === 'all'" :class="juryScope === 'all' ? 'bg-ws-dark text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800'" class="px-2.5 py-1.5 border-l border-slate-300 dark:border-slate-700">{{ t('scopeAll') }}</button>
             </div>
-            <button v-if="active.contest.bulk_review_enabled" @click="toggleSelectMode"
+            <button v-if="active.contest.bulk_review_enabled" @click="toggleSelectMode" :aria-pressed="selectMode"
                     :class="selectMode ? 'bg-ws-cerulean text-white border-ws-cerulean' : 'border-ws-nature/40 text-ws-chambray dark:text-ws-nature hover:bg-ws-nature/10'"
                     class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition">
               {{ selectMode ? t('doneSelecting') : t('selectPages') }}
@@ -1626,7 +1635,7 @@
           <div class="ps-card flex flex-col overflow-hidden min-w-0">
             <div class="px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 overflow-x-auto no-scrollbar">
               <div class="flex items-center gap-1 shrink-0">
-                <button @click="setJuryPaneTab('preview')"
+                <button @click="setJuryPaneTab('preview')" :aria-pressed="juryPaneTab === 'preview'"
                         :class="juryPaneTab === 'preview' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1635,7 +1644,7 @@
                   </svg>
                   <span>{{ t('renderedView') }}</span>
                 </button>
-                <button @click="setJuryPaneTab('edit')"
+                <button @click="setJuryPaneTab('edit')" :aria-pressed="juryPaneTab === 'edit'"
                         :class="juryPaneTab === 'edit' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1644,7 +1653,7 @@
                   </svg>
                   <span>{{ t('editor') }}</span>
                 </button>
-                <button @click="setJuryPaneTab('diff')"
+                <button @click="setJuryPaneTab('diff')" :aria-pressed="juryPaneTab === 'diff'"
                         :class="juryPaneTab === 'diff' ? 'bg-ws-dark dark:bg-ws-cerulean text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'"
                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap">
                   <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1710,15 +1719,15 @@
             <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50">
               <span class="text-xs font-semibold text-slate-600 dark:text-slate-400">{{ t('scannedPage') }}</span>
               <div class="flex items-center gap-1">
-                <button @click="zoom = Math.max(60, zoom - 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded">-</button>
+                <button @click="zoom = Math.max(60, zoom - 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :aria-label="t('zoomOut')" :title="t('zoomOut')">-</button>
                 <span class="text-xs tabular-nums px-2">{{ zoom }}%</span>
-                <button @click="zoom = Math.min(220, zoom + 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded">+</button>
+                <button @click="zoom = Math.min(220, zoom + 20)" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :aria-label="t('zoomIn')" :title="t('zoomIn')">+</button>
                 <button @click="zoom = 100" class="px-2 py-0.5 text-xs border border-slate-300 dark:border-slate-700 rounded" :title="t('resetZoom')">100%</button>
               </div>
             </div>
 
             <div class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start justify-center max-h-[460px] sm:max-h-[520px]">
-              <img v-if="juryPage.image_url" :src="juryPage.image_url" :style="{ width: zoom + '%' }" class="border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
+              <img v-if="juryPage.image_url" :src="juryPage.image_url" :alt="juryPage.page_title" :style="{ width: zoom + '%' }" class="border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
               <div v-else class="py-24 text-xs text-slate-500">{{ t('noScanAvailable') }}</div>
             </div>
           </div>
@@ -1848,7 +1857,7 @@
   </footer>
 
   <!-- contest configuration: compact summary to confirm before saving -->
-  <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
+  <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
       <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature shrink-0"></div>
       <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
@@ -1912,7 +1921,7 @@
   </div>
 
   <!-- message to a proofreader: prefilled, editable wikitext posted to their talk page -->
-  <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-notice-title">
+  <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-notice-title">
     <div class="ps-card max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
         <h3 id="ps-notice-title" class="ps-serif text-xl">{{ t('noticeTitle') }}</h3>
@@ -1936,7 +1945,7 @@
     </div>
   </div>
 
-  <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
+  <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
     <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
       <h3 id="ps-confirm-title" class="font-semibold text-sm">{{ confirmBox.title }}</h3>
       <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ confirmBox.message }}</p>
@@ -1947,7 +1956,7 @@
     </div>
   </div>
 
-  <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="ps-submit-title">
+  <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-submit-title">
     <div class="ps-card max-w-2xl w-full max-h-[88vh] flex flex-col shadow-xl">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
         <div class="space-y-1 min-w-0">
@@ -1985,7 +1994,7 @@
     </div>
   </div>
 
-  <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ps-rmbook-title" @click.self="removingBook || (bookToRemove = null)">
+  <div v-if="bookToRemove" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-rmbook-title" @click.self="removingBook || (bookToRemove = null)">
     <div class="ps-card max-w-md w-full max-h-[88vh] overflow-y-auto p-5 space-y-4 shadow-xl">
       <h3 id="ps-rmbook-title" class="font-semibold text-sm">{{ t('removeBookConfirmTitle') }}</h3>
       <p class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ bookToRemove.title }}</p>
@@ -2192,6 +2201,50 @@ function safeUrl(u) { return /^https?:\/\/[^\s"'<>]+$/i.test(String(u || '')) ? 
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 const { createApp } = Vue;
+// Dialogs: focus moves in when one opens, Tab stays inside, and focus goes back to where it was on close.
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const DIALOG_FOCUS = {
+  mounted(el) {
+    el._ret = document.activeElement;
+    const visible = n => n.offsetParent !== null || n === document.activeElement;
+    const first = el.querySelector('[autofocus]') || [...el.querySelectorAll(FOCUSABLE)].find(visible);
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    (first || el).focus({ preventScroll: true });
+    el._trap = e => {
+      if (e.key !== 'Tab') return;
+      const f = [...el.querySelectorAll(FOCUSABLE)].filter(visible);
+      if (!f.length) { e.preventDefault(); return; }
+      const a = f[0], z = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === a || document.activeElement === el)) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    };
+    el.addEventListener('keydown', el._trap);
+  },
+  unmounted(el) {
+    el.removeEventListener('keydown', el._trap);
+    const r = el._ret;
+    if (r && document.contains(r) && typeof r.focus === 'function') r.focus({ preventScroll: true });
+  }
+};
+// Names for controls that only have a placeholder or a neighbouring label (screen readers and voice control).
+function linkFieldNames(root) {
+  let n = 0;
+  root.querySelectorAll('label.ps-label:not([for])').forEach(l => {
+    if (l.querySelector('input,select,textarea')) return;
+    let c = l.nextElementSibling;
+    if (!c || !/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)) c = l.parentElement && l.parentElement.querySelector('input:not([type=radio]):not([type=checkbox]),select,textarea');
+    if (!c) return;
+    if (!c.id) c.id = 'ps-auto-' + (++LABEL_SEQ);
+    l.htmlFor = c.id;
+  });
+  root.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox]),select,textarea').forEach(c => {
+    if (c.getAttribute('aria-label') || c.getAttribute('aria-labelledby') || c.closest('label')) return;
+    if (c.id && root.querySelector('label[for="' + CSS.escape(c.id) + '"]')) return;
+    const name = c.getAttribute('placeholder') || c.getAttribute('title');
+    if (name) c.setAttribute('aria-label', name);
+  });
+}
+let LABEL_SEQ = 0;
 
 createApp({
   components: { WikiPicker },
@@ -2203,7 +2256,7 @@ createApp({
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
       textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
-      contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
+      contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
       active: null, nowTick: Date.now(),
@@ -2388,7 +2441,7 @@ createApp({
       if (now && !before) this._modalOpener = document.activeElement;
       this.$nextTick(() => {
         if (now) {
-          const boxes = document.querySelectorAll('[role="dialog"]');
+          const boxes = document.querySelectorAll('[role="dialog" v-dialog-focus]');
           const box = boxes[boxes.length - 1];
           const el = box && box.querySelector('button:not([disabled]), input, textarea, select, [href]');
           if (el) el.focus({ preventScroll: true });
@@ -2678,6 +2731,18 @@ createApp({
       clearTimeout(this.noticeTimer);
       this.noticeTimer = setTimeout(() => { this.notice = ''; }, ms || (type === 'error' ? 8000 : 5000));
     },
+    pauseNotice() { clearTimeout(this.noticeTimer); },
+    resumeNotice() { clearTimeout(this.noticeTimer); this.noticeTimer = setTimeout(() => { this.notice = ''; }, 4000); },
+    hasUnsavedForm() {
+      if (this.view === 'create' || this.view === 'edit_config') return !!(this.formDirty || this.bookAdd.pending.length);
+      if (this.view === 'central_form') return JSON.stringify(this.cform) !== this._cformSnap;
+      return false;
+    },
+    /* header links and buttons that leave a form: ask first when it holds changes that were not saved */
+    guardLeave(fn) {
+      if (!this.hasUnsavedForm()) { fn.call(this); return; }
+      this.confirmBox = { open: true, title: this.t('discardTitle'), message: this.t('discardMsg'), danger: true, onYes: () => fn.call(this) };
+    },
     ask(title, message, onYes, danger = false) { this.confirmBox = { open: true, title, message, onYes, danger }; },
     async api(url, opts = {}) {
       const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
@@ -2702,6 +2767,10 @@ createApp({
 
     // ---------- boot & routing ----------
     async initApp() {
+      let labelTimer = null;
+      new MutationObserver(() => { clearTimeout(labelTimer); labelTimer = setTimeout(() => linkFieldNames(document.getElementById('app')), 120); })
+        .observe(document.getElementById('app'), { childList: true, subtree: true });
+      window.addEventListener('beforeunload', e => { if (this.hasUnsavedForm()) { e.preventDefault(); e.returnValue = ''; } });
       this._navIdx = (history.state && history.state.ps && history.state.ps.idx) || 0;
       this._navKeys = [];
       this._navRestoring = true;
@@ -2916,6 +2985,7 @@ createApp({
     },
     async loadContests() {
       const r = await this.api('/api/contests');
+      this.contestsError = !r.data.contests;
       if (r.data.contests) { this.contests = r.data.contests; this.centrals = r.data.centrals || []; this.deleteRequests = r.data.delete_requests || []; }
       this.contestsLoaded = true;
     },
@@ -2956,7 +3026,7 @@ createApp({
     },
     openCreateCentral() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
-      this.cform = this.blankCentral(); this.fieldErr = {}; this.view = 'central_form';
+      this.cform = this.blankCentral(); this._cformSnap = JSON.stringify(this.cform); this.fieldErr = {}; this.view = 'central_form';
     },
     openCentralEdit() {
       this.fieldErr = {};
@@ -2968,6 +3038,7 @@ createApp({
                      announcement_en: c.announcement_en || '', announcement_bn: c.announcement_bn || '',
                      lockedDomains: this.central.projects.map(p => p.wiki_domain),
                      admins: c.admins, projects: this.central.projects.map(p => ({ wiki_domain: p.wiki_domain, admins: p.admins_list.join(', ') })) };
+      this._cformSnap = JSON.stringify(this.cform);
       this.view = 'central_form';
     },
     async submitCentral() {
@@ -3663,7 +3734,7 @@ createApp({
       if (!this.juryPage || this.busy) return;
       const page = this.juryPage, snapshot = { page, note: this.juryNote, bonus: this.juryBonus, queue: this.juryQueue };
       const payload = { page_id: page.id, decision, bonus_points: this.juryBonus, jury_note: this.juryNote,
-                        header: page.header, body: page.body, footer: page.footer };
+                        header: page.header, body: page.body, footer: page.footer, rev_id: page.rev_id || null };
       this.busy = true;
       // Optimistic UI: jump to the prefetched page immediately, roll back if the server refuses.
       const jumped = this.showPrefetched();
@@ -3676,7 +3747,8 @@ createApp({
       }
       const q = this.juryQueue.find(x => x.id === page.id); if (q) q.review_status = decision;
       const wr = r.data.wiki_result || {};
-      if (wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', page.page_number), 'success');
+      if (wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
+      else if (wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', page.page_number), 'success');
       else if (wr.error && this.active.contest.jury_mode === 'in_app_validate' && decision === 'accepted') this.notify(this.t('acceptedWikiNotice').replace('{e}', wr.error), 'error');
       else this.notify(this.t('pageUpdated').replace('{n}', page.page_number).replace('{s}', this.statusLabel(decision)), 'success');
       if (!jumped) await this.loadNextJuryPage(page.page_number, page.book_id);
@@ -3737,12 +3809,22 @@ createApp({
     triggerBatchRevert() {
       this.ask(this.t('batchRevertRejected'), this.t('batchRevertConfirm'), async () => {
         this.busy = true;
-        const r = await this.api(`/api/contests/${this.active.contest.id}/batch-revert`, { method: 'POST' });
+        const cid = this.active.contest.id;
+        let done = 0, error = '', cursor = 0, remaining = 0;
+        for (let guard = 0; guard < 500; guard++) {         // 10 pages per request, until none are left
+          const r = await this.api(`/api/contests/${cid}/batch-revert`, { method: 'POST', json: { after_id: cursor } });
+          if (!r.ok) { error = this.errText(r.data); break; }
+          done += r.data.reverted_on_wiki || 0;
+          if (r.data.error && !error) error = r.data.error;
+          remaining = r.data.remaining || 0;
+          cursor = r.data.next_after_id || 0;
+          this.notify(this.t('revertedN').replace('{n}', this.fmtNum(done)) + (remaining ? ' · ' + this.t('revertRemaining').replace('{n}', this.fmtNum(remaining)) : ''), 'info', 4000);
+          if (!remaining || !cursor || !(this.active && this.active.contest.id === cid)) break;
+        }
         this.busy = false;
-        let msg = this.t('revertedN').replace('{n}', this.fmtNum(r.data.reverted_on_wiki || 0));
-        if (r.data.remaining) msg += ' · ' + this.t('revertRemaining').replace('{n}', this.fmtNum(r.data.remaining));
-        if (r.data.error) msg += ' · ' + r.data.error;
-        this.notify(msg, r.data.error ? 'error' : 'success');
+        let msg = this.t('revertedN').replace('{n}', this.fmtNum(done));
+        if (error) msg += ' · ' + error;
+        this.notify(msg, error ? 'error' : 'success');
         await this.refreshContest();
       }, true);
     },
@@ -3768,7 +3850,7 @@ createApp({
       this.wikiTableCode = wt;
     }
   }
-}).mount('#app');
+}).directive('dialogFocus', DIALOG_FOCUS).mount('#app');
 </script>
 {% endraw %}
 </body>

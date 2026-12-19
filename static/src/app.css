@@ -411,3 +411,18 @@
   .ps-stack.ps-lb tr.ps-one td.ps-c-name { flex: 1 1 auto; min-width: max-content; white-space: nowrap; padding-right: .2rem !important; }
   .ps-stack.ps-lb tr.ps-one td.ps-c-points { order: 9; }
 }
+
+/* Accessibility (audit): visible keyboard focus everywhere, bigger touch targets, readable small text in light mode */
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: 2px; }
+input:not(.ps-input):not([type=checkbox]):not([type=radio]):focus-visible,
+select:not(.ps-input):focus-visible, textarea:not(.ps-input):focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: 1px; }
+[role=button]:focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: 2px; }
+@media (pointer: coarse) {
+  button, [role=tab], select, .ps-nav-link { min-height: 2.25rem; }
+  .ps-btn-icon { min-width: 2.25rem; }
+}
+html:not(.dark) ::placeholder { color: #64748b; opacity: 1; }
+html:not(.dark) #ps-main .text-slate-400 { color: #64748b; }
+html:not(.dark) #ps-main .text-amber-600 { color: #b45309; }
+html:not(.dark) #ps-main .text-emerald-600 { color: #047857; }
+html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
