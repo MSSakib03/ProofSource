@@ -448,7 +448,7 @@
 .ps-ctable td:nth-child(n+3) { white-space: nowrap; }
 .ps-ctable th:first-child, .ps-ctable td:first-child { padding-left: .75rem; padding-right: .25rem; }
 .ps-ctable th:last-child, .ps-ctable td:last-child { padding-right: .75rem; }
-@media (min-width: 640px) { .ps-ctable th, .ps-ctable td, .ps-ctable th:first-child, .ps-ctable td:first-child, .ps-ctable th:last-child, .ps-ctable td:last-child { padding: .625rem 1rem; } }
+@media (min-width: 640px) { .ps-ctable th, .ps-ctable td, .ps-ctable th:first-child, .ps-ctable td:first-child, .ps-ctable th:last-child, .ps-ctable td:last-child { padding: .4rem 1rem; } }
 /* central leaderboard: the codes of the projects a user worked in, as small tags after the name */
 .ps-code-tag { display: inline-block; margin-left: .35rem; padding: 0 .3rem; vertical-align: .1em; font-size: .625rem; font-weight: 500;
   line-height: 1.45; color: var(--ps-text-subtle); border: 1px solid var(--ps-border-muted); border-radius: .25rem; white-space: nowrap; }
