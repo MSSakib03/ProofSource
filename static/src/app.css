@@ -238,12 +238,12 @@
   .ps-tabs { display: flex; align-items: flex-end; gap: .25rem; border-bottom: 1px solid var(--ps-border-subtle); overflow-x: auto; scrollbar-width: none;
              --ps-tabs-cover: var(--ps-bg);
              /* edge shadows that show only while there is more to scroll to (the covers scroll with the content) */
-             background: linear-gradient(to right, var(--ps-tabs-cover) 30%, transparent) 0 0 / 28px 100% no-repeat local,
-                         linear-gradient(to left, var(--ps-tabs-cover) 30%, transparent) 100% 0 / 28px 100% no-repeat local,
-                         radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, .25), transparent) 0 0 / 10px 100% no-repeat scroll,
-                         radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, .25), transparent) 100% 0 / 10px 100% no-repeat scroll; }
+             background: linear-gradient(to right, var(--ps-tabs-cover) 70%, transparent) 0 0 / 36px 100% no-repeat local,
+                         linear-gradient(to left, var(--ps-tabs-cover) 70%, transparent) 100% 0 / 36px 100% no-repeat local,
+                         radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, .25), transparent) 0 0 / 8px 100% no-repeat scroll,
+                         radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, .25), transparent) 100% 0 / 8px 100% no-repeat scroll; }
   .ps-card .ps-tabs { --ps-tabs-cover: var(--ps-surface); }
-  .dark .ps-tabs { background-image: linear-gradient(to right, var(--ps-tabs-cover) 30%, transparent), linear-gradient(to left, var(--ps-tabs-cover) 30%, transparent),
+  .dark .ps-tabs { background-image: linear-gradient(to right, var(--ps-tabs-cover) 70%, transparent), linear-gradient(to left, var(--ps-tabs-cover) 70%, transparent),
                          radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .55), transparent), radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .55), transparent); }
   .ps-tabs::-webkit-scrollbar { display: none; }
   .ps-tab { position: relative; padding: .55rem .8rem .6rem; font-size: .875rem; font-weight: 700; color: var(--ps-text-subtle);
@@ -519,3 +519,15 @@ html:not(.dark) #ps-main .text-slate-400 { color: #64748b; }
 html:not(.dark) #ps-main .text-amber-600 { color: #b45309; }
 html:not(.dark) #ps-main .text-emerald-600 { color: #047857; }
 html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
+
+/* ---- small refinements ---- */
+/* tables: an ink rule under the head */
+.ps-thead { border-bottom: 2px solid var(--ps-text); }
+.ps-thead th { font-weight: 700; color: var(--ps-text); }
+.ps-ctable th { color: var(--ps-text); font-weight: 700; }
+/* ranks: a ring instead of a coloured disc */
+.ps-serif.tabular-nums.rounded-full[class*="bg-"] { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
+/* review on phones and tablets: the decision bar stays within thumb reach */
+@media (max-width: 1023px) {
+  .ps-decisions { position: sticky; bottom: 0; z-index: 20; margin-inline: -.75rem; border-radius: 0; border-width: 2px 0 0; border-top-color: var(--ps-text); }
+}
