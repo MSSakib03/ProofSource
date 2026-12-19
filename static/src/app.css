@@ -250,6 +250,8 @@
             white-space: nowrap; flex-shrink: 0; border-radius: 2px 2px 0 0; transition: color .1s, background-color .1s; }
   .ps-tab:hover { color: var(--ps-text); background: var(--ps-interactive); }
   .ps-tab.is-active { color: var(--ps-progressive); box-shadow: inset 0 -2px 0 var(--ps-progressive); }
+  .ps-tabs-tight { gap: 0; }
+  .ps-tabs-tight .ps-tab { padding-left: .6rem; padding-right: .6rem; }
   .ps-tab .ps-count { font-weight: 400; color: var(--ps-text-subtle); margin-left: .15rem; font-variant-numeric: tabular-nums; }
 
   /* chips */
