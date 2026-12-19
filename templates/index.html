@@ -20,6 +20,7 @@
           document.documentElement.classList.add('dark');
           document.getElementById('ps-theme-color').setAttribute('content', '#111b2e');
         }
+        if (localStorage.getItem('ps_design') !== 'classic') document.documentElement.classList.add('v2');
         var size = localStorage.getItem('ps_text_size');
         if (size === 's' || size === 'l' || size === 'xl') document.documentElement.setAttribute('data-ps-size', size);
       } catch (e) {}
@@ -34,7 +35,7 @@
 <div id="app" v-cloak class="min-h-screen flex flex-col w-full max-w-[100vw] overflow-x-clip">
   <a href="#ps-main" class="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:top-2 focus:left-2 ps-btn ps-btn-primary">{{ t('skipToContent') }}</a>
 
-  <header class="bg-gradient-to-r from-ws-dark via-ws-chambray to-ws-cerulean dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 text-white border-b border-white/10 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
+  <header class="bg-ws-dark dark:bg-[#111b2e] text-white border-b border-white/10 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[46px] sm:h-[48px] flex items-center justify-between gap-2" ref="headerRow">
       <div class="flex items-center gap-4 sm:gap-7 self-stretch" :class="userMenuCompact ? 'shrink-0' : 'min-w-0'">
         <a href="/" @click.prevent="guardLeave(goHome)" class="flex items-center gap-2.5 shrink-0 no-underline !text-white" aria-label="ProofSource">
@@ -95,6 +96,11 @@
               <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
               <span>{{ darkMode ? t('light') : t('dark') }}</span>
             </button>
+            <div class="ps-eyebrow pb-1.5">{{ t('designLabel') }}</div>
+            <div class="ps-seg mb-2.5">
+              <button @click="setDesign('new')" :aria-pressed="design === 'new'" :class="{ 'is-active': design === 'new' }">{{ t('designNew') }}</button>
+              <button @click="setDesign('classic')" :aria-pressed="design === 'classic'" :class="{ 'is-active': design === 'classic' }">{{ t('designClassic') }}</button>
+            </div>
             <div class="ps-eyebrow pb-1.5">{{ t('textSize') }}</div>
             <div class="flex items-stretch gap-1.5">
               <button v-for="o in textSizes" :key="o.id" role="menuitemradio" :aria-checked="textSize === o.id ? 'true' : 'false'" @click="setTextSize(o.id)"
@@ -241,7 +247,7 @@
         <button v-if="homeProject || homeSearch" @click="clearHomeFilters" class="ps-btn ps-btn-quiet">{{ t('clearFilters') }}</button>
       </div>
 
-      <div v-else class="space-y-2.5">
+      <div v-else class="space-y-2.5 ps-ledger">
         <template v-for="row in homeRows" :key="row.key">
           <!-- central contest: a folder with its projects -->
           <div v-if="row.type === 'central'" class="ps-row overflow-hidden">
@@ -692,7 +698,7 @@
       </div>
 
       <section class="ps-card overflow-hidden">
-        <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
+        <div class="h-1 bg-ws-dark"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
           <a v-if="active.contest.hub_slug" :href="'/central/' + active.contest.hub_slug" @click.prevent="openCentral(active.contest.hub_slug)" @mouseenter="prefetchCentral(active.contest.hub_slug)"
              class="inline-flex items-center gap-1 text-xs font-bold hover:underline">
@@ -1190,7 +1196,7 @@
       </div>
 
       <section class="ps-card overflow-hidden">
-        <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
+        <div class="h-1 bg-ws-dark"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
           <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
             <div class="min-w-0 space-y-1.5">
@@ -1721,7 +1727,7 @@
           </div>
         </div>
 
-        <div class="ps-card p-3.5 sm:p-4 space-y-3">
+        <div class="ps-card ps-decisions p-3.5 sm:p-4 space-y-3">
           <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             <span class="text-[0.6875rem] font-medium text-slate-500 mr-1 shrink-0">{{ t('quickNotes') }}:</span>
             <button v-for="chip in quickChips" :key="chip" @click="appendJuryNote(chip)"
@@ -1825,7 +1831,7 @@
   </main>
 
   <footer class="ps-footer mt-5">
-    <div class="h-[3px] bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature" aria-hidden="true"></div>
+    <div class="h-[3px] bg-ws-dark" aria-hidden="true"></div>
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex flex-wrap items-baseline justify-center gap-x-2 max-[360px]:gap-x-1.5 gap-y-0.5 max-[360px]:text-[0.6875rem] sm:grid sm:gap-4 sm:grid-cols-[1fr_auto] sm:justify-normal sm:items-center text-xs leading-normal">
       <div class="contents sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-2">
         <span class="ps-wordmark !text-base max-[360px]:!text-sm !font-bold">ProofSource</span>
@@ -1847,7 +1853,7 @@
   <!-- contest configuration: compact summary to confirm before saving -->
   <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
-      <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature shrink-0"></div>
+      <div class="h-1 bg-ws-dark shrink-0"></div>
       <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="ps-eyebrow">{{ t('pv_title') }}</div>
         <h3 id="ps-cfgpv-title" class="ps-serif text-lg leading-snug text-slate-900 dark:text-slate-50 break-words">{{ form.title }}</h3>
@@ -2243,7 +2249,7 @@ createApp({
       view: 'home', homeFilter: 'running', busy: false, syncing: false,
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
-      textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
+      design: document.documentElement.classList.contains('v2') ? 'new' : 'classic', textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
       contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
@@ -2922,6 +2928,11 @@ createApp({
     },
     toggleLang() { this.lang = this.lang === 'en' ? 'bn' : 'en'; safeStore('ws_lang', this.lang); document.documentElement.lang = this.lang; },
     toggleTheme() { this.darkMode = !this.darkMode; safeStore('ws_theme', this.darkMode ? 'dark' : 'light'); this.applyTheme(); },
+    setDesign(id) {
+      this.design = id; this.sizeMenuOpen = false;
+      document.documentElement.classList.toggle('v2', id === 'new');
+      if (id === 'new') safeDrop('ps_design'); else safeStore('ps_design', 'classic');
+    },
     setTextSize(id) {
       this.textSize = id; this.sizeMenuOpen = false;
       if (id === 'm') { document.documentElement.removeAttribute('data-ps-size'); safeDrop('ps_text_size'); }

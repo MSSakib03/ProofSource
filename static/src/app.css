@@ -238,12 +238,12 @@
   .ps-tabs { display: flex; align-items: flex-end; gap: .25rem; border-bottom: 1px solid var(--ps-border-subtle); overflow-x: auto; scrollbar-width: none;
              --ps-tabs-cover: var(--ps-bg);
              /* edge shadows that show only while there is more to scroll to (the covers scroll with the content) */
-             background: linear-gradient(to right, var(--ps-tabs-cover) 30%, transparent) 0 0 / 28px 100% no-repeat local,
-                         linear-gradient(to left, var(--ps-tabs-cover) 30%, transparent) 100% 0 / 28px 100% no-repeat local,
-                         radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, .25), transparent) 0 0 / 10px 100% no-repeat scroll,
-                         radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, .25), transparent) 100% 0 / 10px 100% no-repeat scroll; }
+             background: linear-gradient(to right, var(--ps-tabs-cover) 70%, transparent) 0 0 / 36px 100% no-repeat local,
+                         linear-gradient(to left, var(--ps-tabs-cover) 70%, transparent) 100% 0 / 36px 100% no-repeat local,
+                         radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, .25), transparent) 0 0 / 8px 100% no-repeat scroll,
+                         radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, .25), transparent) 100% 0 / 8px 100% no-repeat scroll; }
   .ps-card .ps-tabs { --ps-tabs-cover: var(--ps-surface); }
-  .dark .ps-tabs { background-image: linear-gradient(to right, var(--ps-tabs-cover) 30%, transparent), linear-gradient(to left, var(--ps-tabs-cover) 30%, transparent),
+  .dark .ps-tabs { background-image: linear-gradient(to right, var(--ps-tabs-cover) 70%, transparent), linear-gradient(to left, var(--ps-tabs-cover) 70%, transparent),
                          radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, .55), transparent), radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, .55), transparent); }
   .ps-tabs::-webkit-scrollbar { display: none; }
   .ps-tab { position: relative; padding: .55rem .8rem .6rem; font-size: .875rem; font-weight: 700; color: var(--ps-text-subtle);
@@ -400,7 +400,7 @@
  * tokens above so every surface, border and muted text follows one palette. Declared after the
  * utilities so these win at equal specificity. */
 .dark ::selection { background: #2b6aa3; color: #fff; }
-.dark header { background-image: linear-gradient(90deg, #111b2e, #13223a 55%, #172f4d); border-bottom-color: #222e41; }
+.dark header { background-color: #111b2e; border-bottom-color: #222e41; }
 .dark .dark\:bg-slate-950 { background-color: var(--ps-surface-2); }
 .dark .dark\:bg-slate-950\/40 { background-color: rgba(13, 20, 32, .5); }
 .dark .dark\:bg-slate-900 { background-color: var(--ps-surface); }
@@ -519,3 +519,85 @@ html:not(.dark) #ps-main .text-slate-400 { color: #64748b; }
 html:not(.dark) #ps-main .text-amber-600 { color: #b45309; }
 html:not(.dark) #ps-main .text-emerald-600 { color: #047857; }
 html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
+
+/* ================================================================ design "new" (html.v2)
+ * A proof-sheet / ledger look instead of white cards on grey: warm paper, ink text, hairline rules,
+ * numbers set like a printed table, rows instead of boxes. Everything is under html.v2, so the
+ * display menu can switch back to "Classic" at any time. */
+html.v2:not(.dark) {
+  --ps-bg: #f3efe6; --ps-surface: #fbf9f3; --ps-surface-2: #f6f2e8;
+  --ps-text: #18202f; --ps-text-subtle: #505c70; --ps-text-placeholder: #8b93a0;
+  --ps-border: #cdc5b2; --ps-border-subtle: #e1d9c7; --ps-border-muted: #e1d9c7;
+  --ps-interactive: #ece6d7; --ps-shadow: none; --ps-rule: #18202f;
+}
+html.v2 { --ps-rule: #18202f; }
+html.v2.dark { --ps-rule: #c9d3e2; --ps-shadow: none; }
+html.v2:not(.dark) body.bg-slate-50 { background-color: var(--ps-bg); }
+/* the cool greys of the utility classes become paper tones (light mode only) */
+html.v2:not(.dark) .bg-white { background-color: var(--ps-surface); }
+html.v2:not(.dark) .bg-slate-50 { background-color: var(--ps-surface-2); }
+html.v2:not(.dark) .bg-slate-100 { background-color: var(--ps-interactive); }
+html.v2:not(.dark) .bg-slate-200 { background-color: #ddd5c2; }
+html.v2:not(.dark) .border-slate-100, html.v2:not(.dark) .border-slate-200 { border-color: var(--ps-border-subtle); }
+html.v2:not(.dark) .border-slate-300 { border-color: var(--ps-border); }
+html.v2:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--ps-border-subtle); }
+html.v2:not(.dark) .text-slate-900, html.v2:not(.dark) .text-slate-800 { color: var(--ps-text); }
+html.v2:not(.dark) .text-slate-600 { color: var(--ps-text-subtle); }
+html.v2:not(.dark) #ps-main .text-slate-500 { color: #5f6b7e; }
+html.v2 ::selection { background: #18202f; color: #fbf9f3; }
+html.v2.dark ::selection { background: #c9d3e2; color: #0d1420; }
+
+/* surfaces: flat, hairline, a hint of corner */
+html.v2 .ps-card, html.v2 .ps-hero, html.v2 .ps-row { border-radius: 3px; box-shadow: none; }
+html.v2.dark .ps-card, html.v2.dark .ps-stat, html.v2.dark .ps-row, html.v2.dark .ps-hero { box-shadow: none; }
+
+/* figures band: one ruled strip, big serif numerals, a coloured rule over each figure */
+html.v2 .ps-stats { gap: 1px; background: var(--ps-border); border: 1px solid var(--ps-border); border-radius: 3px; overflow: hidden; }
+html.v2 .ps-stat { border: 0; border-radius: 0; box-shadow: none; background: var(--ps-surface); padding: .7rem 1rem .8rem; }
+html.v2 .ps-stat::before { inset: 0 0 auto 0; width: auto; height: 3px; }
+html.v2 .ps-stat-l { font-size: .75rem; font-weight: 600; color: var(--ps-text-subtle); }
+html.v2 .ps-stat-v { font-size: 2rem; line-height: 1.1; margin-top: .25rem; letter-spacing: -.015em; }
+@media (max-width: 639px) { html.v2 .ps-stats .ps-stat-v { font-size: 1.55rem; } html.v2 .ps-stats .ps-stat { padding: .55rem .7rem .65rem; } }
+
+/* home masthead: no box; a double rule underneath like a newspaper */
+html.v2 .ps-hero { background: transparent; border: 0; border-bottom: 3px double var(--ps-border); border-radius: 0; padding-bottom: .5rem; }
+html.v2 .ps-hero-lines, html.v2 .ps-hero-margin { display: none; }
+html.v2 .ps-hero > .relative { padding-left: 0; padding-right: 0; }
+html.v2 .ps-hero h1 { font-size: clamp(2.05rem, 5.2vw, 3.15rem); line-height: 1.08; letter-spacing: -.02em; }
+html.v2 .ps-hero dl { gap: 0; }
+html.v2 .ps-hero dl .ps-stat { background: transparent; border-bottom: 1px solid var(--ps-border-subtle); padding: .55rem 0; }
+html.v2 .ps-hero dl .ps-stat:last-child { border-bottom: 0; }
+html.v2 .ps-hero dl .ps-stat::before { display: none; }
+
+/* contest list: rows of a ledger, ruled from above in ink */
+html.v2 .ps-ledger { border-top: 2px solid var(--ps-rule); }
+html.v2 .ps-ledger > * + * { margin-top: 0 !important; }
+html.v2 .ps-row { border: 0; border-bottom: 1px solid var(--ps-border-subtle); border-radius: 0; background: transparent; }
+html.v2 a.ps-row:hover, html.v2 .ps-row.is-link:hover { background: var(--ps-surface); border-color: var(--ps-border-subtle); box-shadow: none; }
+html.v2 .ps-spine::before, html.v2 .ps-spine-inner::before { left: 0; top: 0; bottom: 0; width: 4px; border-radius: 0; }
+
+/* buttons: paper with ink text; blue stays for the main action */
+html.v2:not(.dark) .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success) { background: var(--ps-surface); border-color: var(--ps-border); color: var(--ps-text); }
+html.v2:not(.dark) .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):hover:not(:disabled) { background: var(--ps-surface-2); border-color: var(--ps-text-subtle); color: var(--ps-text); }
+html.v2:not(.dark) .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):active:not(:disabled) { background: var(--ps-interactive); }
+html.v2 .ps-btn-primary, html.v2 .ps-btn-danger, html.v2 .ps-btn-success { border-radius: 2px; }
+html.v2:not(.dark) .ps-btn-primary { background: #1f3768; border-color: #1f3768; }
+html.v2:not(.dark) .ps-btn-primary:hover:not(:disabled) { background: #294584; border-color: #294584; }
+
+/* tables: ink rule under the head, hairlines between rows */
+html.v2 .ps-thead { background: transparent; border-bottom: 2px solid var(--ps-rule); }
+html.v2 .ps-thead th { font-weight: 700; color: var(--ps-text); }
+html.v2 .ps-ctable th { color: var(--ps-text); font-weight: 700; }
+/* ranks: set numerals; the first three get a stamp ring instead of a coloured disc */
+html.v2 .ps-serif.tabular-nums.rounded-full[class*="bg-"] { background: transparent !important; box-shadow: inset 0 0 0 1.5px currentColor; }
+
+/* tags: small rectangles, like stamps */
+html.v2 .ps-chip { border-radius: 3px; }
+
+/* section cards that open a page get an ink top rule instead of a gradient */
+html.v2 .ps-footer { border-top: 2px solid var(--ps-rule); }
+
+/* review on phones and tablets: the decision bar stays within thumb reach */
+@media (max-width: 1023px) {
+  html.v2 .ps-decisions { position: sticky; bottom: 0; z-index: 20; margin-inline: -.75rem; border-radius: 0; border-width: 2px 0 0; border-top-color: var(--ps-rule); }
+}
