@@ -81,7 +81,7 @@ PAGE_FIELDS = [
     "reverted_from", "revert_reason", "credit_note", "prev_proofreader", "reopened_by",
     "credit_dispute", "credit_decision",
 ]
-PAGE_DT_FIELDS = ["proofread_time", "reviewed_at", "reverted_at"]
+PAGE_DT_FIELDS = ["proofread_time", "reviewed_at", "reverted_at", "notified_at"]
 
 
 def _checksum(data: dict) -> str:
@@ -281,7 +281,12 @@ def restore_contest(db, contest, payload, models, username: str) -> dict:
                 continue
             if f in c:
                 setattr(contest, f, c[f])
+        # Once a contest has begun its start is fixed (a change needs the warning in the settings form), so an
+        # older backup never moves it; the end may move either way, as in the settings.
+        start_kept = bool(contest.start_time and utcnow() >= contest.start_time)
         for f in ("start_time", "end_time", "last_synced_at"):
+            if f == "start_time" and start_kept:
+                continue
             if c.get(f):
                 setattr(contest, f, _parse_dt(c[f]))
         # hub membership is never changed by a restore (a file could otherwise attach the
@@ -323,7 +328,8 @@ def restore_contest(db, contest, payload, models, username: str) -> dict:
     except Exception:
         db.session.rollback()
         raise
-    return {"pages": len(data["pages"]), "books": len(data["books"]), "safety_copy": os.path.basename(safety_path)}
+    return {"pages": len(data["pages"]), "books": len(data["books"]), "safety_copy": os.path.basename(safety_path),
+            "start_kept": start_kept}
 
 
 def csv_safe(value) -> str:

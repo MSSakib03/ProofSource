@@ -49,3 +49,53 @@ class StartDateTests(Base):
         self.assertIn("confirm_start_change = true", tpl)
         self.assertIn("warn_start_changed", tpl)
         self.assertIn("this._startConfirmed", tpl)
+
+
+class RestoreKeepsTheStart(Base):
+    def _backup(self, cid):
+        import json
+        return json.loads(self.c.get(f"/api/contests/{cid}/backup.json").data)
+
+    def _restore(self, cid, payload):
+        import io, json
+        return self.c.post(f"/api/contests/{cid}/restore", data={"file": (io.BytesIO(json.dumps(payload).encode()), "b.json")},
+                           content_type="multipart/form-data")
+
+    def test_an_older_backup_does_not_move_the_start_of_a_running_contest(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        payload = self._backup(cid)
+        with A.app.app_context():
+            start = db.session.get(Contest, cid).start_time
+        moved = start + timedelta(days=1)
+        r = self.c.post(f"/api/contests/{cid}/config", json={"start_time": _fmt(moved), "confirm_start_change": True})
+        self.assertTrue(r.json.get("success"), r.json)
+        r = self._restore(cid, payload)                     # the backup still carries the old start
+        self.assertTrue(r.json["success"], r.json)
+        self.assertTrue(r.json["start_kept"])
+        with A.app.app_context():
+            self.assertEqual(db.session.get(Contest, cid).start_time.replace(second=0, microsecond=0), moved.replace(second=0, microsecond=0))
+
+    def test_a_contest_that_has_not_begun_takes_the_start_from_the_backup(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        payload = self._backup(cid)
+        later = utcnow() + timedelta(days=3)
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            c.start_time, c.end_time = later, later + timedelta(days=5)
+            db.session.commit()
+        r = self._restore(cid, payload)
+        self.assertTrue(r.json["success"], r.json)
+        self.assertFalse(r.json["start_kept"])
+
+    def test_notice_state_survives_a_restore(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        stamp = utcnow().replace(microsecond=0)
+        with A.app.app_context():
+            from models import ContestPage
+            ContestPage.query.filter_by(contest_id=cid).first().notified_at = stamp
+            db.session.commit()
+        payload = self._backup(cid)
+        self.assertTrue(self._restore(cid, payload).json["success"])
+        with A.app.app_context():
+            from models import ContestPage
+            self.assertEqual(ContestPage.query.filter_by(contest_id=cid).first().notified_at, stamp)
