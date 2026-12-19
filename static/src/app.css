@@ -524,27 +524,9 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
  * A proof-sheet / ledger look instead of white cards on grey: warm paper, ink text, hairline rules,
  * numbers set like a printed table, rows instead of boxes. Everything is under html.v2, so the
  * display menu can switch back to "Classic" at any time. */
-html.v2:not(.dark) {
-  --ps-bg: #f3efe6; --ps-surface: #fbf9f3; --ps-surface-2: #f6f2e8;
-  --ps-text: #18202f; --ps-text-subtle: #505c70; --ps-text-placeholder: #8b93a0;
-  --ps-border: #cdc5b2; --ps-border-subtle: #e1d9c7; --ps-border-muted: #e1d9c7;
-  --ps-interactive: #ece6d7; --ps-shadow: none; --ps-rule: #18202f;
-}
 html.v2 { --ps-rule: #18202f; }
-html.v2.dark { --ps-rule: #c9d3e2; --ps-shadow: none; }
-html.v2:not(.dark) body.bg-slate-50 { background-color: var(--ps-bg); }
-/* the cool greys of the utility classes become paper tones (light mode only) */
-html.v2:not(.dark) .bg-white { background-color: var(--ps-surface); }
-html.v2:not(.dark) .bg-slate-50 { background-color: var(--ps-surface-2); }
-html.v2:not(.dark) .bg-slate-100 { background-color: var(--ps-interactive); }
-html.v2:not(.dark) .bg-slate-200 { background-color: #ddd5c2; }
-html.v2:not(.dark) .border-slate-100, html.v2:not(.dark) .border-slate-200 { border-color: var(--ps-border-subtle); }
-html.v2:not(.dark) .border-slate-300 { border-color: var(--ps-border); }
-html.v2:not(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) { border-color: var(--ps-border-subtle); }
-html.v2:not(.dark) .text-slate-900, html.v2:not(.dark) .text-slate-800 { color: var(--ps-text); }
-html.v2:not(.dark) .text-slate-600 { color: var(--ps-text-subtle); }
-html.v2:not(.dark) #ps-main .text-slate-500 { color: #5f6b7e; }
-html.v2 ::selection { background: #18202f; color: #fbf9f3; }
+html.v2.dark { --ps-rule: #c9d3e2; }
+html.v2 ::selection { background: #18202f; color: #fff; }
 html.v2.dark ::selection { background: #c9d3e2; color: #0d1420; }
 
 /* surfaces: flat, hairline, a hint of corner */
@@ -575,14 +557,6 @@ html.v2 .ps-ledger > * + * { margin-top: 0 !important; }
 html.v2 .ps-row { border: 0; border-bottom: 1px solid var(--ps-border-subtle); border-radius: 0; background: transparent; }
 html.v2 a.ps-row:hover, html.v2 .ps-row.is-link:hover { background: var(--ps-surface); border-color: var(--ps-border-subtle); box-shadow: none; }
 html.v2 .ps-spine::before, html.v2 .ps-spine-inner::before { left: 0; top: 0; bottom: 0; width: 4px; border-radius: 0; }
-
-/* buttons: paper with ink text; blue stays for the main action */
-html.v2:not(.dark) .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success) { background: var(--ps-surface); border-color: var(--ps-border); color: var(--ps-text); }
-html.v2:not(.dark) .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):hover:not(:disabled) { background: var(--ps-surface-2); border-color: var(--ps-text-subtle); color: var(--ps-text); }
-html.v2:not(.dark) .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):active:not(:disabled) { background: var(--ps-interactive); }
-html.v2 .ps-btn-primary, html.v2 .ps-btn-danger, html.v2 .ps-btn-success { border-radius: 2px; }
-html.v2:not(.dark) .ps-btn-primary { background: #1f3768; border-color: #1f3768; }
-html.v2:not(.dark) .ps-btn-primary:hover:not(:disabled) { background: #294584; border-color: #294584; }
 
 /* tables: ink rule under the head, hairlines between rows */
 html.v2 .ps-thead { background: transparent; border-bottom: 2px solid var(--ps-rule); }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="overflow-x-clip">
+<html lang="en" class="v2 overflow-x-clip">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
@@ -20,7 +20,6 @@
           document.documentElement.classList.add('dark');
           document.getElementById('ps-theme-color').setAttribute('content', '#111b2e');
         }
-        if (localStorage.getItem('ps_design') !== 'classic') document.documentElement.classList.add('v2');
         var size = localStorage.getItem('ps_text_size');
         if (size === 's' || size === 'l' || size === 'xl') document.documentElement.setAttribute('data-ps-size', size);
       } catch (e) {}
@@ -96,11 +95,6 @@
               <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
               <span>{{ darkMode ? t('light') : t('dark') }}</span>
             </button>
-            <div class="ps-eyebrow pb-1.5">{{ t('designLabel') }}</div>
-            <div class="ps-seg mb-2.5">
-              <button @click="setDesign('new')" :aria-pressed="design === 'new'" :class="{ 'is-active': design === 'new' }">{{ t('designNew') }}</button>
-              <button @click="setDesign('classic')" :aria-pressed="design === 'classic'" :class="{ 'is-active': design === 'classic' }">{{ t('designClassic') }}</button>
-            </div>
             <div class="ps-eyebrow pb-1.5">{{ t('textSize') }}</div>
             <div class="flex items-stretch gap-1.5">
               <button v-for="o in textSizes" :key="o.id" role="menuitemradio" :aria-checked="textSize === o.id ? 'true' : 'false'" @click="setTextSize(o.id)"
@@ -2249,7 +2243,7 @@ createApp({
       view: 'home', homeFilter: 'running', busy: false, syncing: false,
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
-      design: document.documentElement.classList.contains('v2') ? 'new' : 'classic', textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
+      textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
       contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
@@ -2928,11 +2922,6 @@ createApp({
     },
     toggleLang() { this.lang = this.lang === 'en' ? 'bn' : 'en'; safeStore('ws_lang', this.lang); document.documentElement.lang = this.lang; },
     toggleTheme() { this.darkMode = !this.darkMode; safeStore('ws_theme', this.darkMode ? 'dark' : 'light'); this.applyTheme(); },
-    setDesign(id) {
-      this.design = id; this.sizeMenuOpen = false;
-      document.documentElement.classList.toggle('v2', id === 'new');
-      if (id === 'new') safeDrop('ps_design'); else safeStore('ps_design', 'classic');
-    },
     setTextSize(id) {
       this.textSize = id; this.sizeMenuOpen = false;
       if (id === 'm') { document.documentElement.removeAttribute('data-ps-size'); safeDrop('ps_text_size'); }
