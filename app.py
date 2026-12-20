@@ -1539,12 +1539,33 @@ def template_helpers():
 TRANSLATIONS = i18n_tools.load_translations()
 
 
+TRANSLATIONS_VERSION = hashlib.sha1(json.dumps(TRANSLATIONS, sort_keys=True).encode("utf-8")).hexdigest()[:10]
+
+
+@app.route("/i18n/<code>.json")
+def i18n_file(code):
+    """One language's UI strings, loaded when a visitor picks that language (cached for a long time: the URL carries a version)."""
+    table = TRANSLATIONS.get(code)
+    if table is None:
+        abort(404)
+    resp = jsonify(table)
+    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") == TRANSLATIONS_VERSION else "public, max-age=300"
+    return resp
+
+
 def render_spa(init: dict):
     init = dict(init)
+    init["languages"] = i18n_tools.available_languages(TRANSLATIONS)
+    init["i18n_version"] = TRANSLATIONS_VERSION
+    # the page carries English plus the visitor's own language (remembered in a cookie); the rest is fetched on demand
+    pick = request.cookies.get("ws_lang", "")
+    tables = {"en": TRANSLATIONS["en"]}
+    if pick in TRANSLATIONS and pick != "en":
+        tables[pick] = TRANSLATIONS[pick]
     init["csrf_token"] = security.csrf_token()
     # phone leaderboard as cards (default) or the old scrolling table: PROOFSOURCE_PHONE_LEADERBOARD=table
     init["phone_leaderboard"] = os.environ.get("PROOFSOURCE_PHONE_LEADERBOARD", "cards").strip().lower() != "table"
-    return render_template("index.html", initial=init, i18n=TRANSLATIONS)
+    return render_template("index.html", initial=init, i18n=tables)
 
 
 def initial_route_data(lang=None, slug=None, hub_slug=None):

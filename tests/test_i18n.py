@@ -13,10 +13,23 @@ class TranslationFilesTests(unittest.TestCase):
     def test_translations_are_consistent(self):
         self.assertEqual(i18n_tools.problems(), [])
 
-    def test_both_languages_have_the_same_keys(self):
+    def test_every_language_has_the_same_keys(self):
         tr = i18n_tools.load_translations()
-        self.assertEqual(set(tr["en"]), set(tr["bn"]))
+        for code, table in tr.items():
+            self.assertEqual(set(tr["en"]), set(table), code)
         self.assertGreater(len(tr["en"]), 500)
+
+    def test_the_language_list_matches_the_files(self):
+        tr = i18n_tools.load_translations()
+        listed = [c for c, *_ in i18n_tools.LANGUAGES]
+        self.assertEqual(sorted(listed), sorted(tr))             # no file without a menu entry, no entry without a file
+        self.assertEqual(listed[:2], ["en", "bn"])               # English, then Bangla, then alphabetical by English name
+        rest = [e for c, _n, e, _d in i18n_tools.LANGUAGES[2:]]
+        self.assertEqual(rest, sorted(rest))
+
+    def test_right_to_left_languages_are_marked(self):
+        rtl = {c for c, _n, _e, d in i18n_tools.LANGUAGES if d == "rtl"}
+        self.assertEqual(rtl, {"ar", "fa", "he", "ur"})
 
     def test_the_checker_really_catches_problems(self):
         tr = {"en": {"a": "Hello {n}", "b": "x", "err_server_error": "e"}, "bn": {"a": "হ্যালো", "c": "y", "b": " "}}
@@ -40,14 +53,37 @@ class TranslationFilesTests(unittest.TestCase):
 
 
 class DeliveryTests(Base):
-    def test_the_page_carries_both_languages_in_readable_form(self):
+    def _page_strings(self, cookie=None):
+        if cookie:
+            self.c.set_cookie("ws_lang", cookie)
         html = self.c.get("/").data.decode()
         m = re.search(r"window\.PS_I18N = (\{.*?\});\n", html, re.S)
         self.assertIsNotNone(m)
-        tr = json.loads(m.group(1))
+        return json.loads(m.group(1)), m.group(1)
+
+    def test_the_page_carries_english_and_the_visitors_language_only(self):
+        tr, _raw = self._page_strings()
+        self.assertEqual(set(tr), {"en"})
+        self.assertEqual(tr["en"], A.TRANSLATIONS["en"])
+        tr, raw = self._page_strings("bn")
         self.assertEqual(set(tr), {"en", "bn"})
-        self.assertIn("প্রতিযোগিতা", m.group(1))                  # Bangla is not \u-escaped
-        self.assertEqual(tr, A.TRANSLATIONS)
+        self.assertIn("প্রতিযোগিতা", raw)                          # Bangla is not \u-escaped
+        self.assertEqual(tr["bn"], A.TRANSLATIONS["bn"])
+        tr, _raw = self._page_strings("not-a-language")
+        self.assertEqual(set(tr), {"en"})
+
+    def test_the_page_lists_the_languages(self):
+        html = self.c.get("/").data.decode()
+        self.assertIn('"languages"', html)
+        self.assertIn('"i18n_version"', html)
+
+    def test_other_languages_are_fetched_on_demand(self):
+        r = self.c.get("/i18n/bn.json?v=" + A.TRANSLATIONS_VERSION)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json(), A.TRANSLATIONS["bn"])
+        self.assertIn("immutable", r.headers["Cache-Control"])
+        self.assertEqual(self.c.get("/i18n/xx.json").status_code, 404)
+        self.assertEqual(self.c.get("/i18n/..%2Fapp.json").status_code, 404)
 
     def test_the_template_no_longer_embeds_the_strings(self):
         with open(i18n_tools.TEMPLATE, encoding="utf-8") as f:

@@ -9,7 +9,7 @@
 [![Live](https://img.shields.io/badge/live-proofsource.toolforge.org-236798)](https://proofsource.toolforge.org)
 ![Platform](https://img.shields.io/badge/hosted%20on-Wikimedia%20Toolforge-294584)
 ![Login](https://img.shields.io/badge/login-MediaWiki%20OAuth%202.0-006699)
-![Languages](https://img.shields.io/badge/UI-English%20%7C%20বাংলা-4D8AC0)
+![Languages](https://img.shields.io/badge/UI-26%20languages-294584)
 
 </div>
 
@@ -60,7 +60,7 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 | 📚 **Flexible books** | Per-book points, excluded pages (`1-5, 12`) and per-book time windows. |
 | 💾 **Backups** | Full JSON backup and restore, CSV exports, automatic snapshots and reminders. |
 | 📝 **Activity log** | Every admin action is recorded and cannot be edited. |
-| 🌙 **Comfortable UI** | ProofSource's Wikisource-blue theme with Wikimedia (Codex) style components, English and Bangla (Hind Siliguri / Tiro Bangla fonts), light theme with an optional dark mode, mobile friendly, keyboard shortcuts. |
+| 🌙 **Comfortable UI** | ProofSource's Wikisource-blue theme with Wikimedia (Codex) style components, 26 interface languages (English, Bangla and 24 more; Hind Siliguri / Tiro Bangla fonts for Bangla), right-to-left layout for Arabic, Hebrew, Persian and Urdu, light theme with an optional dark mode, mobile friendly, keyboard shortcuts. |
 | 🔒 **Private & safe** | No third-party CDNs or trackers; OAuth tokens encrypted at rest; CSRF, CSP and signed backups. |
 
 ---
@@ -69,7 +69,7 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 
 1. Open **https://proofsource.toolforge.org**.
 2. Click **MediaWiki Login** (top right) and press **Allow** on Meta-Wiki. The tool never sees your password.
-3. Use the **বাংলা / EN** button to switch the language (English is the default) and **Dark / Light** for the theme. The tool always opens in the light theme until you choose dark; your choice is remembered. The **AA** button changes the text size of the whole tool (small, default, large, extra large); on phones the same button also holds the theme switch.
+3. Use the globe button in the top bar to pick the language (English is the default; the menu lists English, Bangla, then the rest in alphabetical order) and **Dark / Light** for the theme. The tool always opens in the light theme until you choose dark; your choice is remembered. The **AA** button changes the text size of the whole tool (small, default, large, extra large); on phones the same button also holds the theme switch.
 
 All dates and times are shown in **UTC**.
 
@@ -310,7 +310,7 @@ Tool admins can approve any contest, delete contests when their admins ask for i
 ---
 
 ## Translating the interface
-Every text of the interface is in `translations/en.json` (English, the reference) and `translations/bn.json` (Bangla). To fix a wording, edit the JSON file; to add a language, copy `en.json` to `<code>.json` and translate it. Keep placeholders such as `{n}` unchanged. Check your work with `python3 manage.py check-i18n` (same keys in every language, same placeholders, nothing missing).
+Every text of the interface is in `translations/<code>.json`: `en.json` is the reference, `bn.json` the Bangla one, and one file for each other language. To fix a wording, edit the JSON file; to add a language, copy `en.json` to `<code>.json`, translate it, and add the language to `_LANGS` in `i18n_tools.py` (code, its own name, English name, text direction). A visitor's page carries English plus their own language; the others are fetched when picked. Keep placeholders such as `{n}` unchanged. Check your work with `python3 manage.py check-i18n` (same keys in every language, same placeholders, nothing missing).
 
 ## FAQ
 

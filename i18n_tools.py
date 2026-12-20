@@ -19,6 +19,26 @@ REFERENCE = "en"
 
 # Keys the template builds at run time ("err_" + code, "act_" + action, ...): their prefixes.
 DYNAMIC_PREFIXES = ("err_", "act_", "mode_", "cfg_", "pol_", "pv_", "revert_", "warn_", "lvl")
+# Interface languages: code, name in the language itself, English name (for the alphabetical order), text direction.
+# English comes first, then Bangla, then the rest in the alphabetical order of their English names.
+_LANGS = [
+    ("ar", "العربية", "Arabic", "rtl"), ("as", "অসমীয়া", "Assamese", "ltr"), ("zh", "中文", "Chinese", "ltr"),
+    ("fr", "Français", "French", "ltr"), ("gu", "ગુજરાતી", "Gujarati", "ltr"), ("de", "Deutsch", "German", "ltr"),
+    ("he", "עברית", "Hebrew", "rtl"), ("hi", "हिन्दी", "Hindi", "ltr"), ("id", "Bahasa Indonesia", "Indonesian", "ltr"),
+    ("it", "Italiano", "Italian", "ltr"), ("kn", "ಕನ್ನಡ", "Kannada", "ltr"), ("ms", "Bahasa Melayu", "Malay", "ltr"),
+    ("mr", "मराठी", "Marathi", "ltr"), ("fa", "فارسی", "Persian", "rtl"), ("pl", "Polski", "Polish", "ltr"),
+    ("pt", "Português", "Portuguese", "ltr"), ("ru", "Русский", "Russian", "ltr"), ("sa", "संस्कृतम्", "Sanskrit", "ltr"),
+    ("es", "Español", "Spanish", "ltr"), ("ta", "தமிழ்", "Tamil", "ltr"), ("te", "తెలుగు", "Telugu", "ltr"),
+    ("tr", "Türkçe", "Turkish", "ltr"), ("uk", "Українська", "Ukrainian", "ltr"), ("ur", "اردو", "Urdu", "rtl"),
+]
+LANGUAGES = [("en", "English", "English", "ltr"), ("bn", "বাংলা", "Bengali", "ltr")] + sorted(_LANGS, key=lambda x: x[2])
+
+
+def available_languages(translations: dict) -> list:
+    """The language menu: [{code, name, dir}] for every language that has a translations file."""
+    return [{"code": c, "name": n, "dir": d} for c, n, _e, d in LANGUAGES if c in translations]
+
+
 PLACEHOLDER = re.compile(r"\{[A-Za-z_]+\}")
 
 

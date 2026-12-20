@@ -604,5 +604,13 @@
  "zoomOut": "Zoom out",
  "contestsLoadFailed": "The contests could not be loaded. Check your connection and try again.",
  "retry": "Try again",
- "err_no_dispute": "This page has nothing to decide"
+ "err_no_dispute": "This page has nothing to decide",
+ "quickChip1": "Spelling errors",
+ "quickChip2": "Header/Footer missing",
+ "quickChip3": "Poem template needed",
+ "quickChip4": "Missing footnotes",
+ "quickChip5": "Formatting issue",
+ "quickChip6": "Incomplete text",
+ "quickChip7": "Hyphenation not joined",
+ "quickChip8": "Wrong page quality"
 }

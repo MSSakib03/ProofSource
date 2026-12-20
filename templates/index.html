@@ -69,10 +69,18 @@
       </div>
 
       <div ref="headerRight" class="flex items-center gap-1.5 sm:gap-2" :class="userMenuCompact ? 'min-w-0 justify-end' : 'shrink-0'">
-        <button @click="toggleLang" class="ps-hbtn shrink-0" :title="t('switchLanguage')">
-          <svg class="w-3.5 h-3.5 shrink-0 max-sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
-          <span :lang="lang === 'en' ? 'bn' : 'en'">{{ lang === 'en' ? 'বাংলা' : 'EN' }}</span>
-        </button>
+        <div class="relative shrink-0" @keydown.esc="langMenuOpen = false">
+          <button @click.stop="langMenuOpen = !langMenuOpen; sizeMenuOpen = false; userMenuOpen = false" class="ps-hbtn" :title="t('switchLanguage')" :aria-label="t('switchLanguage')" aria-haspopup="menu" :aria-expanded="langMenuOpen ? 'true' : 'false'">
+            <svg class="w-[1.1rem] h-[1.1rem] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>
+          </button>
+          <div v-if="langMenuOpen" :aria-label="t('switchLanguage')" @click.stop class="absolute end-0 top-full mt-1.5 ps-card shadow-xl py-1 z-40 w-max min-w-[11rem] max-h-[70vh] overflow-y-auto text-sm text-slate-800 dark:text-slate-100">
+            <button v-for="l in languages" :key="l.code" role="menuitemradio" :aria-checked="lang === l.code ? 'true' : 'false'" @click="setLang(l.code)" :lang="l.code"
+                    class="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-800" :class="lang === l.code ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">
+              <span>{{ l.name }}</span>
+              <svg v-if="lang === l.code" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
+            </button>
+          </div>
+        </div>
         <button @click="toggleTheme" :title="darkMode ? t('light') : t('dark')" :aria-label="darkMode ? t('light') : t('dark')" class="ps-hbtn shrink-0 max-sm:!hidden">
           <svg v-if="darkMode" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
           <svg v-else class="w-4 h-4 sm:w-3.5 sm:h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
@@ -80,7 +88,7 @@
         </button>
         <div class="relative shrink-0" @keydown.esc="sizeMenuOpen = false">
           <!-- phones: one "display" button holds text size and theme, so the bar stays as short as before -->
-          <button @click.stop="sizeMenuOpen = !sizeMenuOpen; userMenuOpen = false" class="ps-hbtn" data-size-menu :title="t('displaySettings')" :aria-label="t('displaySettings')" aria-haspopup="menu" :aria-expanded="sizeMenuOpen ? 'true' : 'false'">
+          <button @click.stop="sizeMenuOpen = !sizeMenuOpen; userMenuOpen = false; langMenuOpen = false" class="ps-hbtn" data-size-menu :title="t('displaySettings')" :aria-label="t('displaySettings')" aria-haspopup="menu" :aria-expanded="sizeMenuOpen ? 'true' : 'false'">
             <!-- phones: the theme icon (moon / sun) beside an "A"; wider screens keep the theme button, so plain "AA" -->
             <span class="sm:hidden inline-flex items-center gap-1" aria-hidden="true">
               <svg v-if="darkMode" class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
@@ -728,7 +736,7 @@
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
                 <span>{{ t('submitPages') }} <span v-if="loggedIn && active.contest.my_eligible_count" class="font-normal tabular-nums">({{ fmtNum(active.contest.my_eligible_count) }})</span></span>
               </button>
-              <button v-if="loggedIn" @click="openUserPages(currentUser)" class="ps-btn max-md:flex-1">
+              <button v-if="loggedIn && active.contest.my_pages_count > 0" @click="openUserPages(currentUser)" class="ps-btn max-md:flex-1">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
                 <span>{{ t('myPages') }} <span class="font-normal tabular-nums">({{ fmtNum(active.contest.my_pages_count) }})</span></span>
               </button>
@@ -749,7 +757,7 @@
                     class="hidden max-md:block max-md:order-first basis-full h-1.5" aria-hidden="true"></span>
             </div>
             <!-- phones, Sync alone: top right, level with the status chips, when nothing is in its way (fitSync() checks); else it stays in the row below -->
-            <button v-if="soloSync" v-show="syncMode !== 'below'" @click="syncContestNow" :disabled="busy || syncing" class="md:hidden absolute top-0 right-0 ps-btn ps-btn-sm" :class="syncMode === 'icon' ? '!px-2' : ''" data-sync-top :title="(busy || syncing) ? t('syncing') : t('syncWithWiki')" :aria-label="t('syncWithWiki')">
+            <button v-if="soloSync" v-show="syncMode !== 'below'" @click="syncContestNow" :disabled="busy || syncing" class="md:hidden absolute top-0 end-0 ps-btn ps-btn-sm" :class="syncMode === 'icon' ? '!px-2' : ''" data-sync-top :title="(busy || syncing) ? t('syncing') : t('syncWithWiki')" :aria-label="t('syncWithWiki')">
               <svg class="w-3.5 h-3.5" :class="{'animate-spin': busy || syncing}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
               <span v-if="syncMode !== 'icon'" aria-hidden="true">{{ t('syncShort') }}</span>
             </button>
@@ -2140,12 +2148,13 @@ const TEXT_SIZES = [{ id: 's', label: 'sizeS', px: 12 }, { id: 'm', label: 'size
 //  Central translation system. Every UI string lives here (en = fallback).
 //  Strings: translations/en.json (fallback) and translations/bn.json. To add a language, copy en.json to <code>.json.
 // ---------------------------------------------------------------------------
+const LANGS = (window.PS_INITIAL || {}).languages || [{ code: 'en', name: 'English', dir: 'ltr' }, { code: 'bn', name: 'বাংলা', dir: 'ltr' }];
+const NUMSYS = { bn: 'beng', as: 'beng', mr: 'deva', sa: 'deva', fa: 'arabext' };   // every other language writes 0-9
+const DIGITS = { beng: '০১২৩৪৫৬৭৮৯', deva: '०१२३४५६७८९', arabext: '۰۱۲۳۴۵۶۷۸۹' };
+const INTL_LOCALE = { sa: 'hi', zh: 'zh', en: 'en-US', bn: 'bn-BD' };            // Sanskrit has no browser locale data of its own
+const _nf = {};
 const I18N = window.PS_I18N;   // the strings live in translations/<lang>.json and are injected by the server (see render_spa)
 
-const QUICK_CHIPS = {
-  en: ['Spelling errors', 'Header/Footer missing', 'Poem template needed', 'Missing footnotes', 'Formatting issue', 'Incomplete text', 'Hyphenation not joined', 'Wrong page quality'],
-  bn: ['বানান ভুল রয়েছে', 'হেডার বা ফুটার ঠিক নেই', 'কবিতা টেমপ্লেট প্রয়োজন', 'পাদটীকা যুক্ত করা হয়নি', 'ফরম্যাটিং বা অনুচ্ছেদ ঠিক নেই', 'অসম্পূর্ণ পাঠ্য', 'হাইফেন যুক্ত শব্দ জোড়া হয়নি', 'পাতার মান ভুল']
-};
 const MONTHS = {
   en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর']
@@ -2245,7 +2254,7 @@ createApp({
   data() {
     return {
       snoozeRev: 0,
-      lang: safeLoad('ws_lang') || 'en',
+      lang: (LANGS.some(l => l.code === safeLoad('ws_lang')) ? safeLoad('ws_lang') : 'en'), languages: LANGS, langMenuOpen: false, i18nRev: 0,
       darkMode: document.documentElement.classList.contains('dark'), csrfToken: (window.PS_INITIAL || {}).csrf_token || '',
       view: 'home', homeFilter: 'running', busy: false, syncing: false,
       notice: '', noticeType: 'info', noticeTimer: null,
@@ -2395,7 +2404,7 @@ createApp({
       if (!this.active || !this.active.daily_activity || this.active.daily_activity.length === 0) return 1;
       return Math.max(1, ...this.active.daily_activity.map(d => d.proofread));
     },
-    quickChips() { return QUICK_CHIPS[this.lang] || QUICK_CHIPS.en; },
+    quickChips() { return [1, 2, 3, 4, 5, 6, 7, 8].map(i => this.t('quickChip' + i)); },
     progressPct() {
       if (!this.active) return 0;
       const tot = this.active.stats.total_book_pages || 0;
@@ -2468,7 +2477,8 @@ createApp({
   mounted() {
     const boot = document.getElementById('ps-boot');
     if (boot) boot.remove();
-    document.documentElement.lang = this.lang;
+    this.applyLang();
+    if (!I18N[this.lang]) this.loadLang(this.lang);
     this.applyTheme();
     this.initApp();
     setInterval(() => { this.nowTick = Date.now(); }, 15000);
@@ -2479,7 +2489,7 @@ createApp({
     window.addEventListener('popstate', this.navPop);
     let fitTimer = null;
     window.addEventListener('resize', () => { this.isPhone = window.innerWidth < 640; clearTimeout(fitTimer); fitTimer = setTimeout(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); }, 120); });
-    document.addEventListener('click', () => { this.userMenuOpen = false; this.sizeMenuOpen = false; });
+    document.addEventListener('click', () => { this.userMenuOpen = false; this.sizeMenuOpen = false; this.langMenuOpen = false; });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); });
     // The Bangla fonts load only when Bangla text first appears (unicode-range), i.e. after the
     // first measurement: measure again whenever a font arrives, or the header and reviewer chips
@@ -2636,14 +2646,45 @@ createApp({
       h = h.replace(/&#39;&#39;&#39;(.+?)&#39;&#39;&#39;/g, '<b>$1</b>').replace(/&#39;&#39;(.+?)&#39;&#39;/g, '<i>$1</i>');
       return safeHtml(h.replace(/\n/g, '<br>'));
     },
-    t(key) { return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || (key.startsWith('act_') ? key.slice(4).replace(/_/g, ' ') : key); },
+    t(key) { this.i18nRev; return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || (key.startsWith('act_') ? key.slice(4).replace(/_/g, ' ') : key); },
     fmtNum(n) {
       const v = Number(n || 0);
-      return this.lang === 'bn' ? v.toLocaleString('bn-BD') : v.toLocaleString('en-US');
+      const ns = NUMSYS[this.lang] || 'latn';
+      const f = _nf[this.lang] || (_nf[this.lang] = new Intl.NumberFormat(INTL_LOCALE[this.lang] || this.lang, { numberingSystem: ns }));
+      return f.format(v);
     },
     digits(str) {
-      if (this.lang !== 'bn') return String(str);
-      return String(str).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+      const set = DIGITS[NUMSYS[this.lang]];
+      if (!set) return String(str);
+      return String(str).replace(/\d/g, d => set[d]);
+    },
+    /* a date in any language but English and Bangla (which have their own month tables): the browser's own
+       month names, in the Gregorian calendar and with the digits of the language */
+    dateIn(d, short, withYear) {
+      const loc = (INTL_LOCALE[this.lang] || this.lang) + '-u-ca-gregory-nu-latn';
+      const o = { timeZone: 'UTC', day: 'numeric', month: short ? 'short' : 'long' };
+      if (withYear) o.year = 'numeric';
+      return this.digits(new Intl.DateTimeFormat(loc, o).format(d));
+    },
+    async loadLang(code) {
+      if (I18N[code]) return true;
+      try {
+        const r = await fetch('/i18n/' + code + '.json?v=' + encodeURIComponent((window.PS_INITIAL || {}).i18n_version || ''));
+        if (!r.ok) return false;
+        I18N[code] = await r.json(); this.i18nRev++;
+        return true;
+      } catch (e) { return false; }
+    },
+    applyLang() {
+      const l = LANGS.find(x => x.code === this.lang);
+      document.documentElement.lang = this.lang;
+      document.documentElement.dir = l ? l.dir : 'ltr';
+      try { document.cookie = 'ws_lang=' + this.lang + '; path=/; max-age=31536000; SameSite=Lax'; } catch (e) { /* cookies may be off */ }
+    },
+    async setLang(code) {
+      this.langMenuOpen = false;
+      if (!LANGS.some(l => l.code === code) || !(await this.loadLang(code))) return;
+      this.lang = code; safeStore('ws_lang', code); this.applyLang();
     },
     shorten(s, n) { s = s || ''; return s.length > n ? s.slice(0, n - 1) + '…' : s; },
     /* compact (phones): the two largest units only — "25d 20h", or "20h 53m" on the last day */
@@ -2706,11 +2747,13 @@ createApp({
     parseIso(iso) { if (!iso) return null; const s = String(iso); const d = new Date(/T[\d:.]+$/.test(s) ? s + 'Z' : s); return isNaN(d) ? null : d; },
     formatDateReadable(iso) {
       const d = this.parseIso(iso); if (!d) return '';
+      if (this.lang !== 'en' && this.lang !== 'bn') return this.dateIn(d, false, true);
       const m = (MONTHS[this.lang] || MONTHS.en)[d.getUTCMonth()];
       return this.digits(`${d.getUTCDate()} ${m} ${d.getUTCFullYear()}`);
     },
     formatDateShort(iso) {
       const d = this.parseIso(iso); if (!d) return '';
+      if (this.lang !== 'en' && this.lang !== 'bn') return this.dateIn(d, true, true);
       const m = (MONTHS[this.lang] || MONTHS.en)[d.getUTCMonth()];
       return this.digits(`${d.getUTCDate()} ${this.lang === 'bn' ? m : m.slice(0, 3)} ${d.getUTCFullYear()}`);
     },
@@ -2719,6 +2762,10 @@ createApp({
       const a = this.parseIso(startIso), b = this.parseIso(endIso);
       const one = short ? this.formatDateShort : this.formatDateReadable;
       if (!a || !b) return [one(startIso), one(endIso)].filter(Boolean).join(' – ');
+      if (this.lang !== 'en' && this.lang !== 'bn') {
+        const same = a.getUTCFullYear() === b.getUTCFullYear();
+        return `${this.dateIn(a, !!short, !same)} – ${this.dateIn(b, !!short, true)}`;
+      }
       let first = one(startIso);
       if (a.getUTCFullYear() === b.getUTCFullYear()) first = first.replace(new RegExp('\\s*' + this.digits(String(a.getUTCFullYear())) + '$'), '');
       return `${first} – ${one(endIso)}`;
@@ -2730,6 +2777,7 @@ createApp({
     },
     formatDayMonth(dateStr) {
       const d = this.parseIso(dateStr + 'T00:00:00Z'); if (!d) return dateStr;
+      if (this.lang !== 'en' && this.lang !== 'bn') return this.dateIn(d, true, false);
       const m = (MONTHS[this.lang] || MONTHS.en)[d.getUTCMonth()];
       return this.digits(`${d.getUTCDate()} ${this.lang === 'bn' ? m.slice(0, 3) : m.slice(0, 3)}`);
     },
@@ -2949,7 +2997,6 @@ createApp({
       return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('rejected'),
                reverted: this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
     },
-    toggleLang() { this.lang = this.lang === 'en' ? 'bn' : 'en'; safeStore('ws_lang', this.lang); document.documentElement.lang = this.lang; },
     toggleTheme() { this.darkMode = !this.darkMode; safeStore('ws_theme', this.darkMode ? 'dark' : 'light'); this.applyTheme(); },
     setTextSize(id) {
       this.textSize = id; this.sizeMenuOpen = false;
