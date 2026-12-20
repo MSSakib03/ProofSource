@@ -693,14 +693,14 @@
 
       <section class="ps-card overflow-hidden">
         <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
-        <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 space-y-3 sm:space-y-2.5">
+        <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 space-y-3 sm:space-y-2">
           <a v-if="active.contest.hub_slug" :href="'/central/' + active.contest.hub_slug" @click.prevent="openCentral(active.contest.hub_slug)" @mouseenter="prefetchCentral(active.contest.hub_slug)"
              class="inline-flex items-center gap-1 text-xs font-bold hover:underline">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
             {{ t('centralContest') }}: {{ active.contest.hub_title }}
           </a>
           <div class="relative flex flex-col md:flex-row md:items-start justify-between gap-3">
-            <div class="min-w-0 space-y-1.5">
+            <div class="min-w-0 space-y-1.5 sm:space-y-1">
               <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap text-xs">
                 <span class="ps-chip !text-ws-cerulean dark:!text-ws-nature"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>{{ projectLabel(active.contest.wiki_domain) }}</span>
                 <span class="ps-chip" :class="statusClass(active.contest.closed ? 'ended' : active.contest.status)"><span class="ps-dot" :class="statusDot(active.contest.closed ? 'ended' : active.contest.status)"></span>{{ active.contest.closed ? t('closedShort') : t(active.contest.status) }}</span>
@@ -771,7 +771,7 @@
             </div>
           </div>
 
-          <div class="pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4 text-xs">
+          <div class="pt-2.5 sm:pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-4 text-xs">
             <!-- One line: dates at the left edge, countdown at the right edge. fitDateRow() measures it: the full
                  countdown if it fits, else without minutes; if even that needs a second line, both sit at the left. -->
             <div ref="dateRow" class="flex flex-wrap items-center gap-x-2 gap-y-1.5 lg:justify-start lg:shrink-0" :class="dateRowMode === 'stack' ? 'justify-start' : 'justify-between'">
@@ -841,7 +841,7 @@
       </div>
 
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
-        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px lg:min-w-0 lg:[flex-shrink:.15]" role="tablist">
+        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px lg:min-w-0 lg:[flex-shrink:.02]" role="tablist">
           <button role="tab" :aria-selected="contestSubTab === 'leaderboard'" @click="contestSubTab = 'leaderboard'" :class="contestSubTab === 'leaderboard' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('leaderboard') }}<span class="ps-count">{{ fmtNum(active.leaderboard.length) }}</span>
           </button>
@@ -863,7 +863,7 @@
         </div>
 
         <div class="ps-lbbar flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 pb-2">
-          <select v-model="reserveBookId" class="ps-input sm:!w-64 sm:min-w-[5.75rem] sm:shrink max-w-full truncate" :aria-label="t('anyBook')">
+          <select v-model="reserveBookId" class="ps-input sm:!w-52 sm:min-w-[5.75rem] sm:shrink max-w-full truncate" :aria-label="t('anyBook')">
             <option value="">{{ t('anyBook') }}</option>
             <option v-for="b in active.books.filter(x => x.is_active)" :key="b.id" :value="b.id" :title="b.title">{{ shorten(b.title, 48) }} ({{ b.points }} {{ t('pts') }})</option>
           </select>
