@@ -45,10 +45,10 @@
   --ps-border: #cbd5e1;           /* slate-300 */
   --ps-border-subtle: #e2e8f0;    /* slate-200 */
   --ps-border-muted: #e2e8f0;
-  --ps-progressive: #236798;      /* ws.cerulean */
+  --ps-progressive: #294584;      /* ws.cerulean */
   --ps-progressive-hover: #294584;/* ws.dark */
-  --ps-progressive-active: #1f3768;
-  --ps-progressive-subtle: rgba(77, 138, 192, .13);
+  --ps-progressive-active: #294584;
+  --ps-progressive-subtle: rgba(41, 69, 132, .13);
   --ps-destructive: #e11d48;      /* rose-600 */
   --ps-destructive-hover: #be123c;
   --ps-success: #059669;          /* emerald-600 */
@@ -56,7 +56,7 @@
   --ps-interactive: #f1f5f9;      /* slate-100 */
   --ps-shadow: 0 1px 2px rgba(15, 23, 42, .05);
   /* page-progress colours (accepted / pending / problem / not proofread) */
-  --q-none: #f43f5e; --q-problem: #4d8ac0; --q-proofread: #fbbf24; --q-validated: #10b981; --q-empty: #e2e8f0;
+  --q-none: #f43f5e; --q-problem: #294584; --q-proofread: #fbbf24; --q-validated: #10b981; --q-empty: #e2e8f0;
 }
 .dark {
   /* Dark theme: soft navy surfaces rather than near-black, so cards stand apart from the page
@@ -73,8 +73,8 @@
   --ps-border-subtle: #222e41;
   --ps-border-muted: #222e41;
   --ps-progressive: #6fa3d8;
-  --ps-progressive-hover: #9cc2ea;
-  --ps-progressive-active: #4d8ac0;
+  --ps-progressive-hover: #6fa3d8;
+  --ps-progressive-active: #6fa3d8;
   --ps-progressive-subtle: rgba(111, 163, 216, .14);
   --ps-destructive: #fb7185;
   --ps-destructive-hover: #fda4af;
@@ -96,7 +96,7 @@
   body { background: var(--ps-bg); color: var(--ps-text); }
   a { color: var(--ps-progressive); }
   a:hover { color: var(--ps-progressive-hover); }
-  ::selection { background: #236798; color: #fff; }
+  ::selection { background: #294584; color: #fff; }
   :focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: 1px; }
   input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
   h1, h2, h3 { text-wrap: balance; }
@@ -133,21 +133,21 @@
    * blue fill, a clear blue outline and blue text — instead of grey, so they belong with the
    * dark-blue primary button. */
   .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success) {
-    background: #eaf2fa; border-color: #4d8ac0; color: #1f5f8f; }
+    background: #e9edf6; border-color: #294584; color: #294584; }
   .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):hover:not(:disabled) {
-    background: #dbe9f6; border-color: #236798; color: #294584; }
+    background: #dde4f1; border-color: #294584; color: #294584; }
   .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):active:not(:disabled) {
-    background: #cadff1; }
+    background: #cfd9ec; }
   .dark .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success) {
-    background: rgba(111, 163, 216, .15); border-color: rgba(111, 163, 216, .4); color: #b4d1ee; }
+    background: rgba(111, 163, 216, .15); border-color: rgba(111, 163, 216, .4); color: #6fa3d8; }
   .dark .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):hover:not(:disabled) {
-    background: rgba(111, 163, 216, .24); border-color: rgba(111, 163, 216, .6); color: #d6e7f7; }
+    background: rgba(111, 163, 216, .24); border-color: rgba(111, 163, 216, .6); color: #6fa3d8; }
   .dark .ps-btn:not(.ps-btn-primary):not(.ps-btn-danger):not(.ps-btn-success):not(.ps-btn-quiet):not(.ps-btn-quiet-danger):not(.ps-btn-ghost):not(.ps-btn-outline-danger):not(.ps-btn-outline-warn):not(.ps-btn-static-success):active:not(:disabled) {
     background: rgba(111, 163, 216, .32); }
-  .ps-btn-primary { background: #236798; border-color: #236798; color: #fff; }
-  .ps-btn-primary:hover:not(:disabled) { background: #294584; border-color: #294584; color: #fff; }
-  .ps-btn-primary:active:not(:disabled) { background: #1f3768; border-color: #1f3768; }
-  .ps-btn-primary:focus-visible { box-shadow: inset 0 0 0 1px #236798, inset 0 0 0 2px #fff; }
+  .ps-btn-primary { background: #294584; border-color: #294584; color: #fff; }
+  .ps-btn-primary:hover:not(:disabled) { background: #294584; border-color: #294584; color: #fff; filter: brightness(1.2); }
+  .ps-btn-primary:active:not(:disabled) { background: #294584; border-color: #294584; }
+  .ps-btn-primary:focus-visible { box-shadow: inset 0 0 0 1px #294584, inset 0 0 0 2px #fff; }
   .ps-btn-danger { background: #e11d48; border-color: #e11d48; color: #fff; }
   .ps-btn-danger:hover:not(:disabled) { background: #be123c; border-color: #be123c; color: #fff; }
   .ps-btn-success { background: #059669; border-color: #059669; color: #fff; }
@@ -275,7 +275,7 @@
   .ps-nav-link { position: relative; padding: 1.05rem .15rem; font-size: .875rem; font-weight: 600; color: rgba(255, 255, 255, .8); }
   .ps-nav-link:hover { color: #fff; }
   .ps-nav-link.is-active { color: #fff; }
-  .ps-nav-link.is-active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #4d8ac0; }
+  .ps-nav-link.is-active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #fff; }
   .ps-footer { border-top: 1px solid var(--ps-border-subtle); background: var(--ps-surface); color: var(--ps-text-subtle); }
   .ps-footer a { color: var(--ps-progressive); }
 
@@ -284,7 +284,7 @@
   .ps-hero-lines { position: absolute; inset: 0; pointer-events: none; opacity: .55;
                    background-image: repeating-linear-gradient(180deg, transparent 0 27px, var(--ps-border-muted) 27px 28px);
                    -webkit-mask-image: linear-gradient(90deg, transparent 35%, #000 100%); mask-image: linear-gradient(90deg, transparent 35%, #000 100%); }
-  .ps-hero-margin { position: absolute; top: 0; bottom: 0; left: .7rem; width: 1px; background: #4d8ac0; opacity: .5; pointer-events: none; }
+  .ps-hero-margin { position: absolute; top: 0; bottom: 0; left: .7rem; width: 1px; background: #294584; opacity: .5; pointer-events: none; }
   @media (min-width: 1024px) { .ps-hero-margin { left: 1.1rem; } }
   /* home page totals (desktop only): Codex icon beside a slightly larger label and number */
   .ps-hero-stat-l { display: flex; align-items: center; gap: .55rem; font-size: .875rem; }
@@ -294,7 +294,7 @@
   /* list rows */
   .ps-row { display: block; background: var(--ps-surface); border: 1px solid var(--ps-border-muted); border-radius: 4px; box-shadow: var(--ps-shadow);
             color: var(--ps-text); transition: border-color .12s, box-shadow .12s; }
-  a.ps-row:hover, .ps-row.is-link:hover { border-color: var(--ps-progressive); box-shadow: 0 2px 6px rgba(35, 103, 152, .16); color: var(--ps-text); }
+  a.ps-row:hover, .ps-row.is-link:hover { border-color: var(--ps-progressive); box-shadow: 0 2px 6px rgba(41, 69, 132, .16); color: var(--ps-text); }
   .ps-spine { position: relative; }
   .ps-spine::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; border-radius: 4px 0 0 4px; background: var(--ps-spine, var(--ps-border-subtle)); }
   .ps-spine-inner::before { left: 0; top: 0; bottom: 0; border-radius: 0; } /* spine on the central's own row, not its projects */
@@ -329,7 +329,7 @@
   .dark .ps-logo-tile { border-color: rgba(255, 255, 255, .2); }
   @media (max-width: 479px) { header .ps-logo-tile { width: 32px; height: 29px; border-radius: 7px; } header .ps-logo-tile .ps-logo { width: 24px; height: 17px; } }
   .ps-progress { position: fixed; top: 0; left: 0; height: 3px; z-index: 70;
-                 background: linear-gradient(90deg, #236798, #4d8ac0, #006699);
+                 background: #294584;
                  transition: width .3s ease, opacity .3s ease; }
   /* ---- one recipe per component (UI audit) ---- */
   /* notices: closed / pending / delete request / backup reminder / started-lock; same radius, size and tints */
@@ -337,18 +337,18 @@
                 background: var(--ps-surface); color: var(--ps-text); }
   .ps-callout.is-warn { background: rgba(245, 158, 11, .1); border-color: rgba(245, 158, 11, .35); color: #92400e; }
   .ps-callout.is-danger { background: rgba(244, 63, 94, .08); border-color: rgba(244, 63, 94, .3); color: #9f1239; }
-  .ps-callout.is-info { background: rgba(77, 138, 192, .1); border-color: rgba(77, 138, 192, .35); color: #1f5f8f; }
+  .ps-callout.is-info { background: rgba(41, 69, 132, .1); border-color: rgba(41, 69, 132, .35); color: #294584; }
   .ps-callout.is-neutral { background: var(--ps-interactive); border-color: var(--ps-border); color: var(--ps-text); }
   .dark .ps-callout.is-warn { background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .35); color: #fcd34d; }
   .dark .ps-callout.is-danger { background: rgba(244, 63, 94, .12); border-color: rgba(244, 63, 94, .35); color: #fda4af; }
-  .dark .ps-callout.is-info { background: rgba(111, 163, 216, .12); border-color: rgba(111, 163, 216, .35); color: #b4d1ee; }
+  .dark .ps-callout.is-info { background: rgba(111, 163, 216, .12); border-color: rgba(111, 163, 216, .35); color: #6fa3d8; }
 
   /* segmented toggle (scope, central policies): one active colour in both themes */
   .ps-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--ps-border); border-radius: 4px; overflow: hidden; background: var(--ps-surface); }
   .ps-seg > button { padding: .35rem .75rem; font-size: .75rem; font-weight: 600; min-height: 30px; color: var(--ps-text); transition: background-color .1s, color .1s; }
   .ps-seg > button + button { border-left: 1px solid var(--ps-border); }
   .ps-seg > button:hover:not(.is-active) { background: var(--ps-interactive); }
-  .ps-seg > button.is-active { background: #236798; color: #fff; }
+  .ps-seg > button.is-active { background: #294584; color: #fff; }
   .dark .ps-seg > button.is-active { background: #6fa3d8; color: #0d1420; }
   .ps-seg > button:focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: -2px; }
 
@@ -356,7 +356,7 @@
   .ps-pane-tab { display: inline-flex; align-items: center; gap: .375rem; padding: .35rem .75rem; border-radius: 4px; font-size: .75rem; font-weight: 600;
                  white-space: nowrap; color: var(--ps-text-subtle); transition: background-color .1s, color .1s; }
   .ps-pane-tab:hover:not(.is-active) { background: var(--ps-interactive); color: var(--ps-text); }
-  .ps-pane-tab.is-active { background: #236798; color: #fff; }
+  .ps-pane-tab.is-active { background: #294584; color: #fff; }
   .dark .ps-pane-tab.is-active { background: #6fa3d8; color: #0d1420; }
   .ps-pane-head { min-height: 46px; padding: .4rem .75rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem;
                   background: var(--ps-surface-2); border-bottom: 1px solid var(--ps-border-subtle); }
@@ -402,7 +402,7 @@
  * The templates use Tailwind's dark:slate-* utilities in many places; map them onto the theme
  * tokens above so every surface, border and muted text follows one palette. Declared after the
  * utilities so these win at equal specificity. */
-.dark ::selection { background: #2b6aa3; color: #fff; }
+.dark ::selection { background: #294584; color: #fff; }
 .dark header { background-color: #111b2e; border-bottom-color: #222e41; }
 .dark .dark\:bg-slate-950 { background-color: var(--ps-surface-2); }
 .dark .dark\:bg-slate-950\/40 { background-color: rgba(13, 20, 32, .5); }
@@ -419,8 +419,8 @@
 .dark .dark\:text-slate-50, .dark .dark\:text-slate-100 { color: #eef3f9; }
 .dark .text-slate-500 { color: #8b99ae; }
 .dark .ps-card, .dark .ps-stat, .dark .ps-row, .dark .ps-hero { box-shadow: 0 1px 2px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .025); }
-.dark .ps-btn-primary { background: #2b6aa3; border-color: #2b6aa3; }
-.dark .ps-btn-primary:hover:not(:disabled) { background: #3579b5; border-color: #3579b5; }
+.dark .ps-btn-primary { background: #294584; border-color: #294584; }
+.dark .ps-btn-primary:hover:not(:disabled) { background: #294584; border-color: #294584; }
 .dark .ps-btn-primary:focus-visible { box-shadow: inset 0 0 0 1px #6fa3d8, inset 0 0 0 2px #0d1420; }
 .dark .ps-chip { background: var(--ps-surface-2); }
 .dark .ps-input { background: var(--ps-surface-2); }

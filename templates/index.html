@@ -692,7 +692,7 @@
       </div>
 
       <section class="ps-card overflow-hidden">
-        <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
+        <div class="h-1 bg-ws-dark"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 space-y-3 sm:space-y-2">
           <a v-if="active.contest.hub_slug" :href="'/central/' + active.contest.hub_slug" @click.prevent="openCentral(active.contest.hub_slug)" @mouseenter="prefetchCentral(active.contest.hub_slug)"
              class="inline-flex items-center gap-1 text-xs font-bold hover:underline">
@@ -781,7 +781,7 @@
                 <span class="hidden sm:inline">{{ formatDateRange(active.contest.start_iso, active.contest.end_iso, false) }} (UTC)</span>
               </span>
               <span v-if="countdownText" class="ps-chip !font-bold !text-slate-900 dark:!text-slate-100 max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1" :class="dateRowMode === 'stack' ? '' : 'ml-auto lg:ml-0'" :title="countdownText">
-                <span class="ps-dot" :class="countdownState === 'running' ? 'bg-emerald-500 animate-pulse' : countdownState === 'upcoming' ? 'bg-sky-500' : 'bg-slate-400'"></span>
+                <span class="ps-dot" :class="countdownState === 'running' ? 'bg-emerald-500 animate-pulse' : countdownState === 'upcoming' ? 'bg-ws-dark dark:bg-ws-nature' : 'bg-slate-400'"></span>
                 <span>{{ dateRowMode === 'full' ? countdownText : countdownShort }}</span>
               </span>
             </div>
@@ -1196,7 +1196,7 @@
       </div>
 
       <section class="ps-card overflow-hidden">
-        <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
+        <div class="h-1 bg-ws-dark"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
           <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
             <div class="min-w-0 space-y-1.5">
@@ -1222,7 +1222,7 @@
                 <template v-else>{{ t('datesNotSet') }}</template>
               </span>
               <span v-if="countdownFor(central.central.start_iso, central.central.end_iso)" class="ps-chip !font-bold !text-slate-900 dark:!text-slate-100">
-                <span class="ps-dot" :class="central.central.status === 'running' ? 'bg-emerald-500 animate-pulse' : central.central.status === 'upcoming' ? 'bg-sky-500' : 'bg-slate-400'"></span>{{ countdownFor(central.central.start_iso, central.central.end_iso) }}
+                <span class="ps-dot" :class="central.central.status === 'running' ? 'bg-emerald-500 animate-pulse' : central.central.status === 'upcoming' ? 'bg-ws-dark dark:bg-ws-nature' : 'bg-slate-400'"></span>{{ countdownFor(central.central.start_iso, central.central.end_iso) }}
               </span>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap lg:justify-end max-sm:grid max-sm:grid-cols-2">
@@ -1544,7 +1544,7 @@
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
             <span v-if="juryStats">{{ t('myReviewed') }}: <b class="text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(juryStats.done) }}</b></span>
             <span v-if="juryStats && juryStats.mode === 'equal'">{{ t('assignedRemaining') }}: <b class="text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(juryStats.assigned_pending) }}</b></span>
-            <span v-if="juryScope === 'mine' && active.contest.review_assignment === 'equal'" class="ps-chip ps-chip-sm !bg-sky-500/10 !border-sky-500/30 !text-sky-700 dark:!text-sky-300">{{ t('equalModeBadge') }}</span>
+            <span v-if="juryScope === 'mine' && active.contest.review_assignment === 'equal'" class="ps-chip ps-chip-sm !bg-ws-dark/10 !border-ws-dark/30 !text-ws-dark dark:!text-ws-nature">{{ t('equalModeBadge') }}</span>
           </div>
           <div class="flex items-center gap-2">
             <div v-if="active.contest.review_assignment === 'equal' && active.contest.is_admin" class="ps-seg">
@@ -1831,7 +1831,7 @@
   </main>
 
   <footer class="ps-footer mt-5">
-    <div class="h-[3px] bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature" aria-hidden="true"></div>
+    <div class="h-[3px] bg-ws-dark" aria-hidden="true"></div>
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-1 flex flex-wrap items-baseline justify-center gap-x-2 max-[360px]:gap-x-1.5 gap-y-0.5 max-[360px]:text-[0.6875rem] sm:grid sm:gap-4 sm:grid-cols-[1fr_auto] sm:justify-normal sm:items-center text-xs leading-normal">
       <div class="contents sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-2">
         <span class="ps-wordmark !text-base max-[360px]:!text-sm !font-bold">ProofSource</span>
@@ -1853,7 +1853,7 @@
   <!-- contest configuration: compact summary to confirm before saving -->
   <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
-      <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature shrink-0"></div>
+      <div class="h-1 bg-ws-dark shrink-0"></div>
       <div class="px-4 sm:px-5 pt-3.5 pb-3 border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div class="ps-eyebrow">{{ t('pv_title') }}</div>
         <h3 id="ps-cfgpv-title" class="ps-serif text-lg leading-snug text-slate-900 dark:text-slate-50 break-words">{{ form.title }}</h3>
@@ -2663,13 +2663,13 @@ createApp({
     statusClass(st) {
       return {
         running: '!text-emerald-700 dark:!text-emerald-400 !border-emerald-500/40 !bg-emerald-50 dark:!bg-emerald-950/40',
-        upcoming: '!text-sky-700 dark:!text-sky-400 !border-sky-500/40 !bg-sky-50 dark:!bg-sky-950/40',
+        upcoming: '!text-ws-dark dark:!text-ws-nature !border-ws-dark/40 !bg-ws-dark/5 dark:!bg-ws-nature/10',
         pending_approval: '!text-amber-700 dark:!text-amber-400 !border-amber-500/40 !bg-amber-50 dark:!bg-amber-950/40',
         rejected: '!text-rose-700 dark:!text-rose-400 !border-rose-500/40 !bg-rose-50 dark:!bg-rose-950/40'
       }[st] || '';
     },
     statusDot(st) {
-      return { running: 'bg-emerald-500', upcoming: 'bg-sky-500',
+      return { running: 'bg-emerald-500', upcoming: 'bg-ws-dark dark:bg-ws-nature',
                pending_approval: 'bg-amber-500', rejected: 'bg-rose-500' }[st] || 'bg-slate-400';
     },
     rankClass(idx) {
@@ -2682,7 +2682,7 @@ createApp({
       return { accepted: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300', pending_review: 'border-amber-500/30 text-amber-700 dark:text-amber-300',
                needs_fix: 'border-orange-500/30 text-orange-700 dark:text-orange-300', rejected: 'border-rose-500/30 text-rose-700 dark:text-rose-300',
                reverted: 'border-slate-400/60 text-slate-600 dark:text-slate-400 line-through decoration-slate-400/60',
-               validated: 'border-violet-500/30 text-violet-700 dark:text-violet-300', held: 'border-sky-500/40 text-sky-700 dark:text-sky-300' }[st] || 'border-slate-300';
+               validated: 'border-violet-500/30 text-violet-700 dark:text-violet-300', held: 'border-ws-dark/40 text-ws-dark dark:text-ws-nature' }[st] || 'border-slate-300';
     },
     isExpanded(h) { return this.expanded[h.slug] !== undefined ? this.expanded[h.slug] : h.status === 'running'; },
     toggleTree(slug) { const h = this.centrals.find(x => x.slug === slug); this.expanded = { ...this.expanded, [slug]: !this.isExpanded(h) }; },

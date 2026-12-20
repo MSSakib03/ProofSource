@@ -13,7 +13,7 @@ module.exports = {
       colors: {
         // ProofSource's own Wikisource-logo blues (the original colour theme), used for every accent.
         // Neutrals and status colours are Tailwind's defaults (slate / emerald / amber / rose / sky).
-        ws: { dark: '#294584', chambray: '#375493', cerulean: '#236798', bright: '#006699', nature: '#4D8AC0' }
+        ws: { dark: '#294584', chambray: '#294584', cerulean: '#294584', bright: '#294584', nature: '#6fa3d8' }
       },
       borderRadius: {
         DEFAULT: '2px', sm: '2px', md: '2px', lg: '4px', xl: '6px', '2xl': '8px'
