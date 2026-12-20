@@ -144,7 +144,7 @@
 
   <div class="ps-progress" :style="{ width: loadingBar + '%', opacity: loadingBar > 0 && loadingBar < 100 ? 1 : 0 }"></div>
 
-  <main id="ps-main" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 pb-6 sm:pt-[18px] sm:pb-8 min-w-0">
+  <main id="ps-main" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 pb-6 sm:pt-3 sm:pb-8 min-w-0">
 
     <div v-if="view === 'home'" class="space-y-5 ps-view">
       <section class="ps-hero">
@@ -655,7 +655,7 @@
       </div>
     </div>
 
-    <div v-if="view === 'contest' && active" class="space-y-4 ps-view">
+    <div v-if="view === 'contest' && active" class="space-y-4 sm:space-y-3.5 ps-view">
       <div v-if="active.contest.closed" class="ps-callout is-neutral flex items-start gap-2" role="status">
         <svg class="w-4 h-4 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
         <div class="min-w-0"><div class="font-semibold">{{ t('contestClosed') }}</div><div class="text-xs text-slate-600 dark:text-slate-400 break-words">{{ closedText }}</div></div>
@@ -693,7 +693,7 @@
 
       <section class="ps-card overflow-hidden">
         <div class="h-1 bg-gradient-to-r from-ws-dark via-ws-cerulean to-ws-nature"></div>
-        <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
+        <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 space-y-3 sm:space-y-2.5">
           <a v-if="active.contest.hub_slug" :href="'/central/' + active.contest.hub_slug" @click.prevent="openCentral(active.contest.hub_slug)" @mouseenter="prefetchCentral(active.contest.hub_slug)"
              class="inline-flex items-center gap-1 text-xs font-bold hover:underline">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
@@ -841,7 +841,7 @@
       </div>
 
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
-        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px lg:min-w-0" role="tablist">
+        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px lg:min-w-0 lg:[flex-shrink:.15]" role="tablist">
           <button role="tab" :aria-selected="contestSubTab === 'leaderboard'" @click="contestSubTab = 'leaderboard'" :class="contestSubTab === 'leaderboard' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('leaderboard') }}<span class="ps-count">{{ fmtNum(active.leaderboard.length) }}</span>
           </button>
@@ -863,11 +863,11 @@
         </div>
 
         <div class="ps-lbbar flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 pb-2">
-          <select v-model="reserveBookId" class="ps-input sm:!w-36 lg:!w-24 xl:!w-64 max-w-full truncate" :aria-label="t('anyBook')">
+          <select v-model="reserveBookId" class="ps-input sm:!w-64 sm:min-w-[5.75rem] sm:shrink max-w-full truncate" :aria-label="t('anyBook')">
             <option value="">{{ t('anyBook') }}</option>
             <option v-for="b in active.books.filter(x => x.is_active)" :key="b.id" :value="b.id" :title="b.title">{{ shorten(b.title, 48) }} ({{ b.points }} {{ t('pts') }})</option>
           </select>
-          <button @click="reserveUnproofreadPage" class="ps-btn ps-btn-primary">
+          <button @click="reserveUnproofreadPage" class="ps-btn ps-btn-primary shrink-0">
             <span>{{ t('proofreadAnyPage') }}</span>
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
           </button>

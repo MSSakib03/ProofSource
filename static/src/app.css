@@ -251,11 +251,8 @@
   .ps-tab:hover { color: var(--ps-text); background: var(--ps-interactive); }
   .ps-tab.is-active { color: var(--ps-progressive); box-shadow: inset 0 -2px 0 var(--ps-progressive); }
   .ps-tabs-tight { gap: 0; }
-  @media (min-width: 1024px) and (max-width: 1279px) {
-    .ps-tabs.ps-tabs-tight .ps-tab { padding-left: .35rem; padding-right: .35rem; font-size: .8125rem; }
-    .ps-lbbar .ps-btn { padding: .25rem .5rem; font-size: .8125rem; }
-  }
   .ps-tabs-tight .ps-tab { padding-left: .6rem; padding-right: .6rem; }
+  @media (min-width: 1024px) and (max-width: 1199px) { .ps-tabs.ps-tabs-tight .ps-tab { padding-left: .45rem; padding-right: .45rem; font-size: .8125rem; } }
   .ps-tab .ps-count { font-weight: 400; color: var(--ps-text-subtle); margin-left: .15rem; font-variant-numeric: tabular-nums; }
 
   /* chips */
