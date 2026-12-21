@@ -164,8 +164,9 @@
             <svg class="w-4 h-4 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>
             <span>{{ t('heroEyebrow') }}</span>
           </div>
-          <button type="button" @click="toggleHero" class="ps-btn ps-btn-quiet ps-btn-icon !min-h-0 !min-w-0 !w-7 !h-7 !p-0 shrink-0" :aria-expanded="heroCollapsed ? 'false' : 'true'" aria-controls="ps-hero-body" :title="heroCollapsed ? t('expand') : t('collapse')" :aria-label="heroCollapsed ? t('expand') : t('collapse')">
-            <svg class="w-4 h-4 transition-transform duration-200" :class="heroCollapsed ? '' : 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          <button type="button" @click="toggleHero" class="ps-btn ps-btn-sm shrink-0 !font-semibold" :aria-expanded="heroCollapsed ? 'false' : 'true'" aria-controls="ps-hero-body">
+            <span>{{ heroCollapsed ? t('expand') : t('collapse') }}</span>
+            <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="heroCollapsed ? '' : 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
          </div>
          <div id="ps-hero-body" v-show="!heroCollapsed" class="grid md:grid-cols-[1.55fr_1fr] gap-4 md:gap-8 lg:gap-12 md:items-center">
