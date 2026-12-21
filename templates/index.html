@@ -199,8 +199,8 @@
          </div>
          <div id="ps-hero-body" v-show="!heroCollapsed" class="grid md:grid-cols-[1fr_auto] gap-x-10 gap-y-4 md:items-center">
           <div class="space-y-3 min-w-0">
-            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.15] max-w-[34rem] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
-            <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400">{{ t('heroSubtitle') }}</p>
+            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.15] max-w-[34rem] text-balance text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
+            <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 max-w-[42rem] text-balance">{{ t('heroSubtitle') }}</p>
             <div class="flex flex-wrap gap-2 pt-1" :class="loggedIn ? 'max-md:hidden' : ''">
                 <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary max-md:hidden">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
