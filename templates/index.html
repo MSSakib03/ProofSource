@@ -129,6 +129,10 @@
           </button>
           <div v-if="userMenuOpen" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
             <div class="px-3 py-2 text-xs text-slate-500 dark:text-slate-400 break-words border-b border-slate-200 dark:border-slate-800">{{ currentUser }}</div>
+            <template v-if="isSuperAdmin">
+              <button @click="userMenuOpen = false; guardLeave(openToolAdmins)" class="md:hidden w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="view === 'tooladmins' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('toolAdmins') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openTrash)" class="md:hidden w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="view === 'trash' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('trash') }}</button>
+            </template>
             <button @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
               {{ t('logout') }}
@@ -159,73 +163,76 @@
         <div class="ps-hero-lines hidden md:block" aria-hidden="true"></div>
         <div class="ps-hero-margin hidden md:block" aria-hidden="true"></div>
         <div class="relative px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-         <div class="flex items-center justify-between gap-3" :class="heroCollapsed ? '' : 'mb-2.5'">
+         <div class="flex flex-nowrap md:flex-wrap items-center gap-x-6 gap-y-2" :class="heroCollapsed ? '' : 'mb-2.5'">
           <div class="ps-eyebrow flex items-center gap-2 min-w-0 !text-ws-cerulean dark:!text-ws-nature">
             <svg class="w-4 h-4 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>
             <span>{{ t('heroEyebrow') }}</span>
           </div>
-          <button type="button" @click="toggleHero" class="ps-btn ps-btn-sm shrink-0 !font-semibold" :aria-expanded="heroCollapsed ? 'false' : 'true'" aria-controls="ps-hero-body">
-            <span>{{ heroCollapsed ? t('expand') : t('collapse') }}</span>
-            <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="heroCollapsed ? '' : 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-          </button>
-         </div>
-         <div id="ps-hero-body" v-show="!heroCollapsed" class="grid md:grid-cols-[1.55fr_1fr] gap-4 md:gap-8 lg:gap-12 md:items-center">
-          <div class="space-y-3 min-w-0">
-            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.12] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
-            <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 max-w-2xl">{{ t('heroSubtitle') }}</p>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                <span>{{ t('createContest') }}</span>
-              </button>
-              <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
-                <span>{{ t('newCentral') }}</span>
-              </button>
-              <a v-if="!loggedIn" href="/login" class="ps-btn ps-btn-primary no-underline">{{ t('loginToTakePart') }}</a>
-              <button v-if="isSuperAdmin" @click="guardLeave(openToolAdmins)" class="ps-btn md:hidden">{{ t('toolAdmins') }}</button>
-              <button v-if="isSuperAdmin" @click="guardLeave(openTrash)" class="ps-btn md:hidden">{{ t('trash') }}</button>
-              <a href="https://github.com/MSSakib03/ProofSource#readme" target="_blank" rel="noopener" class="ps-btn ps-btn-quiet no-underline max-md:hidden">{{ t('howItWorks') }} ↗</a>
-            </div>
-          </div>
-          <!-- desktop only (hidden on phones): how it works -->
-          <aside class="hidden md:block rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-5 py-3.5" aria-labelledby="ps-how-title">
-            <h2 id="ps-how-title" class="ps-eyebrow !text-ws-cerulean dark:!text-ws-nature mb-3">{{ t('howItWorks') }}</h2>
-            <ol class="space-y-3">
-              <li v-for="n in [1, 2, 3]" :key="n" class="flex gap-3.5">
-                <span class="ps-serif shrink-0 w-7 h-7 rounded-full text-white bg-ws-dark flex items-center justify-center text-sm" aria-hidden="true">{{ fmtNum(n) }}</span>
-                <div class="min-w-0">
-                  <div class="text-sm font-semibold leading-snug text-slate-900 dark:text-slate-50">{{ t('step' + n + 'Title') }}</div>
-                  <p class="text-[0.8125rem] leading-snug text-slate-600 dark:text-slate-400 mt-0.5">{{ t('step' + n + 'Text') }}</p>
-                </div>
-              </li>
-            </ol>
-          </aside>
-         </div>
           <!-- desktop only (hidden on phones): totals with Wikimedia Codex icons (cdxIconLive, cdxIconArticleCheck, cdxIconLogoWikisource; MIT) -->
-          <dl class="hidden md:grid grid-cols-3 gap-6" :class="heroCollapsed ? 'mt-3' : 'mt-3.5 pt-3 border-t border-slate-200 dark:border-slate-800'">
-            <div class="flex items-center gap-3.5 min-w-0 ">
-              <svg class="w-6 h-6 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="m2.929 2.929 1.414 1.414A7.98 7.98 0 002 10c0 2.21.895 4.21 2.343 5.657l-1.414 1.414A9.97 9.97 0 010 10a9.97 9.97 0 012.929-7.071m14.142 0A9.97 9.97 0 0120 10a9.97 9.97 0 01-2.929 7.071l-1.414-1.414A7.98 7.98 0 0018 10c0-2.21-.895-4.21-2.343-5.657z"/><path d="M7.172 7.172A3.99 3.99 0 006 10c0 1.105.448 2.104 1.172 2.828l-1.414 1.414A5.98 5.98 0 014 10a5.98 5.98 0 011.758-4.242zm7.07-1.414A5.98 5.98 0 0116 10a5.98 5.98 0 01-1.758 4.242l-1.414-1.414A3.99 3.99 0 0014 10a3.99 3.99 0 00-1.172-2.828zM10 8a2 2 0 110 4 2 2 0 010-4"/></svg>
+          <dl class="hidden md:flex items-center gap-6 order-3 w-full lg:order-2 lg:w-auto lg:ml-auto">
+            <div class="flex items-center gap-2 min-w-0 ">
+              <svg class="w-5 h-5 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="m2.929 2.929 1.414 1.414A7.98 7.98 0 002 10c0 2.21.895 4.21 2.343 5.657l-1.414 1.414A9.97 9.97 0 010 10a9.97 9.97 0 012.929-7.071m14.142 0A9.97 9.97 0 0120 10a9.97 9.97 0 01-2.929 7.071l-1.414-1.414A7.98 7.98 0 0018 10c0-2.21-.895-4.21-2.343-5.657z"/><path d="M7.172 7.172A3.99 3.99 0 006 10c0 1.105.448 2.104 1.172 2.828l-1.414 1.414A5.98 5.98 0 014 10a5.98 5.98 0 011.758-4.242zm7.07-1.414A5.98 5.98 0 0116 10a5.98 5.98 0 01-1.758 4.242l-1.414-1.414A3.99 3.99 0 0014 10a3.99 3.99 0 00-1.172-2.828zM10 8a2 2 0 110 4 2 2 0 010-4"/></svg>
               <div class="flex flex-row-reverse justify-end items-center gap-2.5 min-w-0">
                 <dt class="text-[0.8125rem] font-semibold text-slate-600 dark:text-slate-400">{{ t('activeContests') }}</dt>
-                <dd class="ps-serif text-[1.75rem] leading-none tabular-nums text-slate-900 dark:text-slate-50">{{ fmtNum(countByStatus('running')) }}</dd>
+                <dd class="ps-serif text-xl leading-none tabular-nums text-slate-900 dark:text-slate-50">{{ fmtNum(countByStatus('running')) }}</dd>
               </div>
             </div>
-            <div class="flex items-center gap-3.5 min-w-0 pl-6 border-l border-slate-200 dark:border-slate-800">
-              <svg class="w-6 h-6 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M12 1v2H4v14h12v-7h2v9H2V1z"/><path d="m17.4 4.8-6.6 8.8-1.44.169-3.768-3.141 1.28-1.536 2.96 2.466L15.8 3.6z"/></svg>
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="w-5 h-5 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M12 1v2H4v14h12v-7h2v9H2V1z"/><path d="m17.4 4.8-6.6 8.8-1.44.169-3.768-3.141 1.28-1.536 2.96 2.466L15.8 3.6z"/></svg>
               <div class="flex flex-row-reverse justify-end items-center gap-2.5 min-w-0">
                 <dt class="text-[0.8125rem] font-semibold text-slate-600 dark:text-slate-400">{{ t('pagesProofreadAll') }}</dt>
-                <dd class="ps-serif text-[1.75rem] leading-none tabular-nums text-slate-900 dark:text-slate-50">{{ fmtNum(homeTotals.pages) }}</dd>
+                <dd class="ps-serif text-xl leading-none tabular-nums text-slate-900 dark:text-slate-50">{{ fmtNum(homeTotals.pages) }}</dd>
               </div>
             </div>
-            <div class="flex items-center gap-3.5 min-w-0 pl-6 border-l border-slate-200 dark:border-slate-800">
-              <svg class="w-6 h-6 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.94 0a10 10 0 00-8.08 4.2h4.21c.06-.35.16-.72.49-1.04.2-.23.67-.2 1-.26.33-.07.87-.92 1.4-1.17.64.33 1.34.83 1.7 1.08.62-.49 1.16-1.33 1.4-.65.2-.33.53-.54.9-.63.17-.04.4-.03.52-.05.14-.06.42-.27.66-.34-.38.58-.43 2.25-.44 3.06v.35c.55.12 1.25.03 1.49-.35h2.95A9.99 9.99 0 0010 0zm-.36 2.5c.17.47.31.94.26 1.4-.06.3.07.28.31.16s.36-.26.72-.37c.27-.07.08-.26-.05-.4-.4-.34-.82-.56-1.24-.8zm-8.3 2.6A9.95 9.95 0 000 10a10 10 0 0020 0 9.94 9.94 0 00-1.28-4.9H2.8c.52 1.1.81 1.7 2.6 1.46.62-.1 1-.16 1 .48.08.39.38.52 1.15.38.3-.11.57-.28.79-.14h.02v.01a.04.04 0 01.01.02c0 .1-.19.31.04.57.57.55 1.12 1.04 1.7 1.6.13.64.7.55 1.15.42.68-.2.38.1.63.41.14.22.46.81.84.6.01 1.08.28 1.85.84 2.27-.17.63-.33 1.5-.03 2.02-.5-.16-.3.81-.45 1.22-.26.68-.48.65-.72.71.22.24.5.49.92.64v.01l.02.01c0 .23.04.43.18.57-.26-.06-.57-.42-1.08-.19-.56.25-.68.08-.48-.29.26-.57-.3-.78-.88-.92v-.23c.12-.04.26-.08.42-.1.25-.05.42-.14.4-.5-.01-.5-.03-1 0-1.48a6 6 0 01.18-1.21c.07-.2.44-.38.13-.64A42 42 0 008.3 9.3l-.06-.02 1.65 2.93c.2.49.58 1-.1 1.13v.01c-.03.47.06 1.28-.26 1.44-.36.25-.39.48-.42.86-.06.4-.06.86.06 1.18.12.05.24.08.37.1l.32.04c-.43.56-.96.39-1.27-.13l-1.67-2.58c.08-2.51.13-4.2-.05-6.3-.92.08-1.85.01-2.83-.56-.22-.4-.47-.36-.89-.26.05-.37-.1-.73-.32-1.1l-.1-.93H1.29zm14.51 1.03c1.6-.04 1.14 2.78 1.14 4.15h.01l-.13.7-.2 1.21c.07.6-.09.68-.2 1.02 0 1.32-.18 1.7-1.29 2.7a2.16 2.16 0 01-1.17-2.25c.04-.24.2-.51-.01-.9a7.4 7.4 0 01.14-3.35.6.6 0 01.2-.02.63.63 0 00.57-.74 3.3 3.3 0 00.6-.2c-.81-.76-.52-2.3.34-2.32"/></svg>
+            <div class="flex items-center gap-2 min-w-0">
+              <svg class="w-5 h-5 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M9.94 0a10 10 0 00-8.08 4.2h4.21c.06-.35.16-.72.49-1.04.2-.23.67-.2 1-.26.33-.07.87-.92 1.4-1.17.64.33 1.34.83 1.7 1.08.62-.49 1.16-1.33 1.4-.65.2-.33.53-.54.9-.63.17-.04.4-.03.52-.05.14-.06.42-.27.66-.34-.38.58-.43 2.25-.44 3.06v.35c.55.12 1.25.03 1.49-.35h2.95A9.99 9.99 0 0010 0zm-.36 2.5c.17.47.31.94.26 1.4-.06.3.07.28.31.16s.36-.26.72-.37c.27-.07.08-.26-.05-.4-.4-.34-.82-.56-1.24-.8zm-8.3 2.6A9.95 9.95 0 000 10a10 10 0 0020 0 9.94 9.94 0 00-1.28-4.9H2.8c.52 1.1.81 1.7 2.6 1.46.62-.1 1-.16 1 .48.08.39.38.52 1.15.38.3-.11.57-.28.79-.14h.02v.01a.04.04 0 01.01.02c0 .1-.19.31.04.57.57.55 1.12 1.04 1.7 1.6.13.64.7.55 1.15.42.68-.2.38.1.63.41.14.22.46.81.84.6.01 1.08.28 1.85.84 2.27-.17.63-.33 1.5-.03 2.02-.5-.16-.3.81-.45 1.22-.26.68-.48.65-.72.71.22.24.5.49.92.64v.01l.02.01c0 .23.04.43.18.57-.26-.06-.57-.42-1.08-.19-.56.25-.68.08-.48-.29.26-.57-.3-.78-.88-.92v-.23c.12-.04.26-.08.42-.1.25-.05.42-.14.4-.5-.01-.5-.03-1 0-1.48a6 6 0 01.18-1.21c.07-.2.44-.38.13-.64A42 42 0 008.3 9.3l-.06-.02 1.65 2.93c.2.49.58 1-.1 1.13v.01c-.03.47.06 1.28-.26 1.44-.36.25-.39.48-.42.86-.06.4-.06.86.06 1.18.12.05.24.08.37.1l.32.04c-.43.56-.96.39-1.27-.13l-1.67-2.58c.08-2.51.13-4.2-.05-6.3-.92.08-1.85.01-2.83-.56-.22-.4-.47-.36-.89-.26.05-.37-.1-.73-.32-1.1l-.1-.93H1.29zm14.51 1.03c1.6-.04 1.14 2.78 1.14 4.15h.01l-.13.7-.2 1.21c.07.6-.09.68-.2 1.02 0 1.32-.18 1.7-1.29 2.7a2.16 2.16 0 01-1.17-2.25c.04-.24.2-.51-.01-.9a7.4 7.4 0 01.14-3.35.6.6 0 01.2-.02.63.63 0 00.57-.74 3.3 3.3 0 00.6-.2c-.81-.76-.52-2.3.34-2.32"/></svg>
               <div class="flex flex-row-reverse justify-end items-center gap-2.5 min-w-0">
                 <dt class="text-[0.8125rem] font-semibold text-slate-600 dark:text-slate-400">{{ t('wikisourcesWord') }}</dt>
-                <dd class="ps-serif text-[1.75rem] leading-none tabular-nums text-slate-900 dark:text-slate-50">{{ fmtNum(homeTotals.projects) }}</dd>
+                <dd class="ps-serif text-xl leading-none tabular-nums text-slate-900 dark:text-slate-50">{{ fmtNum(homeTotals.projects) }}</dd>
               </div>
             </div>
           </dl>
+          <button type="button" @click="toggleHero" class="ps-btn ps-btn-sm shrink-0 !font-semibold order-2 lg:order-3 ml-auto lg:ml-0 max-sm:!w-8 max-sm:!h-8 max-sm:!px-0" :aria-expanded="heroCollapsed ? 'false' : 'true'" aria-controls="ps-hero-body" :title="heroCollapsed ? t('expand') : t('collapse')" :aria-label="heroCollapsed ? t('expand') : t('collapse')">
+            <span class="max-sm:hidden">{{ heroCollapsed ? t('expand') : t('collapse') }}</span>
+            <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="heroCollapsed ? '' : 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+         </div>
+         <div id="ps-hero-body" v-show="!heroCollapsed" class="space-y-3">
+          <div class="space-y-2.5 min-w-0">
+            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.12] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
+            <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 ">{{ t('heroSubtitle') }}</p>
+                        <div class="lg:flex lg:items-center lg:justify-between lg:gap-6">
+<div class="flex flex-wrap gap-2 pt-1" :class="loggedIn ? 'max-md:hidden' : ''">
+                <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary max-md:hidden">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  <span>{{ t('createContest') }}</span>
+                </button>
+                <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn max-md:hidden">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
+                  <span>{{ t('newCentral') }}</span>
+                </button>
+                <a v-if="!loggedIn" href="/login" class="ps-btn ps-btn-primary no-underline">{{ t('loginToTakePart') }}</a>
+                <a href="https://github.com/MSSakib03/ProofSource#readme" target="_blank" rel="noopener" class="ps-btn ps-btn-quiet no-underline max-md:hidden">{{ t('howItWorks') }} ↗</a>
+              </div>
+            <ol class="hidden lg:flex items-center gap-7 min-w-0" :aria-label="t('howItWorks')">
+              <li v-for="n in [1, 2, 3]" :key="n" class="flex items-center gap-2 min-w-0" :title="t('step' + n + 'Text')">
+                <span class="ps-serif shrink-0 w-6 h-6 rounded-full text-white bg-ws-dark flex items-center justify-center text-xs" aria-hidden="true">{{ fmtNum(n) }}</span>
+                <span class="text-[0.8125rem] font-semibold leading-snug text-slate-700 dark:text-slate-200">{{ t('step' + n + 'Title') }}</span>
+              </li>
+            </ol>
+            </div>
+          </div>
+         </div>
+         <div v-if="loggedIn" class="md:hidden flex flex-wrap gap-2" :class="heroCollapsed ? 'mt-0' : 'mt-3'">
+          <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                <span>{{ t('createContest') }}</span>
+              </button>
+          <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
+                <span>{{ t('newCentral') }}</span>
+              </button>
+         </div>
         </div>
       </section>
 
@@ -2583,6 +2590,7 @@ createApp({
       this.wordmarkHidden = false; this.wordmarkSmall = false;
       if (!this.loggedIn) { this.userMenuCompact = false; this.userMenuIcon = false; }
       else if (window.innerWidth < 640) { this.userMenuCompact = true; this.userMenuIcon = true; }
+      else if (this.isSuperAdmin && window.innerWidth < 768) { this.userMenuCompact = true; this.userMenuIcon = false; }   // tool admins: Tool admins and Trash live in the dropdown
       else { this.userMenuCompact = false; this.userMenuIcon = false; }
       await this.$nextTick();
       if (stale()) return;
