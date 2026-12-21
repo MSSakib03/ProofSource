@@ -163,7 +163,7 @@
         <div class="ps-hero-lines hidden md:block" aria-hidden="true"></div>
         <div class="ps-hero-margin hidden md:block" aria-hidden="true"></div>
         <div class="relative px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
-         <div class="flex flex-nowrap md:flex-wrap items-center gap-x-6 gap-y-2" :class="heroCollapsed ? '' : 'mb-2.5'">
+         <div class="flex flex-nowrap md:flex-wrap items-center gap-x-6 gap-y-2" :class="heroCollapsed ? '' : 'mb-1.5'">
           <div class="ps-eyebrow flex items-center gap-2 min-w-0 !text-ws-cerulean dark:!text-ws-nature">
             <svg class="w-4 h-4 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5.5Q7 4 11.5 6v13Q7 17 2 18.5z"/><path d="M22 5.5Q17 4 12.5 6v13q4.5-2 9.5-.5z"/></svg>
             <span>{{ t('heroEyebrow') }}</span>
@@ -197,12 +197,11 @@
             <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="heroCollapsed ? '' : 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
          </div>
-         <div id="ps-hero-body" v-show="!heroCollapsed" class="space-y-3">
-          <div class="space-y-2.5 min-w-0">
-            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.12] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
-            <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 ">{{ t('heroSubtitle') }}</p>
-                        <div class="lg:flex lg:items-center lg:justify-between lg:gap-6">
-<div class="flex flex-wrap gap-2 pt-1" :class="loggedIn ? 'max-md:hidden' : ''">
+         <div id="ps-hero-body" v-show="!heroCollapsed" class="grid md:grid-cols-[1fr_auto] gap-x-10 gap-y-3 md:items-center">
+          <div class="space-y-2 min-w-0">
+            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.1] text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
+            <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400">{{ t('heroSubtitle') }}</p>
+            <div class="flex flex-wrap gap-2 pt-1" :class="loggedIn ? 'max-md:hidden' : ''">
                 <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary max-md:hidden">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
                   <span>{{ t('createContest') }}</span>
@@ -214,27 +213,30 @@
                 <a v-if="!loggedIn" href="/login" class="ps-btn ps-btn-primary no-underline">{{ t('loginToTakePart') }}</a>
                 <a href="https://github.com/MSSakib03/ProofSource#readme" target="_blank" rel="noopener" class="ps-btn ps-btn-quiet no-underline max-md:hidden">{{ t('howItWorks') }} ↗</a>
               </div>
-            <ol class="hidden lg:flex items-center gap-7 min-w-0" :aria-label="t('howItWorks')">
-              <li v-for="n in [1, 2, 3]" :key="n" class="flex items-center gap-2 min-w-0" :title="t('step' + n + 'Text')">
+          </div>
+          <!-- desktop only (hidden on phones): how it works, step titles only -->
+          <aside class="hidden md:block w-60 lg:w-72 rounded border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-4 py-3" aria-labelledby="ps-how-title">
+            <h2 id="ps-how-title" class="ps-eyebrow !text-ws-cerulean dark:!text-ws-nature mb-2.5">{{ t('howItWorks') }}</h2>
+            <ol class="space-y-2.5">
+              <li v-for="n in [1, 2, 3]" :key="n" class="flex items-center gap-3" :title="t('step' + n + 'Text')">
                 <span class="ps-serif shrink-0 w-6 h-6 rounded-full text-white bg-ws-dark flex items-center justify-center text-xs" aria-hidden="true">{{ fmtNum(n) }}</span>
-                <span class="text-[0.8125rem] font-semibold leading-snug text-slate-700 dark:text-slate-200">{{ t('step' + n + 'Title') }}</span>
+                <span class="text-sm font-semibold leading-snug text-slate-900 dark:text-slate-50">{{ t('step' + n + 'Title') }}</span>
               </li>
             </ol>
-            </div>
-          </div>
-         </div>
-         <div v-if="loggedIn" class="md:hidden flex flex-wrap gap-2" :class="heroCollapsed ? 'mt-0' : 'mt-3'">
-          <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                <span>{{ t('createContest') }}</span>
-              </button>
-          <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
-                <span>{{ t('newCentral') }}</span>
-              </button>
+          </aside>
          </div>
         </div>
       </section>
+      <div v-if="loggedIn" class="md:hidden flex gap-2">
+      <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary flex-1">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>{{ t('createContest') }}</span>
+      </button>
+      <button v-if="loggedIn" @click="guardLeave(openCreateCentral)" class="ps-btn flex-1">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="2.5"></circle><circle cx="5" cy="19" r="2.5"></circle><circle cx="19" cy="19" r="2.5"></circle><path d="M12 7.5v4M12 11.5 5 16.5M12 11.5l7 5"></path></svg>
+      <span>{{ t('newCentral') }}</span>
+      </button>
+      </div>
 
       <div class="space-y-2">
         <div class="ps-tabs" role="tablist">
