@@ -28,6 +28,12 @@
   src: url('../fonts/noto-sans-bengali-digits-600.woff2') format('woff2'); unicode-range: U+09E6-09EF; }
 @font-face { font-family: 'PS Bangla'; font-style: normal; font-weight: 700; font-display: swap; size-adjust: 105%;
   src: url('../fonts/noto-sans-bengali-digits-700.woff2') format('woff2'); unicode-range: U+09E6-09EF; }
+/* Serif digits: Georgia and Linux Libertine draw 0-9 as old-style figures that rise and sink (3,870 looks uneven).
+ * This face covers ONLY the digits 0-9 and points at a lining-figure serif the device already has, so the heading
+ * font stays as it is and numbers sit on one line. No download; if none of these exist the normal font is used. */
+@font-face { font-family: 'PS Lining Digits'; font-style: normal; font-weight: 400; size-adjust: 108%;
+  src: local('Times New Roman'), local('TimesNewRomanPSMT'), local('Liberation Serif'), local('Tinos'), local('Noto Serif'), local('Times');
+  unicode-range: U+0030-0039; }
 @font-face { font-family: 'PS Bangla Serif'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('../fonts/tiro-bangla-bengali-400.woff2') format('woff2'); unicode-range: U+0951-0952, U+0964-0965, U+0980-09E5, U+09F0-09FE, U+200C-200D, U+25CC, U+09E6-09EF; }
 
