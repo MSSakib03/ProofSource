@@ -30,7 +30,7 @@ module.exports = {
         // otherwise a system font with its own Bengali glyphs would win. See static/fonts/README.md.
         sans: ['"PS Bangla"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'Inter', 'Lato', '"Noto Sans"',
                '"Noto Sans Bengali"', '"Nirmala UI"', 'Vrinda', 'Helvetica', 'Arial', 'sans-serif'],
-        serif: ['"PS Bangla Serif"', '"Linux Libertine"', '"Georgia"', '"Times"', '"Source Serif Pro"', '"Noto Serif Bengali"',
+        serif: ['"PS Lining Digits"', '"PS Bangla Serif"', '"Linux Libertine"', '"Georgia"', '"Times"', '"Source Serif Pro"', '"Noto Serif Bengali"',
                 '"Noto Serif"', 'serif'],
         mono: ['Menlo', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace']
       }
