@@ -19,7 +19,7 @@ from flask import Flask, abort, g, render_template, request, jsonify, session, r
 from sqlalchemy import func, case, and_, or_
 from sqlalchemy.exc import IntegrityError
 from models import (db, utcnow, Contest, IndexBook, ContestPage, OAuthLogin, AuditLog, SlugAlias, Hub, Enrollment,
-                    ToolAdmin, UserRename, RenameScan, migrate_schema)
+                    ToolAdmin, ToolSetting, UserRename, RenameScan, migrate_schema)
 import db_config
 import security
 from security import limiter
@@ -1961,6 +1961,75 @@ def api_approve_contest(cid):
     return jsonify({"success": True, "approval_status": c.approval_status})
 
 
+# ---------- leaderboard design (tool admins only; chosen separately for phones and computers) ----------
+LB_DESIGNS = ("classic", "bar", "icons", "compact", "table", "podium", "race")
+LB_DEVICES = ("phone", "desktop")
+
+
+def tool_leaderboard_design() -> dict:
+    """The tool-wide design of each device; 'classic' until a tool admin picks another one."""
+    rows = {s.name: s.value for s in ToolSetting.query.filter(
+        ToolSetting.name.in_([f"lb_{d}" for d in LB_DEVICES])).all()}
+    return {d: rows.get(f"lb_{d}") if rows.get(f"lb_{d}") in LB_DESIGNS else "classic" for d in LB_DEVICES}
+
+
+def leaderboard_design(c: Contest) -> dict:
+    """What the contest page shows (phone, desktop), its own choice ("" = follow the tool) and the tool's."""
+    tool = tool_leaderboard_design()
+    own = {d: getattr(c, f"lb_{d}") if getattr(c, f"lb_{d}") in LB_DESIGNS else "" for d in LB_DEVICES}
+    return {**{d: own[d] or tool[d] for d in LB_DEVICES}, "own": own, "tool": tool}
+
+
+def _design_input(allow_empty: bool):
+    """The devices named in the request -> design; None when a value is not a known design."""
+    data = json_body()
+    out = {d: data[d] for d in LB_DEVICES if d in data}
+    ok = LB_DESIGNS + (("",) if allow_empty else ())
+    return out if out and all(isinstance(v, str) and v in ok for v in out.values()) else None
+
+
+@app.route("/api/admin/leaderboard-design", methods=["GET", "POST"])
+def api_tool_leaderboard_design():
+    user = get_current_user()
+    if not is_super_admin(user):
+        return err("super_admin_only", 403)
+    if request.method == "POST":
+        picked = _design_input(allow_empty=False)
+        if picked is None:
+            return err("invalid_value")
+        old = tool_leaderboard_design()
+        for d, design in picked.items():
+            if design == old[d]:
+                continue
+            row = db.session.get(ToolSetting, f"lb_{d}")
+            if not row:
+                row = ToolSetting(name=f"lb_{d}")
+                db.session.add(row)
+            row.value, row.updated_by = design, user
+            log_action(None, "tool_setting_change", f"lb_{d}", old=old[d], new=design, username=user)
+        db.session.commit()
+    return jsonify({"success": True, "designs": list(LB_DESIGNS), **tool_leaderboard_design()})
+
+
+@app.route("/api/contests/<int:cid>/leaderboard-design", methods=["POST"])
+def api_contest_leaderboard_design(cid):
+    """One contest's own design. Only looks change, so a closed contest can be changed too."""
+    c = live_contest(cid)
+    user = get_current_user()
+    if not is_super_admin(user):
+        return err("super_admin_only", 403)
+    picked = _design_input(allow_empty=True)
+    if picked is None:
+        return err("invalid_value")
+    for d, design in picked.items():
+        old = getattr(c, f"lb_{d}") or ""
+        if design != old:
+            setattr(c, f"lb_{d}", design or None)
+            log_action(c.id, "config_change", f"leaderboard_design_{d}", old=old, new=design, username=user)
+    db.session.commit()
+    return jsonify({"success": True, "leaderboard_design": leaderboard_design(c)})
+
+
 def contest_payload(c: Contest, current_user):
     now = utcnow()
     is_adm = is_contest_admin(c, current_user)
@@ -2073,6 +2142,7 @@ def contest_payload(c: Contest, current_user):
             "can_submit": mode == "manual" and c.approval_status == "approved" and now <= c.end_time + SUBMIT_GRACE
                           and not c.closed_at,
             "sync_running": bool(c.sync_started_at and (now - c.sync_started_at).total_seconds() < 600),
+            "leaderboard_design": leaderboard_design(c),
         },
         "stats": {
             "total_books": len([b for b in c.books if b.is_active]),

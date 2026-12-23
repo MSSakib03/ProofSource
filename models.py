@@ -110,6 +110,9 @@ class Contest(db.Model):
     # --- v10: trash (see Hub.deleted_at) ---
     deleted_at = db.Column(db.DateTime, nullable=True, index=True)
     deleted_by = db.Column(db.String(100), nullable=True)
+    # leaderboard design chosen by a tool admin for this contest; empty = the tool-wide one (ToolSetting)
+    lb_phone = db.Column(db.String(20), nullable=True)
+    lb_desktop = db.Column(db.String(20), nullable=True)
 
     books = db.relationship('IndexBook', backref='contest', cascade="all, delete-orphan", lazy=True)
     pages = db.relationship('ContestPage', backref='contest', cascade="all, delete-orphan", lazy=True)
@@ -275,6 +278,16 @@ class ToolAdmin(db.Model):
     username = db.Column(db.String(100), nullable=False, unique=True)
     added_by = db.Column(db.String(100), nullable=False, default="")
     created_at = db.Column(db.DateTime, default=utcnow)
+
+
+class ToolSetting(db.Model):
+    """Tool-wide settings changed from the UI by tool admins (key -> value)."""
+    __tablename__ = 'tool_settings'
+    __table_args__ = MYSQL_TABLE_ARGS
+    name = db.Column(db.String(60), primary_key=True)
+    value = db.Column(db.Text, default="")
+    updated_by = db.Column(db.String(100), nullable=False, default="")
+    updated_at = db.Column(db.DateTime, default=utcnow, onupdate=utcnow)
 
 
 class UserRename(db.Model):

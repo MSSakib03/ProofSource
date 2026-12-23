@@ -303,9 +303,15 @@ The **Pending Approval** tab on the home page lists everything waiting.
 
 ## For tool admins
 
-Tool admins can approve any contest, delete contests when their admins ask for it and take database snapshots. Open **Tool admins** in the top menu to see the list:
+Tool admins can approve any contest, delete contests when their admins ask for it and take database snapshots. Open **Tool settings** in the top menu to see the list:
 - **Permanent** tool admins come from the server configuration (`PROOFSOURCE_SUPER_ADMINS`; by default *MS Sakib*) and cannot be removed from the page.
 - Any tool admin can **add** another tool admin by Wikimedia username, or **remove** one that was added there. Every change is recorded.
+
+**Leaderboard design.** Tool admins choose how leaderboards look, separately for phones and for computers:
+- For the whole tool: **Tool settings → Leaderboard design**.
+- For one contest: open the contest; the **Leaderboard design** menu sits above its leaderboard. *Tool setting* there means the contest follows the tool-wide choice.
+
+The designs are *Classic* (the default), *Progress bar*, *Icons*, *Compact* (tap a row for its counts), *Small table*, *Podium* and *Points race*. A central contest's combined leaderboard always keeps its own table.
 
 ---
 
