@@ -17,9 +17,10 @@
     window.PS_FIRST = { url: PS_INITIAL.first_data, answer: fetch(PS_INITIAL.first_data, { credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, ok: r.ok, data: d }; }); }).catch(function () { return null; }) };
     (function () {   /* the visitor's own choices, else the tool's defaults (applied before first paint) */
-      var look = PS_INITIAL.look || {}, own = {}, root = document.documentElement;
+      var device = window.innerWidth < 640 ? 'phone' : 'desktop', look = (PS_INITIAL.look || {})[device] || {}, own = {}, root = document.documentElement;
       try {
         own = JSON.parse(localStorage.getItem('ps_look') || 'null') || { theme: localStorage.getItem('ws_theme'), size: localStorage.getItem('ps_text_size') };
+        own = own.phone || own.desktop ? own[device] || {} : own;      // one set for both devices: saved before they were separate
       } catch (e) {}
       var theme = own.theme || look.theme, size = own.size || look.size;
       if (theme === 'dark' || (theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -368,7 +369,7 @@
 
         <div class="ps-tabs !mt-2" role="tablist">
           <button v-for="tab in cfgTabs" :key="tab" type="button" role="tab" :aria-selected="cfgTab === tab" @click="cfgTab = tab"
-                  :class="cfgTab === tab ? 'ps-tab is-active' : 'ps-tab'" class="whitespace-nowrap">{{ t('cfg_' + tab) }}<span v-if="tab === 'books' && cfgBookCount" class="ps-count">{{ fmtNum(cfgBookCount) }}</span><span v-if="view === 'edit_config' && cfgTabDirty[tab]" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ms-1.5 align-middle" :title="t('unsavedChanges')"></span></button>
+                  :class="cfgTab === tab ? 'ps-tab is-active' : 'ps-tab'" class="whitespace-nowrap">{{ t(tab === 'look' ? 'appearance' : 'cfg_' + tab) }}<span v-if="tab === 'books' && cfgBookCount" class="ps-count">{{ fmtNum(cfgBookCount) }}</span><span v-if="view === 'edit_config' && cfgTabDirty[tab]" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ms-1.5 align-middle" :title="t('unsavedChanges')"></span></button>
         </div>
 
         <div v-if="view === 'edit_config' && active && active.contest.hub_slug" class="text-xs p-3 rounded-lg bg-ws-nature/10 border border-ws-nature/25 text-ws-dark dark:text-ws-nature">
@@ -647,7 +648,7 @@
         </div>
 
         <p v-show="view === 'edit_config' && cfgTab === 'books'" class="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">{{ t('booksSaveNote') }}</p>
-        <div v-show="cfgTab !== 'backup' && cfgTab !== 'status' && !(view === 'edit_config' && cfgTab === 'books')" class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <div v-show="cfgTab !== 'backup' && cfgTab !== 'status' && cfgTab !== 'look' && !(view === 'edit_config' && cfgTab === 'books')" class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
           <!-- new contest: walk through the tabs with Next; the last tab saves. Existing contest: save from any tab. -->
           <button v-if="view === 'create' && cfgTabIndex > 0" type="button" @click="cfgStep(-1)" class="ps-btn ps-btn-quiet">{{ t('cfgBack') }}</button>
           <button v-if="view === 'create' && !cfgIsLast" type="button" @click="cfgStep(1)" class="ps-btn ps-btn-primary">{{ t('cfgNext') }}</button>
@@ -657,6 +658,11 @@
         </div>
       </div>
 
+      <!-- this contest's own appearance (tool admins only) -->
+      <div v-if="cfgTab === 'look' && cfgTabs.includes('look')" class="mt-3 ps-card p-4 sm:p-6 space-y-4">
+        <p class="text-sm text-slate-600 dark:text-slate-400">{{ t('lbContestHelp') }}</p>
+        <look-form mode="contest" :value="active.contest.look" :designs="lbDesigns" :defaults="lookTool" :busy="busy" @set="setContestLook"></look-form>
+      </div>
       <div v-if="view === 'edit_config' && active && active.contest.is_admin" v-show="cfgTab === 'status'" class="mt-3 ps-card p-4 sm:p-6 space-y-3">
         <h3 class="text-sm font-semibold">{{ t('closeContestTitle') }}</h3>
         <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('closeContestHelp') }}</p>
@@ -923,26 +929,6 @@
         </div>
       </div>
 
-      <!-- tool admins: this contest's own leaderboard design; the leaderboard below changes at once -->
-      <details v-if="contestSubTab === 'leaderboard' && isSuperAdmin && active.contest.leaderboard_design" class="ps-card ps-lbset">
-        <summary>{{ t('lbDesign') }}: <b>{{ t('lbd_' + lbDesign) }}</b></summary>
-        <div class="space-y-3">
-          <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('lbContestHelp') }}</p>
-          <div class="grid sm:grid-cols-2 gap-3">
-            <label class="block space-y-1"><span class="ps-label">{{ t('lbPhone') }}</span>
-              <select class="ps-input" :disabled="busy" :value="active.contest.leaderboard_design.own.phone" @change="setContestDesign('phone', $event)">
-                <option value="">{{ t('lbToolDefault').replace('{d}', t('lbd_' + active.contest.leaderboard_design.tool.phone)) }}</option>
-                <option v-for="d in lbDesigns" :key="d" :value="d">{{ t('lbd_' + d) }}</option>
-              </select></label>
-            <label class="block space-y-1"><span class="ps-label">{{ t('lbDesktop') }}</span>
-              <select class="ps-input" :disabled="busy" :value="active.contest.leaderboard_design.own.desktop" @change="setContestDesign('desktop', $event)">
-                <option value="">{{ t('lbToolDefault').replace('{d}', t('lbd_' + active.contest.leaderboard_design.tool.desktop)) }}</option>
-                <option v-for="d in lbDesigns" :key="d" :value="d">{{ t('lbd_' + d) }}</option>
-              </select></label>
-          </div>
-        </div>
-      </details>
-
       <div v-if="contestSubTab === 'leaderboard'" class="ps-card overflow-hidden">
 <!-- part:core.lbtop if lbMe || lbPodium.length -->
         <div v-if="lbMe || lbPodium.length" class="ps-lbm ps-lbm-top">
@@ -976,7 +962,7 @@
               <th class="w-pts">{{ t('points') }}</th>
             </tr></thead>
             <tbody>
-              <tr v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols]" :class="{ 'is-me': isMe(r.username) }">
+              <tr v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols, lbRaceMax]" :class="{ 'is-me': isMe(r.username), 'ps-race': lbRaceMax }" :style="raceStyle(r)">
                 <td class="w-rank"><span class="ps-lbm-rank ps-serif tabular-nums" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span></td>
                 <td class="w-name"><button type="button" @click="openUserPages(r.username)" class="ps-lbm-name" :title="r.username">{{ r.username }}</button></td>
                 <td v-for="c in lbTableCols" :key="c.key" :class="r[c.key] ? 'is-' + c.key : 'is-zero'">{{ fmtNum(r[c.key]) }}</td>
@@ -986,9 +972,9 @@
           </table>
 
           <ol v-else-if="lbDesign === 'compact'">
-            <li v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols]">
+            <li v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols, lbRaceMax]">
               <details :class="{ 'is-me': isMe(r.username) }">
-                <summary class="ps-lbm-row">
+                <summary class="ps-lbm-row" :class="{ 'ps-race': lbRaceMax }" :style="raceStyle(r)">
                 <span class="ps-lbm-rank ps-serif tabular-nums" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span>
                 <span class="ps-lbm-name">{{ r.username }}</span>
                 <span class="ps-lbm-pts">{{ fmtNum(r.points) }} <small>{{ t('pts') }}</small></span>
@@ -1003,9 +989,8 @@
           </ol>
 
           <ol v-else>
-            <li v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols, lbMax, lbMaxPoints, lbGrid]">
-              <button type="button" @click="openUserPages(r.username)" class="ps-lbm-row" :class="{ 'is-me': isMe(r.username) }">
-                <span v-if="lbDesign === 'race'" class="ps-lbm-fill" :style="{ width: (100 * r.points / lbMaxPoints) + '%' }" aria-hidden="true"></span>
+            <li v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols, lbMax, lbRaceMax, lbGrid]">
+              <button type="button" @click="openUserPages(r.username)" class="ps-lbm-row" :class="{ 'is-me': isMe(r.username), 'ps-race': lbRaceMax }" :style="raceStyle(r)">
                 <span class="ps-lbm-rank ps-serif tabular-nums" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span>
                 <span class="ps-lbm-name">{{ r.username }}</span>
                 <span class="ps-lbm-pts">{{ fmtNum(r.points) }} <small>{{ t('pts') }}</small></span>
@@ -1042,7 +1027,7 @@
               <tr v-if="active.leaderboard.length === 0">
                 <td colspan="10" class="py-8 text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td>
               </tr>
-              <tr v-for="(r, idx) in active.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, idx, lang, i18nRev, currentUser, active.contest.review_enabled, active.contest.validation_enabled, hasReverted]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition" :class="{ 'ps-me': isMe(r.username) }">
+              <tr v-for="(r, idx) in active.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, idx, lang, i18nRev, currentUser, active.contest.review_enabled, active.contest.validation_enabled, hasReverted, lbRaceMax]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition" :class="{ 'ps-me': isMe(r.username), 'ps-race': lbRaceMax }" :style="raceStyle(r)">
                 <td data-label="" class="ps-c-rank py-2.5 sm:py-1.5 px-4"><span class="ps-serif tabular-nums inline-flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-full text-sm sm:text-[0.8125rem]" :class="rankClass(idx)">{{ fmtNum(idx + 1) }}</span></td>
                 <td data-label="" class="ps-c-name py-2.5 sm:py-1.5 px-4">
                   <button @click="openUserPages(r.username)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline text-start">
@@ -1415,7 +1400,7 @@
           </tr></thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
             <tr v-if="!central.leaderboard.length"><td colspan="6" class="!py-8 !text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td></tr>
-            <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, central.central.review_enabled, central.central.validation_enabled]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50" :class="{ 'ps-me': isMe(r.username) }">
+            <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, central.central.review_enabled, central.central.validation_enabled, lbRaceMax]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50" :class="{ 'ps-me': isMe(r.username), 'ps-race': lbRaceMax }" :style="raceStyle(r)">
               <td><span class="ps-serif tabular-nums inline-flex items-center justify-center w-6 h-6 rounded-full text-[0.8125rem]" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span></td>
               <td class="font-semibold">{{ nameSplit(r.username)[0] }}<span class="whitespace-nowrap">{{ nameSplit(r.username)[1] }}<span v-for="dom in Object.keys(r.projects || {})" :key="dom" class="ps-code-tag">{{ projectShort(dom) }}</span></span></td>
               <td>{{ fmtNum(r.submitted) }}</td>
@@ -1961,7 +1946,7 @@
           <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ t('lookToolTitle') }}</h2>
           <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">{{ t('lookToolHelp') }}</p>
         </div>
-        <look-form tool :value="lookTool" :designs="lbDesigns" :busy="busy" @set="setToolLook"></look-form>
+        <look-form mode="tool" :value="lookTool" :designs="lbDesigns" :busy="busy" @set="setToolLook"></look-form>
       </div>
       <div class="ps-card p-5 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -2112,11 +2097,11 @@
         <button @click="lookOpen = false" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('close')"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
       </div>
       <div class="flex-1 overflow-y-auto p-4 space-y-5">
-        <look-form :value="look" :designs="lookDesigns" :device="isPhone ? 'phone' : 'desktop'" :default-design="lookDefaultDesign" @set="setLook"></look-form>
+        <look-form mode="own" :value="lookPanel" :designs="lookDesigns" :defaults="lookDefaults" @set="setLook"></look-form>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800">
         <span class="text-xs text-slate-600 dark:text-slate-400">{{ t('lookHelp') }}</span>
-        <button v-if="Object.keys(lookOwn).length" @click="resetLook" class="ps-btn">{{ t('lookReset') }}</button>
+        <button v-if="Object.keys(lookOwn.phone).length || Object.keys(lookOwn.desktop).length" @click="resetLook" class="ps-btn">{{ t('lookReset') }}</button>
       </div>
     </div>
   </div>
@@ -2490,7 +2475,8 @@ const PsPart = {
   }
 };
 
-/* The controls of the appearance panel (one visitor) and of the tool settings (everybody's defaults). */
+/* The controls of the appearance panel (mode "own": one visitor), of the tool settings ("tool": everybody's defaults)
+ * and of a contest's configuration ("contest": where '' follows the tool). Phone and computer have their own values. */
 const LB_SKETCH = {      // small drawings of the designs: [x, y, width, height, strong?] in a 60 × 36 box
   classic: [0, 1, 2].flatMap(i => [[4, 5 + i * 10, 5, 5, 1], [12, 6 + i * 10, 14, 3], [32, 6 + i * 10, 4, 3], [40, 6 + i * 10, 4, 3], [49, 6 + i * 10, 7, 3, 1]]),
   bar: [0, 1, 2].flatMap(i => [[4, 4 + i * 11, 4, 4, 1], [11, 4 + i * 11, 15, 3], [49, 4 + i * 11, 7, 3, 1], [11, 9 + i * 11, 34 - i * 9, 2.5, 1]]),
@@ -2501,56 +2487,57 @@ const LB_SKETCH = {      // small drawings of the designs: [x, y, width, height,
   race: [0, 1, 2, 3].flatMap(i => [[4, 3 + i * 8, 50 - i * 11, 5.5], [6, 4.5 + i * 8, 12, 2.4, 1]])
 };
 const LookForm = {
-  props: { value: { type: Object, required: true }, designs: { type: Array, required: true }, tool: Boolean, busy: Boolean, device: String, defaultDesign: String },
+  props: { mode: { type: String, required: true }, value: { type: Object, required: true }, designs: { type: Array, required: true }, defaults: Object, busy: Boolean },
   emits: ['set'],
+  data() { return { device: this.$root.device }; },
   computed: {
     t() { const r = this.$root; r.lang; r.i18nRev; return k => r.t(k); },
-    choices() {
+    v() { return this.value[this.device]; },
+    def() { return this.defaults ? this.defaults[this.device] : {}; },
+    general() {
       const t = this.t, sample = DIGITS[NUMSYS[this.$root.lang]];
-      const rows = [
+      return this.mode === 'contest' ? [] : [
         { key: 'theme', label: t('lookTheme'), opts: [['light', t('light')], ['dark', t('dark')], ['auto', t('lookAuto')]] },
-        { key: 'digits', label: t('lookDigits'), opts: [['lang', sample ? sample.slice(1, 4) + ' · ' + t('lookDigitsLang') : t('lookDigitsLang')], ['latn', '123']], hide: !this.tool && !sample },
-        { key: 'spacing', label: t('lookSpacing'), opts: [['normal', t('lookNormal')], ['tight', t('lookTight')]] }];
-      return rows.filter(r => !r.hide);
+        { key: 'size', label: t('textSize'), sizes: true },
+        { key: 'digits', label: t('lookDigits'), opts: [['lang', sample ? sample.slice(1, 4) + ' · ' + t('lookDigitsLang') : t('lookDigitsLang')], ['latn', '123']], hide: this.mode === 'own' && !sample },
+        { key: 'spacing', label: t('lookSpacing'), opts: [['normal', t('lookNormal')], ['tight', t('lookTight')]] }].filter(r => !r.hide);
     },
-    boardChoices() {
-      const t = this.t;
-      return [{ key: 'podium', label: t('lookPodium'), opts: [['auto', t('lookPodiumAuto')], ['all', t('lookPodiumAll')], ['none', t('lookPodiumNone')]] },
-              { key: 'rows', label: t('lookRows'), opts: ['25', '50', '100', '200'].map(n => [n, this.$root.fmtNum(n)]) }];
+    board() {
+      const t = this.t, rows = [
+        { key: 'podium', label: t('lookPodium'), opts: [['auto', t('lookPodiumAuto')], ['all', t('lookPodiumAll')], ['none', t('lookPodiumNone')]] },
+        { key: 'rows', label: t('lookRows'), opts: ['25', '50', '100', '200'].map(n => [n, this.$root.fmtNum(n)]) },
+        ...[['race', 'lbd_race'], ['my_rank', 'lookMyRank'], ['legend', 'lookLegend']].map(([key, label]) => ({ key, label: t(label), opts: [['1', t('lookOn')], ['0', t('lookOff')]] }))];
+      if (this.shownDesign === 'race') Object.assign(rows[2], { fixed: '1' });       // that design is the race itself
+      return this.mode === 'contest' ? rows.map(r => ({ ...r, opts: [['', t('lookDefault')], ...r.opts] })) : rows;
     },
-    pickers() {
-      const t = this.t;
-      if (this.tool) return [{ key: 'phone', label: t('lbPhone'), list: this.designs }, { key: 'desktop', label: t('lbDesktop'), list: this.designs }];
-      return this.designs.length ? [{ key: 'design', label: t('lbDesign'), list: ['', ...this.designs] }] : [];
-    }
+    tiles() { return this.mode === 'tool' ? this.designs : this.designs.length ? ['', ...this.designs] : []; },
+    shownDesign() { return this.v.design || this.def.design; }
   },
   methods: {
-    set(k, v) { if (!this.busy && this.value[k] !== v) this.$emit('set', k, v); },
-    toggleOpen(d) { this.$emit('set', 'open', this.value.open.includes(d) ? this.value.open.filter(x => x !== d) : this.value.open.concat(d)); },
-    sketch(d) { return LB_SKETCH[d || this.defaultDesign] || LB_SKETCH.classic; },
+    now(c) { return c.fixed || this.v[c.key] || ''; },
+    set(k, v) { if (!this.busy && (this.v[k] || '') !== v) this.$emit('set', this.device, k, v); },
+    toggleOpen(d) { this.$emit('set', '', 'open', this.value.open.includes(d) ? this.value.open.filter(x => x !== d) : this.value.open.concat(d)); },
+    sketch(d) { return LB_SKETCH[d || this.def.design] || LB_SKETCH.classic; },
     sizes() { return TEXT_SIZES; }
   },
-  template: `<div class="space-y-6">
-    <section class="space-y-4">
-      <div v-for="c in choices.slice(0, 1)" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
-        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="value[c.key] === o[0]" :class="{ 'is-active': value[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
-      <div role="group" :aria-label="t('textSize')"><div class="ps-label">{{ t('textSize') }}</div>
-        <div class="flex gap-1.5"><button v-for="o in sizes()" :key="o.id" type="button" :disabled="busy" class="ps-size-opt" :class="{ 'is-active': value.size === o.id }" :aria-pressed="value.size === o.id" :title="t(o.label)" :aria-label="t(o.label)" @click="set('size', o.id)"><span :style="{ fontSize: o.px + 'px' }" aria-hidden="true">A</span></button></div></div>
-      <div v-for="c in choices.slice(1)" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
-        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="value[c.key] === o[0]" :class="{ 'is-active': value[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
+  template: `<div class="space-y-5">
+    <div class="ps-seg ps-seg-fill ps-seg-device" role="group" :aria-label="t('appearance')"><button v-for="d in ['phone', 'desktop']" :key="d" type="button" :aria-pressed="device === d" :class="{ 'is-active': device === d }" @click="device = d">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="d === 'phone' ? 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2' : 'M4 5h16v11H4zM9 20h6M12 16v4'"></path></svg>{{ t(d === 'phone' ? 'lbPhone' : 'lbDesktop') }}</button></div>
+    <section v-if="general.length" class="space-y-4">
+      <div v-for="c in general" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
+        <div v-if="c.sizes" class="flex gap-1.5"><button v-for="o in sizes()" :key="o.id" type="button" :disabled="busy" class="ps-size-opt" :class="{ 'is-active': v.size === o.id }" :aria-pressed="v.size === o.id" :title="t(o.label)" :aria-label="t(o.label)" @click="set('size', o.id)"><span :style="{ fontSize: o.px + 'px' }" aria-hidden="true">A</span></button></div>
+        <div v-else class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="v[c.key] === o[0]" :class="{ 'is-active': v[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
     </section>
-    <section class="space-y-4 border-t border-slate-200 dark:border-slate-800 pt-4">
+    <section class="space-y-4" :class="general.length ? 'border-t border-slate-200 dark:border-slate-800 pt-4' : ''">
       <h3 class="ps-serif text-lg text-slate-900 dark:text-slate-50">{{ t('leaderboard') }}</h3>
-      <div v-for="p in pickers" :key="p.key" role="group" :aria-label="p.label"><div class="ps-label">{{ p.label }}</div>
-        <div class="ps-designs"><button v-for="d in p.list" :key="d" type="button" :disabled="busy" :aria-pressed="(value[p.key] || '') === d" :class="{ 'is-active': (value[p.key] || '') === d }" @click="set(p.key, d)">
+      <div v-if="tiles.length" role="group" :aria-label="t('lbDesign')"><div class="ps-label">{{ t('lbDesign') }}</div>
+        <div class="ps-designs"><button v-for="d in tiles" :key="d" type="button" :disabled="busy" :aria-pressed="(v.design || '') === d" :class="{ 'is-active': (v.design || '') === d }" @click="set('design', d)">
           <svg viewBox="0 0 60 36" aria-hidden="true"><rect v-for="(b, i) in sketch(d)" :key="i" :x="b[0]" :y="b[1]" :width="b[2]" :height="b[3]" rx=".8" :class="{ 'is-strong': b[4] }"></rect></svg>
           <span>{{ d ? t('lbd_' + d) : t('lookDefault') }}</span></button></div></div>
-      <div v-for="c in boardChoices" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
-        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="value[c.key] === o[0]" :class="{ 'is-active': value[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
-      <label v-for="k in [['my_rank', 'lookMyRank'], ['legend', 'lookLegend']]" :key="k[0]" class="flex items-center gap-2.5 text-sm cursor-pointer min-h-[2rem]">
-        <input type="checkbox" class="w-4 h-4" :disabled="busy" :checked="value[k[0]] === '1'" @change="set(k[0], $event.target.checked ? '1' : '0')" /><span>{{ t(k[1]) }}</span></label>
+      <div v-for="c in board" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
+        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy || !!c.fixed" :aria-pressed="now(c) === o[0]" :class="{ 'is-active': now(c) === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
     </section>
-    <fieldset v-if="tool" class="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
+    <fieldset v-if="mode === 'tool'" class="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
       <legend class="ps-serif text-lg text-slate-900 dark:text-slate-50 float-left w-full">{{ t('lookOpen') }}</legend>
       <p class="text-sm text-slate-600 dark:text-slate-400 clear-both">{{ t('lookOpenHelp') }}</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">
@@ -2559,18 +2546,23 @@ const LookForm = {
     </fieldset>
   </div>`
 };
-const LOOK_FALLBACK = { theme: 'light', size: 'm', digits: 'lang', spacing: 'normal', phone: 'classic', desktop: 'classic', podium: 'auto', my_rank: '1', legend: '1', rows: '50', open: LB_DESIGNS };
-/* What this visitor changed: {setting: value}. Before there was a panel, theme and text size had their own entries. */
+/* the settings that are about leaderboards, i.e. those a contest can have of its own (LOOK_CONTEST in app.py) */
+const LOOK_BOARD = ['design', 'podium', 'race', 'my_rank', 'legend', 'rows'];
+const LOOK_FALLBACK = { theme: 'light', size: 'm', digits: 'lang', spacing: 'normal', design: 'classic', podium: 'auto', race: '0', my_rank: '1', legend: '1', rows: '50' };
+/* What this visitor changed: {phone: {setting: value}, desktop: {...}}. Two older forms are still read and count for both
+ * devices: one flat set, and (before there was a panel) entries of their own for theme and text size. */
 function loadLook() {
+  const both = o => ({ phone: { ...o }, desktop: { ...o } }), set = o => (o && typeof o === 'object' ? o : {});
   try {
     const s = JSON.parse(safeLoad('ps_look') || 'null');
-    if (s && typeof s === 'object') return s;
+    if (s && typeof s === 'object') return s.phone || s.desktop ? { phone: set(s.phone), desktop: set(s.desktop) } : both(s);
   } catch (e) { /* unreadable: start again */ }
   const out = {}, theme = safeLoad('ws_theme'), size = safeLoad('ps_text_size');
   if (theme === 'dark' || theme === 'light') out.theme = theme;
   if (TEXT_SIZES.some(x => x.id === size)) out.size = size;
-  return out;
+  return both(out);
 }
+function toolLook(l) { return { phone: { ...LOOK_FALLBACK, ...(l.phone || {}) }, desktop: { ...LOOK_FALLBACK, ...(l.desktop || {}) }, open: l.open || LB_DESIGNS }; }
 
 createApp({
   template: window.PS_TEMPLATE,
@@ -2583,7 +2575,7 @@ createApp({
       view: (window.PS_INITIAL || {}).contest_id || (window.PS_INITIAL || {}).hub_slug ? 'loading' : 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, syncing: false,
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuIcon: false, navFold: 0, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
-      lookTool: { ...LOOK_FALLBACK, ...((window.PS_INITIAL || {}).look || {}) }, lookOwn: loadLook(), lookOpen: false,
+      lookTool: toolLook((window.PS_INITIAL || {}).look || {}), lookOwn: loadLook(), lookOpen: false,
       contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', syncMode: 'label', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
@@ -2642,6 +2634,7 @@ createApp({
     soloSync() { return !this.loggedIn && !!this.active && !this.active.contest.closed && this.active.contest.can_sync !== false; },
     cfgTabs() {
       const tabs = ['general', 'rules', 'review', 'books'];
+      if (this.view === 'edit_config' && this.active && this.isSuperAdmin && this.active.contest.look) tabs.push('look');
       if (this.view === 'edit_config' && this.active && this.active.contest.is_admin) tabs.push('status', 'backup');
       return tabs;
     },
@@ -2715,17 +2708,24 @@ createApp({
     },
     cfgBookCount() { return (this.view === 'edit_config' && this.active ? this.active.books.length : 0) + this.bookAdd.pending.length; },
     langName() { const l = this.languages.find(x => x.code === this.lang); return l ? l.name : this.lang; },
-    /* Appearance: the tool's defaults with this visitor's own choices on top. */
-    look() { return { ...this.lookTool, ...this.lookOwn }; },
+    /* Appearance on this screen (phone = below 640 px): the tool's defaults, then the open contest's, then this visitor's own choices. */
+    device() { return this.isPhone ? 'phone' : 'desktop'; },
+    lookDefaults() {
+      const c = this.view === 'contest' && this.active && this.active.contest.look, of = d => ({ ...this.lookTool[d], ...((c && c[d]) || {}) });
+      return { phone: of('phone'), desktop: of('desktop') };
+    },
+    look() { return { ...this.lookDefaults[this.device], ...this.lookOwn[this.device] }; },
+    /* what the panel shows as chosen: a design only when it is this visitor's own ('' = default) */
+    lookPanel() {
+      const of = d => ({ ...this.lookDefaults[d], ...this.lookOwn[d], design: this.lookDesigns.includes(this.lookOwn[d].design) ? this.lookOwn[d].design : '' });
+      return { phone: of('phone'), desktop: of('desktop') };
+    },
     /* the designs this visitor may pick (tool admins: all) */
     lookDesigns() { return this.isSuperAdmin ? LB_DESIGNS : LB_DESIGNS.filter(d => this.lookTool.open.includes(d)); },
-    /* The design for this screen width without a personal choice: the contest's own one, else the tool's. */
-    lookDefaultDesign() {
-      const dev = this.isPhone ? 'phone' : 'desktop', d = this.view === 'contest' && this.active && this.active.contest.leaderboard_design;
-      const pick = (d && d.own[dev]) || this.lookTool[dev];
+    lbDesign() {
+      const pick = this.lookPanel[this.device].design || this.lookDefaults[this.device].design;
       return LB_DESIGNS.includes(pick) ? pick : 'classic';
     },
-    lbDesign() { return this.lookDesigns.includes(this.lookOwn.design) ? this.lookOwn.design : this.lookDefaultDesign; },
     lbRows() {
       const rows = this.active.leaderboard.slice(0, this.leaderboardLimit).map((r, i) => ({ r, i }));
       return this.lbDesign === 'podium' && this.lbPodium.length ? rows.slice(3) : rows;
@@ -2740,7 +2740,11 @@ createApp({
     lbLegend() { return ['icons', 'podium', 'race'].includes(this.lbDesign) ? this.lbCols.filter(c => c.key !== 'submitted') : this.lbTableCols; },
     /* a phone has room for three counts beside the name and the points */
     lbTableCols() { return this.lbDesign === 'table' && this.isPhone ? this.lbCols.slice(0, 3) : this.lbCols; },
-    lbMaxPoints() { return Math.max(1, ...this.active.leaderboard.map(r => r.points)); },
+    /* points race: every row fills with its share of the first place's points (0 = off) */
+    lbRaceMax() {
+      if (this.look.race !== '1' && !(this.view === 'contest' && this.lbDesign === 'race')) return 0;
+      return this.lbBoard.reduce((n, r) => Math.max(n, r.points), 1);
+    },
     /* The count columns this contest uses, the part of them drawn in the bar, and the viewer's own place. */
     lbCols() {
       const rows = this.active ? this.active.leaderboard : [], c = this.active ? this.active.contest : {};
@@ -2837,6 +2841,7 @@ createApp({
     currentUser() { this.fitUserMenu(); },
     contestSubTab() { this.fitLb(); this.showActiveTab(); }, centralTab() { this.fitLb(); this.showActiveTab(); },
     cfgTab() { this.showActiveTab(); }, homeFilter() { this.showActiveTab(); },
+    device() { this.applyLook(); },
     'look.podium'() { this.fitLb(); }, 'look.legend'() { this.fitLb(); }, 'look.rows'() { this.leaderboardLimit = Number(this.look.rows); }, leaderboardLimit() { this.fitLb(); },
     lbDesign() { this.fitLb(); },
     isSuperAdmin() { this.fitUserMenu(); },
@@ -3447,13 +3452,15 @@ createApp({
       return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('rejected'),
                reverted: this.active && this.active.contest.review_enabled ? this.t('autoRejected') : this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
     },
-    toggleTheme() { this.setLook('theme', this.darkMode ? 'light' : 'dark'); },
+    toggleTheme() { this.setLook(this.device, 'theme', this.darkMode ? 'light' : 'dark'); },
     openLook() { this.userMenuOpen = false; this.langMenuOpen = false; this.lookOpen = true; },
-    setLook(key, val) { this.saveLook({ ...this.lookOwn, [key]: val }); },
-    resetLook() { this.saveLook({}); },
+    setLook(device, key, val) { this.saveLook({ ...this.lookOwn, [device]: { ...this.lookOwn[device], [key]: val } }); },
+    resetLook() { this.saveLook({ phone: {}, desktop: {} }); },
     saveLook(own) {
-      // a choice equal to the tool's default is not kept: it follows the tool later on
-      this.lookOwn = Object.fromEntries(Object.entries(own).filter(([k, v]) => k === 'design' ? v : v !== this.lookTool[k]));
+      // A choice equal to the tool's default is not kept: it follows the tool later on. Leaderboard choices are,
+      // because a contest can have a default of its own that they must win against.
+      const keep = d => Object.fromEntries(Object.entries(own[d]).filter(([k, v]) => LOOK_BOARD.includes(k) ? v : v !== this.lookTool[d][k]));
+      this.lookOwn = { phone: keep('phone'), desktop: keep('desktop') };
       safeStore('ps_look', JSON.stringify(this.lookOwn));
       this.applyLook();
     },
@@ -3875,6 +3882,7 @@ createApp({
       this.newBookPoints = data.contest.proofread_points;
       storeCache(this.cacheKey(data.contest.id), JSON.stringify(data));
     },
+    raceStyle(r) { return this.lbRaceMax ? { '--w': (100 * r.points / this.lbRaceMax).toFixed(2) + '%' } : null; },
     openBoardUser(name) { if (this.view === 'contest') this.openUserPages(name); },
     async openContest(cid, sync = false, silent = false) {
       needPart('contest');
@@ -4086,30 +4094,23 @@ createApp({
       if (d.ok) this.lookTool = d.data.look;
       this.newToolAdmin = ''; this.view = 'tooladmins';
     },
-    async setToolLook(key, val) {
+    async setToolLook(device, key, val) {
       this.busy = true;
-      const r = await this.api('/api/admin/appearance', { method: 'POST', json: { [key]: val } });
+      const r = await this.api('/api/admin/appearance', { method: 'POST', json: device ? { [device]: { [key]: val } } : { [key]: val } });
       this.busy = false;
       if (!r.ok) { this.lookTool = { ...this.lookTool }; this.notify(this.errText(r.data), 'error'); return; }
       this.lookTool = r.data.look; this.applyLook();
       this.notify(this.t('lookSaved'), 'success', 1600);
     },
-    async setContestDesign(device, ev) {
+    async setContestLook(device, key, val) {
       const data = this.active, c = data.contest;
-      const r = await this.saveDesign(`/api/contests/${c.id}/leaderboard-design`, device, ev, c.leaderboard_design.own[device]);
-      if (!r) return;
-      c.leaderboard_design = r.leaderboard_design;
-      storeCache(this.cacheKey(c.id), JSON.stringify(data));
-    },
-    /* saves one device's design; when that fails, the menu goes back to the saved one */
-    async saveDesign(url, device, ev, saved) {
-      const menu = ev.target;
       this.busy = true;
-      const r = await this.api(url, { method: 'POST', json: { [device]: menu.value } });
+      const r = await this.api(`/api/contests/${c.id}/appearance`, { method: 'POST', json: { [device]: { [key]: val } } });
       this.busy = false;
-      if (!r.ok) { menu.value = saved; this.notify(this.errText(r.data), 'error'); return null; }
-      this.notify(this.t('lbSaved'), 'success', 1600);
-      return r.data;
+      if (!r.ok) { c.look = { ...c.look }; this.notify(this.errText(r.data), 'error'); return; }
+      c.look = r.data.look;
+      storeCache(this.cacheKey(c.id), JSON.stringify(data));
+      this.notify(this.t('lookSaved'), 'success', 1600);
     },
     async addToolAdmin() {
       if (!this.newToolAdmin) return;

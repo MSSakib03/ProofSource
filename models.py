@@ -113,6 +113,7 @@ class Contest(db.Model):
     # leaderboard design chosen by a tool admin for this contest; empty = the tool-wide one (ToolSetting)
     lb_phone = db.Column(db.String(20), nullable=True)
     lb_desktop = db.Column(db.String(20), nullable=True)
+    look = db.Column(db.Text, nullable=True)      # JSON {device: {setting: value}}: the other appearance settings of this contest
 
     books = db.relationship('IndexBook', backref='contest', cascade="all, delete-orphan", lazy=True)
     pages = db.relationship('ContestPage', backref='contest', cascade="all, delete-orphan", lazy=True)

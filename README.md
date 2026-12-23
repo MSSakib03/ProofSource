@@ -69,7 +69,7 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 
 1. Open **https://proofsource.toolforge.org**.
 2. Click **MediaWiki Login** (top right) and press **Allow** on Meta-Wiki. The tool never sees your password.
-3. Use the globe button in the top bar to pick the language (English is the default; the menu lists English, Bangla, then the rest in alphabetical order). The **AA** button opens **Appearance**: theme (light, dark or the same as your device), text size, digits, spacing, and how leaderboards look: the design, the podium, your own rank at the top, the icon key and how many rows are shown first. Your choices are kept in your browser; *Back to defaults* clears them. On computers the moon button switches the theme directly. **Log out** is in the menu under your name.
+3. Use the globe button in the top bar to pick the language (English is the default; the menu lists English, Bangla, then the rest in alphabetical order). The **AA** button opens **Appearance**: theme (light, dark or the same as your device), text size, digits, spacing, and how leaderboards look: the design, the podium, the points race (each row fills with its share of the first place's points), your own rank at the top, the icon key and how many rows are shown first. Phones and computers are set separately: pick the device at the top of the panel. Your choices are kept in your browser; *Back to defaults* clears them. On computers the moon button switches the theme directly. **Log out** is in the menu under your name.
 
 All dates and times are shown in **UTC**.
 
@@ -309,9 +309,9 @@ Tool admins can approve any contest, delete contests when their admins ask for i
 
 **Leaderboard design.** Tool admins choose how leaderboards look, separately for phones and for computers:
 - For the whole tool: **Tool settings → Default appearance**. The other defaults (theme, text size, podium, rank…) are there too, and so is the list of **designs open to everyone**: visitors can pick one of those for themselves. With none ticked, everyone sees the default.
-- For one contest: open the contest; the **Leaderboard design** menu sits above its leaderboard. *Tool setting* there means the contest follows the tool-wide choice.
+- For one contest: **Configuration → Appearance** (only tool admins see this tab). *Default* there means the contest follows the tool-wide choice.
 
-The designs are *Classic* (the default), *Progress bar*, *Icons*, *Compact* (tap a row for its counts), *Small table*, *Podium* and *Points race*. A central contest's combined leaderboard always keeps its own table. The podium and *Your rank* can be shown above any of them, and above a central contest's table. A visitor's own choice comes first, then the contest's design, then the tool's.
+The designs are *Classic* (the default), *Progress bar*, *Icons*, *Compact* (tap a row for its counts), *Small table*, *Podium* and *Points race*. A central contest's combined leaderboard always keeps its own table. The podium, *Your rank* and the points race can be used with any of them, and with a central contest's table. A visitor's own choice comes first, then the contest's design, then the tool's.
 
 ---
 
