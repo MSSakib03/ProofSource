@@ -16,15 +16,18 @@
     /* the first screen's data is on its way before the scripts have arrived (used once, by api()) */
     window.PS_FIRST = { url: PS_INITIAL.first_data, answer: fetch(PS_INITIAL.first_data, { credentials: 'same-origin' })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, ok: r.ok, data: d }; }); }).catch(function () { return null; }) };
-    (function () {   /* light by default whatever the browser/OS prefers; dark only when chosen (applied before first paint) */
+    (function () {   /* the visitor's own choices, else the tool's defaults (applied before first paint) */
+      var look = PS_INITIAL.look || {}, own = {}, root = document.documentElement;
       try {
-        if (localStorage.getItem('ws_theme') === 'dark') {
-          document.documentElement.classList.add('dark');
-          document.getElementById('ps-theme-color').setAttribute('content', '#111b2e');
-        }
-        var size = localStorage.getItem('ps_text_size');
-        if (size === 's' || size === 'l' || size === 'xl') document.documentElement.setAttribute('data-ps-size', size);
+        own = JSON.parse(localStorage.getItem('ps_look') || 'null') || { theme: localStorage.getItem('ws_theme'), size: localStorage.getItem('ps_text_size') };
       } catch (e) {}
+      var theme = own.theme || look.theme, size = own.size || look.size;
+      if (theme === 'dark' || (theme === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        root.classList.add('dark');
+        document.getElementById('ps-theme-color').setAttribute('content', '#111b2e');
+      }
+      if (size === 's' || size === 'l' || size === 'xl') root.setAttribute('data-ps-size', size);
+      if ((own.spacing || look.spacing) === 'tight') root.setAttribute('data-ps-spacing', 'tight');
     })();
   </script>
   <!-- deferred: downloaded side by side, run in this order once the page is read. /ui.js is the rest of this file (see _split_page in app.py) -->
@@ -32,18 +35,22 @@
   <script defer src="/i18n/{{ l }}.js?v={{ i18n_version }}"></script>
 {% endfor %}
   <script defer src="{{ asset_url('vendor/vue-3.4.21.global.prod.js') }}"></script>
+{% if first_part != 'home' %}
   <script defer src="{{ asset_url('vendor/dompurify-3.2.6.min.js') }}"></script>
+{% endif %}
+  <!-- only the first screen's part; the other screens are loaded when they are opened (see needPart) -->
+  <script defer src="/ui/{{ first_part }}.js?v={{ ui_version }}"></script>
   <script defer src="/ui.js?v={{ ui_version }}"></script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased overflow-x-clip">
 {% raw %}
 <div id="ps-boot" class="ps-boot">ProofSource…</div>
 <div id="app" v-cloak class="min-h-screen flex flex-col w-full max-w-[100vw] overflow-x-clip">
-  <a href="#ps-main" class="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:top-2 focus:left-2 ps-btn ps-btn-primary">{{ t('skipToContent') }}</a>
+  <a href="#ps-main" class="sr-only focus:not-sr-only focus:absolute focus:z-[80] focus:top-2 focus:start-2 ps-btn ps-btn-primary">{{ t('skipToContent') }}</a>
 
   <header class="bg-ws-dark dark:bg-[#111b2e] text-white border-b border-white/10 dark:border-slate-800 sticky top-0 z-30 shadow-sm">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[46px] sm:h-[42px] flex items-center justify-between gap-2" ref="headerRow">
-      <div class="flex items-center gap-4 sm:gap-7 self-stretch" :class="userMenuCompact ? 'shrink-0' : 'min-w-0'">
+      <div class="flex items-center gap-4 sm:gap-7 self-stretch shrink-0">
         <a href="/" @click.prevent="guardLeave(goHome)" class="flex items-center gap-2.5 shrink-0 no-underline !text-white" aria-label="ProofSource">
           <span class="ps-logo-tile shrink-0" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 12 58 40" class="ps-logo shrink-0" aria-hidden="true">
@@ -75,77 +82,54 @@
         </nav>
       </div>
 
-      <div ref="headerRight" class="flex items-center gap-1.5 sm:gap-2" :class="userMenuCompact ? 'min-w-0 justify-end' : 'shrink-0'">
-        <div class="relative shrink-0" @keydown.esc="langMenuOpen = false">
-          <button @click.stop="langMenuOpen = !langMenuOpen; sizeMenuOpen = false; userMenuOpen = false" class="ps-hbtn" :title="t('switchLanguage')" :aria-label="t('switchLanguage')" aria-haspopup="menu" :aria-expanded="langMenuOpen ? 'true' : 'false'">
-            <svg class="w-[1.1rem] h-[1.1rem] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>
+      <div ref="headerRight" class="flex items-center self-stretch gap-0 sm:gap-1 shrink-0">
+        <div class="relative shrink-0 self-stretch flex" @keydown.esc="langMenuOpen = false">
+          <button @click.stop="langMenuOpen = !langMenuOpen; userMenuOpen = false" class="ps-hbtn" :title="t('switchLanguage')" :aria-label="t('switchLanguage')" aria-haspopup="menu" :aria-expanded="langMenuOpen ? 'true' : 'false'">
+            <svg class="w-[1.15rem] h-[1.15rem] shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v1.99h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/></svg>
+            <span v-if="navFold < 1" class="hidden lg:inline">{{ langName }}</span>
           </button>
-          <div v-if="langMenuOpen" :aria-label="t('switchLanguage')" @click.stop class="absolute end-0 top-full mt-1.5 ps-card shadow-xl py-1 z-40 w-max min-w-[11rem] max-h-[70vh] overflow-y-auto text-sm text-slate-800 dark:text-slate-100">
+          <div v-if="langMenuOpen" :aria-label="t('switchLanguage')" @click.stop class="ps-menu ps-langs text-sm">
             <button v-for="l in languages" :key="l.code" role="menuitemradio" :aria-checked="lang === l.code ? 'true' : 'false'" @click="setLang(l.code)" :lang="l.code"
-                    class="w-full flex items-center justify-between gap-4 px-3 py-1.5 text-start hover:bg-slate-100 dark:hover:bg-slate-800" :class="lang === l.code ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">
+                    class="flex items-center justify-between gap-3 px-3 py-2 text-start hover:bg-slate-100 dark:hover:bg-slate-800" :class="lang === l.code ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">
               <span>{{ l.name }}</span>
               <svg v-if="lang === l.code" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>
             </button>
           </div>
         </div>
         <button @click="toggleTheme" :title="darkMode ? t('light') : t('dark')" :aria-label="darkMode ? t('light') : t('dark')" class="ps-hbtn shrink-0 max-sm:!hidden">
-          <svg v-if="darkMode" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
-          <svg v-else class="w-4 h-4 sm:w-3.5 sm:h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-          <span class="hidden sm:inline">{{ darkMode ? t('light') : t('dark') }}</span>
+          <svg v-if="darkMode" class="w-[1.1rem] h-[1.1rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
+          <svg v-else class="w-[1.1rem] h-[1.1rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
         </button>
-        <div class="relative shrink-0" @keydown.esc="sizeMenuOpen = false">
-          <!-- phones: one "display" button holds text size and theme, so the bar stays as short as before -->
-          <button @click.stop="sizeMenuOpen = !sizeMenuOpen; userMenuOpen = false; langMenuOpen = false" class="ps-hbtn" data-size-menu :title="t('displaySettings')" :aria-label="t('displaySettings')" aria-haspopup="menu" :aria-expanded="sizeMenuOpen ? 'true' : 'false'">
-            <!-- phones: the theme icon (moon / sun) beside an "A"; wider screens keep the theme button, so plain "AA" -->
-            <span class="sm:hidden inline-flex items-center gap-1" aria-hidden="true">
-              <svg v-if="darkMode" class="w-4 h-4 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
-              <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-              <span class="ps-size-glyph">A</span>
-            </span>
-            <span class="ps-size-glyph max-sm:hidden" aria-hidden="true"><span>A</span>A</span>
-          </button>
-          <div v-if="sizeMenuOpen" :aria-label="t('textSize')" @click.stop class="absolute right-0 top-full mt-1.5 ps-card shadow-xl p-2.5 z-40 w-max text-slate-800 dark:text-slate-100">
-            <button @click="toggleTheme" class="sm:hidden ps-btn w-full mb-2.5 !justify-start">
-              <svg v-if="darkMode" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>
-              <svg v-else class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
-              <span>{{ darkMode ? t('light') : t('dark') }}</span>
-            </button>
-            <div class="ps-eyebrow pb-1.5">{{ t('textSize') }}</div>
-            <div class="flex items-stretch gap-1.5">
-              <button v-for="o in textSizes" :key="o.id" role="menuitemradio" :aria-checked="textSize === o.id ? 'true' : 'false'" @click="setTextSize(o.id)"
-                      class="ps-size-opt" :class="textSize === o.id ? 'is-active' : ''" :title="t(o.label)" :aria-label="t(o.label)"><span :style="{ fontSize: o.px + 'px' }" aria-hidden="true">A</span></button>
-            </div>
-          </div>
-        </div>
+        <button @click.stop="openLook" class="ps-hbtn shrink-0" :title="t('appearance')" :aria-label="t('appearance')" aria-haspopup="dialog" :aria-expanded="lookOpen ? 'true' : 'false'">
+          <span class="ps-size-glyph" aria-hidden="true"><span>A</span>A</span>
+        </button>
 
-        <a v-if="!loggedIn" href="/login" class="inline-flex items-center gap-1.5 px-3 max-sm:px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white !text-ws-dark hover:bg-slate-100 shadow-sm transition whitespace-nowrap no-underline">
+        <a v-if="!loggedIn" href="/login" class="inline-flex items-center gap-1.5 ms-1.5 px-3 max-sm:px-2.5 py-1.5 text-xs font-semibold rounded bg-white !text-ws-dark hover:bg-slate-100 shadow-sm transition whitespace-nowrap no-underline">
           <svg class="w-3.5 h-3.5 shrink-0 max-sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
           <span class="sm:hidden">{{ t('loginShort') }}</span><span class="hidden sm:inline">{{ t('loginWikimedia') }}</span>
         </a>
 
-        <div v-else-if="!userMenuCompact" ref="userBox" class="ps-hbtn !pr-1 !cursor-default min-w-0">
-          <svg class="w-3.5 h-3.5 text-ws-nature shrink-0 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-          <span ref="userName" class="font-medium whitespace-nowrap">{{ currentUser }}</span>
-          <button @click="logoutOAuth" :title="t('logout')" class="ml-0.5 px-2 py-0.5 rounded bg-black/25 hover:bg-rose-600 text-white transition text-[0.6875rem] whitespace-nowrap shrink-0">{{ t('logout') }}</button>
-        </div>
-        <div v-else ref="userBox" class="relative min-w-0" @keydown.esc="userMenuOpen = false">
-          <button @click.stop="userMenuOpen = !userMenuOpen" class="ps-hbtn max-w-full sm:max-w-[16rem]" aria-haspopup="menu" :aria-expanded="userMenuOpen ? 'true' : 'false'" :title="currentUser" :aria-label="currentUser">
-            <svg v-if="userMenuIcon" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-            <span v-else class="font-medium truncate whitespace-nowrap min-w-0">{{ currentUser }}</span>
+        <!-- the name opens a menu: links that did not fit in the header, appearance and Log out -->
+        <span v-if="loggedIn" class="ps-hsep mx-1 max-sm:hidden" aria-hidden="true"></span>
+        <div v-if="loggedIn" ref="userBox" class="relative min-w-0 self-stretch flex" @keydown.esc="userMenuOpen = false">
+          <button @click.stop="userMenuOpen = !userMenuOpen; langMenuOpen = false" class="ps-hbtn max-w-full" aria-haspopup="true" :aria-expanded="userMenuOpen ? 'true' : 'false'" :title="currentUser" :aria-label="currentUser">
+            <span class="ps-avatar" aria-hidden="true">{{ [...(currentUser || '')][0] }}</span>
+            <span v-if="!userMenuIcon" class="whitespace-nowrap">{{ currentUser }}</span>
             <svg class="w-3 h-3 shrink-0 transition-transform" :class="userMenuOpen ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
-          <div v-if="userMenuOpen" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
-            <div class="px-3 py-2 text-xs text-slate-500 dark:text-slate-400 break-words border-b border-slate-200 dark:border-slate-800">{{ currentUser }}</div>
+          <div v-if="userMenuOpen" @click.stop class="ps-menu min-w-[12rem] max-w-[80vw] text-sm">
+            <div v-if="userMenuIcon" class="px-3 py-2 font-semibold break-words border-b border-slate-200 dark:border-slate-800">{{ currentUser }}</div>
             <!-- links that did not fit in the header (see fitUserMenu) -->
             <template v-if="navFold > 1">
-              <button @click="userMenuOpen = false; guardLeave(openCreateContest)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="view === 'create' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('newContest') }}</button>
-              <button @click="userMenuOpen = false; guardLeave(openCreateCentral)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="view === 'central_form' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('newCentral') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openCreateContest)" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="view === 'create' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('newContest') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openCreateCentral)" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="view === 'central_form' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('newCentral') }}</button>
             </template>
             <template v-if="isSuperAdmin">
-              <button @click="userMenuOpen = false; guardLeave(openToolAdmins)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'tooladmins' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('toolSettings') }}</button>
-              <button @click="userMenuOpen = false; guardLeave(openTrash)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'trash' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('trash') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openToolAdmins)" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'tooladmins' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('toolSettings') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openTrash)" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'trash' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('trash') }}</button>
             </template>
-            <button @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
+            <button @click="openLook" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">{{ t('appearance') }}</button>
+            <button @click="userMenuOpen = false; guardLeave(logoutOAuth)" class="w-full text-start px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
               {{ t('logout') }}
             </button>
@@ -157,8 +141,8 @@
 
   <div class="sr-only" role="status" aria-live="polite">{{ noticeType !== 'error' ? notice : '' }}</div>
   <div class="sr-only" role="alert">{{ noticeType === 'error' ? notice : '' }}</div>
-  <div v-if="notice" @mouseenter="pauseNotice" @focusin="pauseNotice" @mouseleave="resumeNotice" @focusout="resumeNotice" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-md z-[60] ps-card pl-3 pr-2 py-2.5 text-sm flex items-start gap-2.5 shadow-xl border-l-4"
-       :class="noticeType === 'error' ? 'border-l-rose-600 dark:border-l-rose-400' : noticeType === 'success' ? 'border-l-emerald-600 dark:border-l-emerald-400' : 'border-l-ws-cerulean dark:border-l-ws-nature'">
+  <div v-if="notice" @mouseenter="pauseNotice" @focusin="pauseNotice" @mouseleave="resumeNotice" @focusout="resumeNotice" class="fixed bottom-4 end-4 start-4 sm:start-auto sm:max-w-md z-[60] ps-card ps-3 pe-2 py-2.5 text-sm flex items-start gap-2.5 shadow-xl border-s-4"
+       :class="noticeType === 'error' ? 'border-s-rose-600 dark:border-s-rose-400' : noticeType === 'success' ? 'border-s-emerald-600 dark:border-s-emerald-400' : 'border-s-ws-cerulean dark:border-s-ws-nature'">
     <svg v-if="noticeType === 'error'" class="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
     <svg v-else-if="noticeType === 'success'" class="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg>
     <svg v-else class="w-5 h-5 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
@@ -170,6 +154,8 @@
 
   <main id="ps-main" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3 pb-6 sm:pt-3 sm:pb-8 min-w-0">
 
+    <div v-if="view === 'loading'" class="ps-part-wait" role="status" aria-label="ProofSource…"><span></span></div>
+<!-- part:home if view === 'home' -->
     <div v-if="view === 'home'" class="space-y-3 ps-view">
       <section class="ps-hero">
         <div class="ps-hero-lines hidden md:block" aria-hidden="true"></div>
@@ -181,7 +167,7 @@
             <span>{{ t('heroEyebrow') }}</span>
           </div>
           <!-- desktop only (hidden on phones): totals with Wikimedia Codex icons (cdxIconLive, cdxIconArticleCheck, cdxIconLogoWikisource; MIT) -->
-          <dl class="hidden md:flex items-center gap-6 order-3 w-full lg:order-2 lg:w-auto lg:ml-auto">
+          <dl class="hidden md:flex items-center gap-6 order-3 w-full lg:order-2 lg:w-auto lg:ms-auto">
             <div class="flex items-center gap-2 min-w-0 ">
               <svg class="w-5 h-5 shrink-0 text-ws-cerulean dark:text-ws-nature" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="m2.929 2.929 1.414 1.414A7.98 7.98 0 002 10c0 2.21.895 4.21 2.343 5.657l-1.414 1.414A9.97 9.97 0 010 10a9.97 9.97 0 012.929-7.071m14.142 0A9.97 9.97 0 0120 10a9.97 9.97 0 01-2.929 7.071l-1.414-1.414A7.98 7.98 0 0018 10c0-2.21-.895-4.21-2.343-5.657z"/><path d="M7.172 7.172A3.99 3.99 0 006 10c0 1.105.448 2.104 1.172 2.828l-1.414 1.414A5.98 5.98 0 014 10a5.98 5.98 0 011.758-4.242zm7.07-1.414A5.98 5.98 0 0116 10a5.98 5.98 0 01-1.758 4.242l-1.414-1.414A3.99 3.99 0 0014 10a3.99 3.99 0 00-1.172-2.828zM10 8a2 2 0 110 4 2 2 0 010-4"/></svg>
               <div class="flex flex-row-reverse justify-end items-center gap-2.5 min-w-0">
@@ -204,7 +190,7 @@
               </div>
             </div>
           </dl>
-          <button type="button" @click="toggleHero" class="ps-btn ps-btn-sm shrink-0 !font-semibold order-2 lg:order-3 ml-auto lg:ml-0 max-sm:!w-8 max-sm:!h-8 max-sm:!px-0" :aria-expanded="heroCollapsed ? 'false' : 'true'" aria-controls="ps-hero-body" :title="heroCollapsed ? t('expand') : t('collapse')" :aria-label="heroCollapsed ? t('expand') : t('collapse')">
+          <button type="button" @click="toggleHero" class="ps-btn ps-btn-sm shrink-0 !font-semibold order-2 lg:order-3 ms-auto lg:ms-0 max-sm:!w-8 max-sm:!h-8 max-sm:!px-0" :aria-expanded="heroCollapsed ? 'false' : 'true'" aria-controls="ps-hero-body" :title="heroCollapsed ? t('expand') : t('collapse')" :aria-label="heroCollapsed ? t('expand') : t('collapse')">
             <span class="max-sm:hidden">{{ heroCollapsed ? t('expand') : t('collapse') }}</span>
             <svg class="w-3.5 h-3.5 transition-transform duration-200" :class="heroCollapsed ? '' : 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
@@ -239,7 +225,7 @@
          </div>
         </div>
       </section>
-      <div v-if="loggedIn" class="md:hidden flex gap-2">
+      <div v-if="loggedIn" class="md:hidden flex flex-wrap gap-2">
       <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary flex-1">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <span>{{ t('createContest') }}</span>
@@ -260,8 +246,8 @@
 
         <div class="flex flex-col sm:flex-row gap-2">
           <div class="relative flex-1 min-w-0">
-            <svg class="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.6" y2="16.6"></line></svg>
-            <input v-model.trim="homeSearch" type="search" :placeholder="t('searchContests')" :aria-label="t('searchContests')" class="ps-input !pl-8" />
+            <svg class="w-4 h-4 absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.6" y2="16.6"></line></svg>
+            <input v-model.trim="homeSearch" type="search" :placeholder="t('searchContests')" :aria-label="t('searchContests')" class="ps-input !ps-8" />
           </div>
           <div class="flex gap-2 sm:w-auto min-w-0">
             <select v-model="homeProject" class="ps-input flex-1 min-w-0 sm:!w-64" :aria-label="t('allProjects')">
@@ -278,7 +264,7 @@
         </div>
       </div>
 
-      <div v-if="deleteRequests.length" class="ps-card border-l-4 !border-l-rose-600 px-4 py-3 text-sm space-y-1">
+      <div v-if="deleteRequests.length" class="ps-card border-s-4 !border-s-rose-600 px-4 py-3 text-sm space-y-1">
         <div class="font-bold text-rose-700 dark:text-rose-400">{{ t('pendingDeleteRequests') }} ({{ fmtNum(deleteRequests.length) }})</div>
         <div v-for="d in deleteRequests" :key="d.type + (d.id || d.slug)" class="flex flex-wrap items-center gap-x-2">
           <a href="#" @click.prevent="d.type === 'central' ? openCentral(d.slug) : openContest(d.id)" class="font-semibold hover:underline">{{ d.title }}</a>
@@ -305,30 +291,30 @@
           <!-- central contest: a folder with its projects -->
           <div v-if="row.type === 'central'" class="ps-row overflow-hidden">
             <div class="ps-spine ps-spine-inner flex items-stretch" :class="'is-' + row.central.status">
-              <button @click="toggleTree(row.central.slug)" class="pl-3.5 pr-2 flex items-center text-slate-500 hover:text-ws-cerulean dark:hover:text-ws-nature shrink-0" :aria-expanded="isExpanded(row.central)" :title="isExpanded(row.central) ? t('collapse') : t('expand')">
-                <svg class="w-4 h-4 transition-transform duration-200" :class="isExpanded(row.central) ? 'rotate-90' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
+              <button @click="toggleTree(row.central.slug)" class="ps-3.5 pe-2 flex items-center text-slate-500 hover:text-ws-cerulean dark:hover:text-ws-nature shrink-0" :aria-expanded="isExpanded(row.central)" :title="isExpanded(row.central) ? t('collapse') : t('expand')">
+                <svg class="w-4 h-4 transition-transform duration-200 rtl:-scale-x-100" :class="isExpanded(row.central) ? 'rotate-90 rtl:-rotate-90' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="9 6 15 12 9 18"></polyline></svg>
               </button>
               <a :href="'/central/' + row.central.slug" @click.prevent="openCentral(row.central.slug)" @mouseenter="prefetchCentral(row.central.slug)"
-                 class="group flex-1 min-w-0 py-3 pr-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-inherit no-underline hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                 class="group flex-1 min-w-0 py-3 pe-4 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-inherit no-underline hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="ps-chip !text-[0.625rem] !font-bold uppercase tracking-wider !py-0 text-ws-cerulean dark:text-ws-nature">{{ t('centralShort') }}</span>
+                    <span class="ps-chip !text-[0.6875rem] !font-bold uppercase tracking-wider !py-0 text-ws-cerulean dark:text-ws-nature">{{ t('centralShort') }}</span>
                     <span :class="titleWeight(row.central.title, true)" class="ps-serif text-lg leading-snug text-slate-900 dark:text-slate-50 group-hover:text-ws-dark dark:group-hover:text-[#8fb8e0] break-words transition-colors">{{ row.central.title }}</span>
                   </div>
                   <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">{{ fmtNum(row.central.project_count) }} {{ t('projectsWord') }} · {{ formatDateShort(row.central.start_iso) }} – {{ formatDateShort(row.central.end_iso) }} (UTC)</div>
                 </div>
-                <span class="self-start sm:self-center sm:min-w-[7rem] flex flex-col sm:items-end gap-1"><span class="ps-chip" :class="statusClass(row.central.status)"><span class="ps-dot" :class="statusDot(row.central.status)"></span>{{ t(row.central.status) }}</span><span v-if="row.central.status === 'running' || row.central.status === 'upcoming'" class="text-[0.6875rem] text-slate-600 dark:text-slate-400 tabular-nums">{{ countdownFor(row.central.start_iso, row.central.end_iso, true) }}</span></span>
+                <span class="self-start sm:self-center sm:min-w-[7rem] flex flex-col sm:items-end gap-1"><span class="ps-chip self-start sm:self-auto" :class="statusClass(row.central.status)"><span class="ps-dot" :class="statusDot(row.central.status)"></span>{{ t(row.central.status) }}</span><span v-if="row.central.status === 'running' || row.central.status === 'upcoming'" class="text-[0.6875rem] text-slate-600 dark:text-slate-400 tabular-nums">{{ countdownFor(row.central.start_iso, row.central.end_iso, true) }}</span></span>
               </a>
             </div>
             <transition name="ps-tree">
               <div v-if="isExpanded(row.central)" class="border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40">
-                <div v-if="row.children.length === 0" class="pl-12 pr-4 py-3 text-xs text-slate-500">{{ t('noProjectsYet') }}</div>
+                <div v-if="row.children.length === 0" class="ps-12 pe-4 py-3 text-xs text-slate-500">{{ t('noProjectsYet') }}</div>
                 <a v-for="(c, i) in row.children" :key="c.id" :href="'/contest/' + c.lang_code + '/' + c.slug" @click.prevent="openContest(c.id)" @mouseenter="prefetchContest(c.id)"
-                   class="relative flex items-center gap-3 pl-12 pr-4 py-2.5 hover:bg-white dark:hover:bg-slate-900 transition text-sm no-underline text-inherit">
-                  <span class="absolute left-[1.45rem] top-0 w-px bg-slate-300 dark:bg-slate-700" :class="i === row.children.length - 1 ? 'h-1/2' : 'h-full'"></span>
-                  <span class="absolute left-[1.45rem] top-1/2 w-4 h-px bg-slate-300 dark:bg-slate-700"></span>
+                   class="relative flex items-center gap-3 ps-12 pe-4 py-2.5 hover:bg-white dark:hover:bg-slate-900 transition text-sm no-underline text-inherit">
+                  <span class="absolute start-[1.45rem] top-0 w-px bg-slate-300 dark:bg-slate-700" :class="i === row.children.length - 1 ? 'h-1/2' : 'h-full'"></span>
+                  <span class="absolute start-[1.45rem] top-1/2 w-4 h-px bg-slate-300 dark:bg-slate-700"></span>
                   <span class="font-semibold text-ws-cerulean dark:text-ws-nature min-w-0 truncate">{{ projectLabel(c.wiki_domain) }}</span>
-                  <span class="ml-auto flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 tabular-nums shrink-0">
+                  <span class="ms-auto flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 tabular-nums shrink-0">
                     <span class="hidden sm:inline">{{ t('books') }}: {{ fmtNum(c.book_count) }}</span>
                     <span>{{ t('proofread') }}: {{ fmtNum(c.listed_pages) }}</span>
                   </span>
@@ -339,7 +325,7 @@
 
           <!-- independent contest -->
           <a v-else :href="'/contest/' + row.contest.lang_code + '/' + row.contest.slug" @click.prevent="openContest(row.contest.id)" @mouseenter="prefetchContest(row.contest.id)"
-             class="ps-row ps-spine group no-underline pl-5 pr-4 py-3" :class="'is-' + row.contest.status">
+             class="ps-row ps-spine group no-underline ps-5 pe-4 py-3" :class="'is-' + row.contest.status">
             <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-5">
               <div class="min-w-0 flex-1">
                 <div :class="titleWeight(row.contest.title, true)" class="ps-serif text-lg leading-snug text-slate-900 dark:text-slate-50 group-hover:text-ws-dark dark:group-hover:text-[#8fb8e0] break-words transition-colors">{{ row.contest.title }}</div>
@@ -369,6 +355,8 @@
       </div>
     </div>
 
+<!-- /part:home -->
+<!-- part:config if view === 'create' || view === 'edit_config' -->
     <div v-if="view === 'create' || view === 'edit_config'" class="max-w-3xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -380,11 +368,11 @@
 
         <div class="ps-tabs !mt-2" role="tablist">
           <button v-for="tab in cfgTabs" :key="tab" type="button" role="tab" :aria-selected="cfgTab === tab" @click="cfgTab = tab"
-                  :class="cfgTab === tab ? 'ps-tab is-active' : 'ps-tab'" class="whitespace-nowrap">{{ t('cfg_' + tab) }}<span v-if="tab === 'books' && cfgBookCount" class="ps-count">{{ fmtNum(cfgBookCount) }}</span><span v-if="view === 'edit_config' && cfgTabDirty[tab]" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ml-1.5 align-middle" :title="t('unsavedChanges')"></span></button>
+                  :class="cfgTab === tab ? 'ps-tab is-active' : 'ps-tab'" class="whitespace-nowrap">{{ t('cfg_' + tab) }}<span v-if="tab === 'books' && cfgBookCount" class="ps-count">{{ fmtNum(cfgBookCount) }}</span><span v-if="view === 'edit_config' && cfgTabDirty[tab]" class="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 ms-1.5 align-middle" :title="t('unsavedChanges')"></span></button>
         </div>
 
         <div v-if="view === 'edit_config' && active && active.contest.hub_slug" class="text-xs p-3 rounded-lg bg-ws-nature/10 border border-ws-nature/25 text-ws-dark dark:text-ws-nature">
-          {{ t('childRulesNotice') }} <a :href="'/central/' + active.contest.hub_slug" @click.prevent="openCentral(active.contest.hub_slug)" class="font-semibold underline">{{ active.contest.hub_title }}</a>
+          {{ t('childRulesNotice') }} <a :href="'/central/' + active.contest.hub_slug" @click.prevent="guardLeave(() => openCentral(active.contest.hub_slug))" class="font-semibold underline">{{ active.contest.hub_title }}</a>
         </div>
         <div v-show="cfgTab !== 'backup'" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <p v-if="cfgTab === 'general'" class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400"><span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span> {{ t('requiredLegend') }}</p>
@@ -607,9 +595,9 @@
                          :placeholder="t('bookSearchPh')" class="ps-input flex-1 min-w-0" role="combobox" aria-autocomplete="list" :aria-expanded="bookAdd.suggestions.length ? 'true' : 'false'" />
                   <button type="button" @click="queueTypedBooks" :disabled="!bookAdd.query.trim() || bookAdd.query.trim() === bookPrefix" class="ps-btn shrink-0">{{ t('addToList') }}</button>
                 </div>
-                <ul v-if="bookAdd.suggestions.length" role="listbox" class="absolute z-20 left-0 right-0 mt-1 ps-card shadow-xl max-h-60 overflow-y-auto py-1">
+                <ul v-if="bookAdd.suggestions.length" role="listbox" class="absolute z-20 start-0 end-0 mt-1 ps-card shadow-xl max-h-60 overflow-y-auto py-1">
                   <li v-for="sg in bookAdd.suggestions" :key="sg" role="option">
-                    <button type="button" @click="queueBook(sg)" class="w-full text-left px-3 py-2 text-sm hover:bg-ws-nature/15 break-words">{{ sg }}</button>
+                    <button type="button" @click="queueBook(sg)" class="w-full text-start px-3 py-2 text-sm hover:bg-ws-nature/15 break-words">{{ sg }}</button>
                   </li>
                 </ul>
               </div>
@@ -690,13 +678,13 @@
         <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
           <label class="ps-label">{{ t('restoreTitle') }}</label>
           <p class="text-[0.6875rem] text-slate-500">{{ t('restoreDesc') }}</p>
-          <input type="file" accept=".json,application/json" @change="onRestoreFile" class="block w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded file:border file:border-slate-300 dark:file:border-slate-600 file:bg-slate-50 dark:file:bg-slate-800 file:font-bold file:text-xs" />
+          <input type="file" accept=".json,application/json" @change="onRestoreFile" class="block w-full text-xs file:me-3 file:px-3 file:py-1.5 file:rounded file:border file:border-slate-300 dark:file:border-slate-600 file:bg-slate-50 dark:file:bg-slate-800 file:font-bold file:text-xs" />
           <div v-if="restore.checked" class="text-xs p-3 rounded-lg border" :class="restore.problems.length ? 'border-rose-500/40 bg-rose-500/5' : 'border-emerald-500/40 bg-emerald-500/5'">
             <div v-if="restore.problems.length" class="text-rose-700 dark:text-rose-300">
-              {{ t('restoreInvalid') }}: <span v-for="p in restore.problems" :key="p" class="font-mono mr-2">{{ t('bk_' + p) }}</span>
+              {{ t('restoreInvalid') }}: <span v-for="p in restore.problems" :key="p" class="font-mono me-2">{{ t('bk_' + p) }}</span>
             </div>
             <div v-else class="space-y-2">
-              <div>{{ t('restoreValid') }} — {{ t('exportedAt') }}: {{ formatDateTime(restore.exported_at) }}; {{ t('books') }}: {{ restore.counts.books }}; {{ t('pages') }}: {{ restore.counts.pages }}</div>
+              <div>{{ t('restoreValid') }} — {{ t('exportedAt') }}: {{ formatDateTime(restore.exported_at) }}; {{ t('books') }}: {{ fmtNum(restore.counts.books) }}; {{ t('pages') }}: {{ fmtNum(restore.counts.pages) }}</div>
               <button @click="confirmRestore" :disabled="busy" class="ps-btn ps-btn-danger">{{ t('restoreNow') }}</button>
             </div>
           </div>
@@ -714,6 +702,8 @@
       </div>
     </div>
 
+<!-- /part:config -->
+<!-- part:contest if view === 'contest' && active -->
     <div v-if="view === 'contest' && active" class="space-y-4 sm:space-y-3.5 ps-view">
       <div v-if="active.contest.closed" class="ps-callout is-neutral flex items-start gap-2" role="status">
         <svg class="w-4 h-4 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
@@ -839,14 +829,14 @@
                 <span class="sm:hidden">{{ formatDateRange(active.contest.start_iso, active.contest.end_iso, true) }}</span>
                 <span class="hidden sm:inline">{{ formatDateRange(active.contest.start_iso, active.contest.end_iso, false) }} (UTC)</span>
               </span>
-              <span v-if="countdownText" class="ps-chip !font-bold !text-slate-900 dark:!text-slate-100 max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1" :class="dateRowMode === 'stack' ? '' : 'ml-auto lg:ml-0'" :title="countdownText">
+              <span v-if="countdownText" class="ps-chip !font-bold !text-slate-900 dark:!text-slate-100 max-sm:!text-[0.6875rem] max-sm:!px-1.5 max-sm:!gap-1" :class="dateRowMode === 'stack' ? '' : 'ms-auto lg:ms-0'" :title="countdownText">
                 <span class="ps-dot" :class="countdownState === 'running' ? 'bg-emerald-500 animate-pulse' : countdownState === 'upcoming' ? 'bg-ws-dark dark:bg-ws-nature' : 'bg-slate-400'"></span>
                 <span>{{ dateRowMode === 'full' ? countdownText : countdownShort }}</span>
               </span>
             </div>
             <!-- reviewers: as many as fit on one line beside the dates (desktop) or on two lines (phones), then "+N" -->
             <div v-if="active.contest.review_enabled && active.contest.juries_list.length" ref="juryBox" class="flex items-center gap-1.5 flex-wrap lg:flex-1 lg:min-w-0 lg:justify-end">
-              <span class="text-slate-600 dark:text-slate-400 font-semibold mr-0.5 max-sm:w-full">{{ t('juryLabel') }}<span class="sm:hidden font-normal tabular-nums"> ({{ fmtNum(active.contest.juries_list.length) }})</span>:</span>
+              <span class="text-slate-600 dark:text-slate-400 font-semibold me-0.5 max-sm:w-full">{{ t('juryLabel') }}<span class="sm:hidden font-normal tabular-nums"> ({{ fmtNum(active.contest.juries_list.length) }})</span>:</span>
               <a v-for="j in (showAllJuries || juryMeasuring ? active.contest.juries_list : active.contest.juries_list.slice(0, juryFit))" :key="j" data-jury-chip
                  :href="'https://' + active.contest.wiki_domain + '/wiki/User_talk:' + encodeURIComponent(j)" target="_blank" rel="noopener" :title="t('openTalkPage') + ': ' + j"
                  class="ps-chip no-underline hover:!border-ws-cerulean hover:!text-ws-cerulean dark:hover:!text-ws-nature max-sm:min-w-0 max-sm:max-w-[calc((100%-0.75rem)/3)] max-sm:!py-1">
@@ -870,7 +860,7 @@
         </template>
         <div v-else class="ps-stat"><div class="ps-stat-l">{{ t('totalBookPages') }}</div><div class="ps-stat-v">{{ fmtNum(active.stats.total_book_pages) }}</div></div>
         <div v-if="active.contest.validation_enabled" class="ps-stat is-validated"><div class="ps-stat-l">{{ t('validated') }}</div><div class="ps-stat-v text-violet-600 dark:text-violet-400">{{ fmtNum(active.stats.validated_pages || 0) }}</div></div>
-        <button v-if="active.stats.reverted_pages" @click="contestSubTab = 'reverted'" class="ps-stat text-left hover:!border-slate-400" :title="t('revertedHelp')"><div class="ps-stat-l">{{ active.contest.review_enabled ? t('autoRejected') : t('revertedPages') }}</div><div class="ps-stat-v text-slate-500">{{ fmtNum(active.stats.reverted_pages) }}</div></button>
+        <button v-if="active.stats.reverted_pages" @click="contestSubTab = 'reverted'" class="ps-stat text-start hover:!border-slate-400" :title="t('revertedHelp')"><div class="ps-stat-l">{{ active.contest.review_enabled ? t('autoRejected') : t('revertedPages') }}</div><div class="ps-stat-v text-slate-500">{{ fmtNum(active.stats.reverted_pages) }}</div></button>
       </div>
 
       <div v-if="announcementHtml" class="ps-announce ps-callout is-info text-slate-800 dark:text-slate-200 break-words flex gap-2">
@@ -882,7 +872,7 @@
            :class="active.contest.backup_reminder.level === 'month' ? 'is-danger' : 'is-warn'">
         <span>{{ active.contest.backup_reminder.level === 'month' ? t('backupReminderMonth') : t('backupReminderWeek') }} ({{ fmtNum(active.contest.backup_reminder.days) }} {{ t('days') }})</span>
         <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="font-semibold underline shrink-0">{{ t('downloadJsonBackup') }}</a>
-        <button type="button" @click="snoozeBackup(active.contest.id)" class="font-semibold underline shrink-0 sm:ml-3">{{ t('dismissReminder') }}</button>
+        <button type="button" @click="snoozeBackup(active.contest.id)" class="font-semibold underline shrink-0 sm:ms-3">{{ t('dismissReminder') }}</button>
       </div>
 
       <div v-if="active.needs_fix_alerts.length > 0" class="ps-callout is-warn !p-4 space-y-2">
@@ -890,17 +880,17 @@
         <div v-for="nf in active.needs_fix_alerts" :key="nf.id" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs bg-white dark:bg-slate-900 px-3 py-2.5 rounded-lg border border-amber-500/20">
           <div class="min-w-0 break-words">
             <span class="font-medium">{{ nf.page_title }}</span>
-            <span v-if="nf.jury_note" class="sm:ml-3 block sm:inline text-amber-700 dark:text-amber-400">— {{ nf.jury_note }}</span>
+            <span v-if="nf.jury_note" class="sm:ms-3 block sm:inline text-amber-700 dark:text-amber-400">— {{ nf.jury_note }}</span>
           </div>
           <a :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(nf.page_title) + '&action=edit'"
-             target="_blank" rel="noopener" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline shrink-0">
+             target="_blank" rel="noopener" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline shrink-0 max-sm:py-1.5 max-sm:self-start">
             {{ t('openOnWiki') }} ↗
           </a>
         </div>
       </div>
 
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
-        <div class="ps-tabs ps-tabs-tight !border-b-0 -mb-px lg:min-w-0 lg:[flex-shrink:.02]" role="tablist">
+        <div class="ps-tabs ps-tabs-tight !border-b-0 lg:min-w-0 lg:[flex-shrink:.02]" role="tablist">
           <button role="tab" :aria-selected="contestSubTab === 'leaderboard'" @click="contestSubTab = 'leaderboard'" :class="contestSubTab === 'leaderboard' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('leaderboard') }}<span class="ps-count">{{ fmtNum(active.leaderboard.length) }}</span>
           </button>
@@ -924,7 +914,7 @@
         <div class="ps-lbbar flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 pb-2">
           <select v-model="reserveBookId" class="ps-input sm:!w-52 sm:min-w-[5.75rem] sm:shrink max-w-full truncate" :aria-label="t('anyBook')">
             <option value="">{{ t('anyBook') }}</option>
-            <option v-for="b in active.books.filter(x => x.is_active)" :key="b.id" :value="b.id" :title="b.title">{{ shorten(b.title, 48) }} ({{ b.points }} {{ t('pts') }})</option>
+            <option v-for="b in active.books.filter(x => x.is_active)" :key="b.id" :value="b.id" :title="b.title">{{ shorten(b.title, 48) }} ({{ fmtNum(b.points) }} {{ t('pts') }})</option>
           </select>
           <button @click="reserveUnproofreadPage" class="ps-btn ps-btn-primary shrink-0">
             <span>{{ t('proofreadAnyPage') }}</span>
@@ -954,26 +944,29 @@
       </details>
 
       <div v-if="contestSubTab === 'leaderboard'" class="ps-card overflow-hidden">
-        <!-- every design except "classic" (the table below); the tool admin picks one for phones and one for computers -->
-        <div v-if="lbDesign !== 'classic'" class="ps-lbm" :class="'d-' + lbDesign">
-          <button v-if="lbMe" type="button" @click="openUserPages(lbMe.username)" class="ps-lbm-me">
+<!-- part:core.lbtop if lbMe || lbPodium.length -->
+        <div v-if="lbMe || lbPodium.length" class="ps-lbm ps-lbm-top">
+          <component :is="view === 'central' ? 'div' : 'button'" v-if="lbMe" :type="view === 'central' ? null : 'button'" @click="openBoardUser(lbMe.username)" class="ps-lbm-me">
             <span class="min-w-0">
               <span class="block font-semibold">{{ t('lbYourRank').replace('{n}', fmtNum(lbMe.rank)) }}</span>
               <span v-if="lbMe.rank > 1" class="block text-xs ps-lbm-sub">{{ (lbMe.gap ? t('lbBehind') : t('lbTied')).replace('{p}', fmtNum(lbMe.gap)).replace('{n}', fmtNum(lbMe.rank - 1)) }}</span>
             </span>
             <span class="ps-lbm-pts">{{ fmtNum(lbMe.points) }} <small>{{ t('pts') }}</small></span>
-          </button>
-          <p v-if="!active.leaderboard.length" class="py-8 text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</p>
-          <div v-else-if="lbDesign !== 'compact'" class="ps-lbm-legend" aria-hidden="true">
-            <span v-for="c in lbLegend" :key="c.key" :class="'is-' + c.key"><svg viewBox="0 0 24 24"><path :d="c.icon"></path></svg>{{ t(c.label) }}</span>
-          </div>
-
-          <div v-if="lbDesign === 'podium' && lbPodium.length" class="ps-lbm-podium">
-            <button v-for="{ r, i } in lbPodium" :key="r.username" type="button" @click="openUserPages(r.username)" :style="{ gridColumn: [2, 1, 3][i] }">
+          </component>
+          <div v-if="lbPodium.length" class="ps-lbm-podium">
+            <component :is="view === 'central' ? 'div' : 'button'" v-for="{ r, i } in lbPodium" :key="r.username" :type="view === 'central' ? null : 'button'" @click="openBoardUser(r.username)" :style="{ gridColumn: [2, 1, 3][i] }">
               <span class="ps-lbm-name">{{ r.username }}</span>
               <span class="ps-lbm-pts">{{ fmtNum(r.points) }} <small>{{ t('pts') }}</small></span>
               <span class="ps-lbm-step ps-serif" :class="[rankClass(i), 'step-' + (i + 1)]">{{ fmtNum(i + 1) }}</span>
-            </button>
+            </component>
+          </div>
+        </div>
+<!-- /part:core.lbtop -->
+        <!-- every design except "classic" (the table below); the tool admin picks one for phones and one for computers -->
+        <div v-if="lbDesign !== 'classic'" class="ps-lbm" :class="'d-' + lbDesign">
+          <p v-if="!active.leaderboard.length" class="py-8 text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</p>
+          <div v-else-if="lbDesign !== 'compact' && look.legend === '1'" class="ps-lbm-legend" aria-hidden="true">
+            <template v-for="c in lbLegend" :key="c.key"><span :class="'is-' + c.key"><svg viewBox="0 0 24 24"><path :d="c.icon"></path></svg>{{ t(c.label) }}</span><i class="ps-br"></i></template>
           </div>
 
           <table v-if="lbDesign === 'table' && active.leaderboard.length" class="ps-lbm-table">
@@ -1029,51 +1022,49 @@
           </ol>
         </div>
         <div v-else class="overflow-x-auto w-full">
-          <table :class="lbCards ? 'ps-stack ps-lb ps-ranked' : ''" class="w-full min-w-[580px] text-left border-collapse text-sm">
+          <table :class="lbCards ? 'ps-stack ps-lb ps-ranked' : ''" class="w-full min-w-[580px] text-start border-collapse text-sm">
             <thead><tr class="ps-thead">
                 <th class="w-14">#</th>
                 <th>{{ t('user') }}</th>
-                <th class="text-right">{{ t('proofread') }}</th>
+                <th class="text-end">{{ t('proofread') }}</th>
                 <template v-if="active.contest.review_enabled">
-                  <th class="text-right">{{ t('accepted') }}</th>
-                  <th class="text-right">{{ t('pending') }}</th>
-                  <th class="text-right">{{ t('needsFix') }}</th>
-                  <th class="text-right">{{ t('rejected') }}</th>
+                  <th class="text-end">{{ t('accepted') }}</th>
+                  <th class="text-end">{{ t('pending') }}</th>
+                  <th class="text-end">{{ t('needsFix') }}</th>
+                  <th class="text-end">{{ t('rejected') }}</th>
                 </template>
-                <th v-if="active.contest.validation_enabled" class="text-right">{{ t('validated') }}</th>
-                <th v-if="hasReverted" class="text-right" :title="t('revertedHelp')">{{ statusLabel('reverted') }}</th>
-                <th class="text-right">{{ t('points') }}</th>
+                <th v-if="active.contest.validation_enabled" class="text-end">{{ t('validated') }}</th>
+                <th v-if="hasReverted" class="text-end" :title="t('revertedHelp')">{{ statusLabel('reverted') }}</th>
+                <th class="text-end">{{ t('points') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
               <tr v-if="active.leaderboard.length === 0">
                 <td colspan="10" class="py-8 text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td>
               </tr>
-              <tr v-for="(r, idx) in active.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, idx, lang, i18nRev, active.contest.review_enabled, active.contest.validation_enabled, hasReverted]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+              <tr v-for="(r, idx) in active.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, idx, lang, i18nRev, currentUser, active.contest.review_enabled, active.contest.validation_enabled, hasReverted]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition" :class="{ 'ps-me': isMe(r.username) }">
                 <td data-label="" class="ps-c-rank py-2.5 sm:py-1.5 px-4"><span class="ps-serif tabular-nums inline-flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-full text-sm sm:text-[0.8125rem]" :class="rankClass(idx)">{{ fmtNum(idx + 1) }}</span></td>
                 <td data-label="" class="ps-c-name py-2.5 sm:py-1.5 px-4">
-                  <button @click="openUserPages(r.username)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline text-left">
+                  <button @click="openUserPages(r.username)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline text-start">
                     {{ r.username }}
                   </button>
                 </td>
-                <td :data-label="t('proofread')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]">{{ fmtNum(r.submitted) }}</td>
+                <td :data-label="t('proofread')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]">{{ fmtNum(r.submitted) }}</td>
                 <template v-if="active.contest.review_enabled">
-                  <td :data-label="t('accepted')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.accepted ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.accepted) }}</td>
-                  <td :data-label="t('pending')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.pending ? 'text-amber-600 dark:text-amber-400' : 'ps-zero'">{{ fmtNum(r.pending) }}</td>
-                  <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(r.needs_fix) }}</td>
-                  <td :data-label="t('rejected')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(r.rejected) }}</td>
+                  <td :data-label="t('accepted')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.accepted ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.accepted) }}</td>
+                  <td :data-label="t('pending')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.pending ? 'text-amber-600 dark:text-amber-400' : 'ps-zero'">{{ fmtNum(r.pending) }}</td>
+                  <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(r.needs_fix) }}</td>
+                  <td :data-label="t('rejected')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(r.rejected) }}</td>
                 </template>
-                <td :data-label="t('validated')" v-if="active.contest.validation_enabled" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.validated ? 'text-violet-600 dark:text-violet-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.validated || 0) }}</td>
-                <td :data-label="statusLabel('reverted')" v-if="hasReverted" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.reverted ? 'text-slate-600 dark:text-slate-300' : 'ps-zero'">{{ fmtNum(r.reverted || 0) }}</td>
-                <td data-label="" class="ps-c-points py-2.5 sm:py-1.5 px-4 text-right tabular-nums font-bold">{{ fmtNum(r.points) }}</td>
+                <td :data-label="t('validated')" v-if="active.contest.validation_enabled" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.validated ? 'text-violet-600 dark:text-violet-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.validated || 0) }}</td>
+                <td :data-label="statusLabel('reverted')" v-if="hasReverted" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.reverted ? 'text-slate-600 dark:text-slate-300' : 'ps-zero'">{{ fmtNum(r.reverted || 0) }}</td>
+                <td data-label="" class="ps-c-points py-2.5 sm:py-1.5 px-4 text-end tabular-nums font-bold">{{ fmtNum(r.points) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
         <div v-if="active.leaderboard.length > leaderboardLimit" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="leaderboardLimit += 200" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">
-            {{ t('showMore') }} ({{ active.leaderboard.length - leaderboardLimit }})
-          </button>
+          <button @click="leaderboardLimit += 200" class="ps-btn">{{ t('showMore') }} ({{ fmtNum(active.leaderboard.length - leaderboardLimit) }})</button>
         </div>
       </div>
 
@@ -1082,21 +1073,21 @@
           <input v-model="newBookTitle" type="text" :placeholder="t('enterIndexPage')"
                  class="ps-input flex-1 min-w-0" />
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 text-xs">
+            <label class="flex items-center gap-1.5 text-xs max-sm:flex-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
               <span class="text-slate-500">{{ t('pointsPerPage') }}:</span>
-              <input v-model.number="newBookPoints" type="number" min="0" class="ps-input ps-input-sm ps-input-auto !w-20 tabular-nums" />
-            </div>
-            <div class="flex items-center gap-1.5 text-xs">
+              <input v-model.number="newBookPoints" type="number" min="0" class="ps-input ps-input-sm ps-input-auto sm:!w-20 max-sm:!w-full tabular-nums" />
+            </label>
+            <label class="flex items-center gap-1.5 text-xs max-sm:flex-1 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
               <span class="text-slate-500">{{ t('excludedPages') }}:</span>
-              <input v-model="newBookExcluded" type="text" placeholder="1-5, 12" class="ps-input ps-input-sm ps-input-auto !w-32 font-mono" />
+              <input v-model="newBookExcluded" type="text" placeholder="1-5, 12" class="ps-input ps-input-sm ps-input-auto sm:!w-32 max-sm:!w-full font-mono" />
+            </label>
+            <div class="flex items-center gap-1 text-xs flex-wrap max-sm:w-full" :title="t('bookWindowHint')">
+              <span class="text-slate-500 max-sm:w-full">{{ t('bookWindow') }}:</span>
+              <input v-model="newBookStart" type="datetime-local" :aria-label="t('bookWindow') + ' 1'" class="ps-input ps-input-sm ps-input-auto sm:!w-48 max-sm:!w-full" />
+              <span class="max-sm:hidden">–</span>
+              <input v-model="newBookEnd" type="datetime-local" :aria-label="t('bookWindow') + ' 2'" class="ps-input ps-input-sm ps-input-auto sm:!w-48 max-sm:!w-full" />
             </div>
-            <div class="flex items-center gap-1 text-xs flex-wrap" :title="t('bookWindowHint')">
-              <span class="text-slate-500">{{ t('bookWindow') }}:</span>
-              <input v-model="newBookStart" type="datetime-local" class="ps-input ps-input-sm ps-input-auto !w-48" />
-              <span>–</span>
-              <input v-model="newBookEnd" type="datetime-local" class="ps-input ps-input-sm ps-input-auto !w-48" />
-            </div>
-            <button @click="addBookToContest" :disabled="busy" class="ps-btn ps-btn-primary">
+            <button @click="addBookToContest" :disabled="busy" class="ps-btn ps-btn-primary max-sm:w-full">
               {{ t('addBook') }}
             </button>
           </div>
@@ -1104,13 +1095,13 @@
 
         <div class="ps-card overflow-hidden">
           <div class="overflow-x-auto w-full">
-            <table class="ps-stack w-full min-w-[600px] text-left border-collapse text-sm">
+            <table class="ps-stack w-full min-w-[600px] text-start border-collapse text-sm">
               <thead><tr class="ps-thead">
                   <th>{{ t('indexBook') }}</th>
                   <th class="text-center">{{ t('pointsPerPage') }}</th>
                   <th class="w-56">{{ t('progress') }}</th>
-                  <th class="text-right">{{ t('totalPages') }}</th>
-                  <th v-if="active.contest.is_jury || active.contest.is_admin" class="text-right">{{ t('actions') }}</th>
+                  <th class="text-end">{{ t('totalPages') }}</th>
+                  <th v-if="active.contest.is_jury || active.contest.is_admin" class="text-end">{{ t('actions') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1129,7 +1120,7 @@
                   </td>
                   <td :data-label="t('pointsPerPage')" class="py-3.5 px-4 text-center whitespace-nowrap">
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ws-nature/15 text-ws-dark dark:text-ws-nature">
-                      {{ b.points }} {{ t('pts') }}
+                      {{ fmtNum(b.points) }} {{ t('pts') }}
                     </span>
                   </td>
                   <td :data-label="t('progress')" class="ps-c-block py-3.5 px-4">
@@ -1138,12 +1129,12 @@
                       <div class="bg-[var(--q-proofread)] h-full" :style="{ width: Math.min(100, (b.pending / Math.max(1, b.effective_pages)) * 100) + '%' }"></div>
                     </div>
                     <div class="flex justify-between text-[0.6875rem] text-slate-500 mt-1 tabular-nums">
-                      <span>{{ t('accepted') }}: {{ b.accepted }}</span>
-                      <span v-if="active.contest.review_enabled">{{ t('pending') }}: {{ b.pending }}</span>
+                      <span>{{ t('accepted') }}: {{ fmtNum(b.accepted) }}</span>
+                      <span v-if="active.contest.review_enabled">{{ t('pending') }}: {{ fmtNum(b.pending) }}</span>
                     </div>
                   </td>
-                  <td :data-label="t('totalPages')" class="py-3.5 px-4 text-right tabular-nums text-xs">{{ b.effective_pages }}</td>
-                  <td data-label="" v-if="active.contest.is_jury || active.contest.is_admin" class="ps-c-actions py-3.5 px-4 text-right space-x-3 whitespace-nowrap">
+                  <td :data-label="t('totalPages')" class="py-3.5 px-4 text-end tabular-nums text-xs">{{ fmtNum(b.effective_pages) }}</td>
+                  <td data-label="" v-if="active.contest.is_jury || active.contest.is_admin" class="ps-c-actions py-3.5 px-4 text-end space-x-3 rtl:space-x-reverse whitespace-nowrap">
                     <button v-if="active.contest.is_jury && active.contest.review_enabled" @click="openJuryWorkspace(b.id)"
                             class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">
                       {{ t('review') }}
@@ -1163,11 +1154,11 @@
       <div v-if="contestSubTab === 'reverted' && active.reverted" class="ps-card overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">{{ t('revertedHelp') }}</div>
         <div class="overflow-x-auto w-full">
-          <table class="ps-stack w-full min-w-[640px] text-left border-collapse text-sm">
+          <table class="ps-stack w-full min-w-[640px] text-start border-collapse text-sm">
             <thead><tr class="ps-thead">
                 <th>{{ t('page') }}</th><th>{{ t('user') }}</th>
                 <th>{{ t('wasStatus') }}</th><th>{{ t('reason') }}</th>
-                <th class="text-right">{{ t('when') }}</th>
+                <th class="text-end">{{ t('when') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1176,7 +1167,7 @@
                 <td :data-label="t('user')" class="py-2.5 px-4"><button @click="openUserPages(r.proofreader)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ r.proofreader }}</button></td>
                 <td :data-label="t('wasStatus')" class="py-2.5 px-4"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(r.reverted_from)">{{ statusLabel(r.reverted_from) }}</span></td>
                 <td :data-label="t('reason')" class="ps-c-text py-2.5 px-4 text-xs">{{ t('revert_' + r.reason) }}<span v-if="r.reason === 'not_proofread'" class="text-slate-500"> ({{ wikiLevelLabel(r.wiki_level) }})</span></td>
-                <td :data-label="t('when')" class="py-2.5 px-4 text-right text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ formatDateTime(r.reverted_iso) }}</td>
+                <td :data-label="t('when')" class="py-2.5 px-4 text-end text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{{ formatDateTime(r.reverted_iso) || '—' }}</td>
               </tr>
             </tbody>
           </table>
@@ -1186,7 +1177,7 @@
       <div v-if="contestSubTab === 'held' && active.held" class="ps-card overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400">{{ t('heldHelp') }}</div>
         <div class="overflow-x-auto w-full">
-          <table class="ps-stack w-full min-w-[640px] text-left border-collapse text-sm">
+          <table class="ps-stack w-full min-w-[640px] text-start border-collapse text-sm">
             <thead><tr class="ps-thead">
                 <th>{{ t('page') }}</th><th>{{ t('heldEarlier') }}</th>
                 <th>{{ t('heldReopener') }}</th><th>{{ t('heldDecision') }}</th>
@@ -1231,7 +1222,7 @@
             </a>
             <button v-if="active.contest.is_admin && active.stats.rejected_hold_count > 0" @click="triggerBatchRevert"
                     class="ps-btn ps-btn-danger transition">
-              {{ t('batchRevertRejected') }} ({{ active.stats.rejected_hold_count }})
+              {{ t('batchRevertRejected') }} ({{ fmtNum(active.stats.rejected_hold_count) }})
             </button>
           </div>
         </div>
@@ -1248,7 +1239,7 @@
           <div class="overflow-x-auto w-full pb-1">
             <div class="flex items-end gap-1 w-max min-w-full pt-1">
               <div v-for="d in active.daily_activity" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center group">
-                <span class="text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ d.proofread }}</span>
+                <span class="text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
                 <div class="h-[76px] w-full flex items-end justify-center border-b border-slate-200 dark:border-slate-700"><div class="w-full max-w-[32px] bg-ws-cerulean/85 dark:bg-ws-nature/80 hover:bg-ws-dark rounded-t transition-all"
                      :style="{ height: Math.max(8, Math.round((d.proofread / maxDailyCount) * 70)) + 'px' }"
                      :title="d.date + ': ' + d.proofread"></div></div>
@@ -1263,13 +1254,13 @@
             {{ t('juryStatistics') }}
           </div>
           <div class="overflow-x-auto w-full">
-            <table class="ps-stack ps-lb w-full min-w-[500px] text-left border-collapse text-sm">
+            <table class="ps-stack ps-lb w-full min-w-[500px] text-start border-collapse text-sm">
               <thead><tr class="ps-thead">
                   <th>{{ t('juryMember') }}</th>
-                  <th class="text-right">{{ t('reviewed') }}</th>
-                  <th class="text-right">{{ t('accepted') }}</th>
-                  <th class="text-right">{{ t('needsFix') }}</th>
-                  <th class="text-right">{{ t('rejected') }}</th>
+                  <th class="text-end">{{ t('reviewed') }}</th>
+                  <th class="text-end">{{ t('accepted') }}</th>
+                  <th class="text-end">{{ t('needsFix') }}</th>
+                  <th class="text-end">{{ t('rejected') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1279,10 +1270,10 @@
                       {{ j.username }}
                     </a>
                   </td>
-                  <td :data-label="t('reviewed')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums font-bold">{{ fmtNum(j.reviewed) }}</td>
-                  <td :data-label="t('accepted')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.accepted ? 'text-emerald-600 dark:text-emerald-400' : 'ps-zero'">{{ fmtNum(j.accepted) }}</td>
-                  <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(j.needs_fix) }}</td>
-                  <td :data-label="t('rejected')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums" :class="j.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(j.rejected) }}</td>
+                  <td :data-label="t('reviewed')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums font-bold">{{ fmtNum(j.reviewed) }}</td>
+                  <td :data-label="t('accepted')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums" :class="j.accepted ? 'text-emerald-600 dark:text-emerald-400' : 'ps-zero'">{{ fmtNum(j.accepted) }}</td>
+                  <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums" :class="j.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(j.needs_fix) }}</td>
+                  <td :data-label="t('rejected')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums" :class="j.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(j.rejected) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -1292,14 +1283,14 @@
 
       <div v-if="contestSubTab === 'audit' && active.contest.is_admin" class="ps-card overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span class="font-semibold text-xs uppercase tracking-wider text-slate-500">{{ t('auditTrail') }} ({{ audit.total }})</span>
+          <span class="font-semibold text-xs uppercase tracking-wider text-slate-500">{{ t('auditTrail') }} ({{ fmtNum(audit.total) }})</span>
           <select v-model="audit.action" @change="loadAudit(1)" class="ps-input ps-input-sm ps-input-auto">
             <option value="">{{ t('allActions') }}</option>
             <option v-for="a in auditActions" :key="a" :value="a">{{ t('act_' + a) }}</option>
           </select>
         </div>
         <div class="overflow-x-auto w-full">
-          <table class="ps-stack w-full min-w-[680px] text-left border-collapse text-xs">
+          <table class="ps-stack w-full min-w-[680px] text-start border-collapse text-xs">
             <thead><tr class="ps-thead">
                 <th>{{ t('time') }} (UTC)</th>
                 <th>{{ t('user') }}</th>
@@ -1316,8 +1307,8 @@
                 <td :data-label="t('action')" class="py-2 px-4 whitespace-nowrap font-medium">{{ t('act_' + e.action) }}</td>
                 <td :data-label="t('target')" class="ps-c-text py-2 px-4 max-w-[12rem] truncate" :title="e.target">{{ e.target }}</td>
                 <td :data-label="t('change')" class="ps-c-text py-2 px-4 text-slate-500 break-words max-w-[22rem]">
-                  <span v-if="e.old_value || e.new_value"><del class="text-rose-600/80">{{ shorten(e.old_value, 80) }}</del> → <ins class="no-underline text-emerald-700 dark:text-emerald-400">{{ shorten(e.new_value, 80) }}</ins></span>
-                  <span v-if="e.details" class="block font-mono text-[0.625rem]">{{ shorten(e.details, 160) }}</span>
+                  <span v-if="e.old_value || e.new_value"><del class="text-rose-700 dark:text-rose-300">{{ shorten(e.old_value, 80) }}</del> → <ins class="no-underline text-emerald-700 dark:text-emerald-400">{{ shorten(e.new_value, 80) }}</ins></span>
+                  <span v-if="e.details" class="block font-mono text-[0.6875rem] break-all">{{ shorten(e.details, 160) }}</span>
                 </td>
               </tr>
             </tbody>
@@ -1325,13 +1316,14 @@
         </div>
         <div v-if="audit.total > audit.per" class="flex items-center justify-center gap-3 p-3 border-t border-slate-200 dark:border-slate-800 text-xs">
           <button :disabled="audit.page <= 1" @click="loadAudit(audit.page - 1)" class="ps-btn ps-btn-sm">‹ {{ t('prev') }}</button>
-          <span class="tabular-nums">{{ audit.page }} / {{ Math.ceil(audit.total / audit.per) }}</span>
+          <span class="tabular-nums">{{ fmtNum(audit.page) }} / {{ fmtNum(Math.ceil(audit.total / audit.per)) }}</span>
           <button :disabled="audit.page * audit.per >= audit.total" @click="loadAudit(audit.page + 1)" class="ps-btn ps-btn-sm">{{ t('next') }} ›</button>
         </div>
       </div>
     </div>
 
-    <!-- ===================== CENTRAL CONTEST ===================== -->
+<!-- /part:contest -->
+<!-- part:central if view === 'central' && central -->
     <div v-if="view === 'central' && central" class="space-y-4 ps-view">
       <div v-if="central.central.approval_status === 'pending'" class="ps-callout is-warn flex flex-wrap items-center justify-between gap-3">
         <div><span class="font-semibold">{{ t('centralPendingTitle') }}</span> — <span class="opacity-80">{{ t('centralPendingDesc') }}</span></div>
@@ -1351,8 +1343,8 @@
       <section class="ps-card overflow-hidden">
         <div class="h-1 bg-ws-dark"></div>
         <div class="px-3.5 py-3 sm:px-5 sm:py-4 space-y-3">
-          <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
-            <div class="min-w-0 space-y-1.5">
+          <div class="flex flex-wrap sm:flex-nowrap items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1.5 flex-1 basis-[14rem]">
               <div class="ps-eyebrow !text-ws-cerulean dark:!text-ws-nature">{{ t('centralContest') }}</div>
               <h1 :class="titleWeight(central.central.title)" class="ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#6fa3d8] break-words">
                 {{ central.central.title }}
@@ -1379,7 +1371,7 @@
               </span>
             </div>
             <div class="flex items-center gap-1.5 flex-wrap lg:justify-end max-sm:grid max-sm:grid-cols-2">
-              <span class="text-slate-500 dark:text-slate-400 font-medium mr-0.5 max-sm:col-span-2">{{ t('includedProjects') }}:</span>
+              <span class="text-slate-500 dark:text-slate-400 font-medium me-0.5 max-sm:col-span-2">{{ t('includedProjects') }}:</span>
               <a v-for="p in centralProjectsShown" :key="p.contest_id" :href="'/contest/' + p.lang_code + '/' + p.slug" @click.prevent="openContest(p.contest_id)" @mouseenter="prefetchContest(p.contest_id)"
                  class="px-2.5 py-0.5 rounded-full bg-ws-nature/15 text-ws-dark dark:text-ws-nature border border-ws-nature/25 hover:bg-ws-cerulean hover:text-white font-medium transition max-sm:rounded-lg max-sm:flex max-sm:items-center max-sm:justify-center max-sm:text-center max-sm:leading-snug max-sm:py-1.5 max-sm:break-words max-sm:min-w-0">{{ projectLabel(p.wiki_domain) }}</a>
               <button v-if="centralProjectsHidden" type="button" @click="showAllProjects = !showAllProjects"
@@ -1414,7 +1406,8 @@
       </div>
 
       <div v-if="centralTab === 'leaderboard'" class="ps-card overflow-hidden">
-        <table class="ps-ctable w-full text-left text-sm">
+        <ps-part name="core.lbtop"></ps-part>
+        <table class="ps-ctable w-full text-start text-sm">
           <thead><tr class="ps-thead">
             <th class="w-10 sm:w-14">#</th><th>{{ t('user') }}</th>
             <th>{{ t('proofread') }}</th><th v-if="central.central.review_enabled">{{ t('accepted') }}</th>
@@ -1422,7 +1415,7 @@
           </tr></thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
             <tr v-if="!central.leaderboard.length"><td colspan="6" class="!py-8 !text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td></tr>
-            <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, i, lang, i18nRev, central.central.review_enabled, central.central.validation_enabled]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, central.central.review_enabled, central.central.validation_enabled]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50" :class="{ 'ps-me': isMe(r.username) }">
               <td><span class="ps-serif tabular-nums inline-flex items-center justify-center w-6 h-6 rounded-full text-[0.8125rem]" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span></td>
               <td class="font-semibold">{{ nameSplit(r.username)[0] }}<span class="whitespace-nowrap">{{ nameSplit(r.username)[1] }}<span v-for="dom in Object.keys(r.projects || {})" :key="dom" class="ps-code-tag">{{ projectShort(dom) }}</span></span></td>
               <td>{{ fmtNum(r.submitted) }}</td>
@@ -1433,7 +1426,7 @@
           </tbody>
         </table>
         <div v-if="central.leaderboard.length > leaderboardLimit" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="leaderboardLimit += 200" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }}</button>
+          <button @click="leaderboardLimit += 200" class="ps-btn">{{ t('showMore') }} ({{ fmtNum(central.leaderboard.length - leaderboardLimit) }})</button>
         </div>
       </div>
 
@@ -1443,7 +1436,7 @@
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="font-semibold text-ws-cerulean dark:text-ws-nature truncate">{{ projectLabel(p.wiki_domain) }}</div>
-              <div class="text-[0.6875rem] text-slate-500 mt-0.5 truncate">{{ t('admins') }}: {{ p.admins_list.join(', ') || '—' }}</div>
+              <div class="text-[0.6875rem] text-slate-500 mt-0.5 truncate">{{ t('contestAdminsShort') }}: {{ p.admins_list.join(', ') || '—' }}</div>
             </div>
             <span v-if="p.is_admin" class="ps-chip ps-chip-sm !bg-ws-nature/15 !border-ws-nature/25 !text-ws-dark dark:!text-ws-nature shrink-0">{{ t('youAreAdmin') }}</span>
           </div>
@@ -1484,20 +1477,20 @@
           </div></div>
         </div>
         <div class="ps-card overflow-hidden">
-          <div class="overflow-x-auto"><table class="ps-stack ps-lb w-full min-w-[520px] text-left text-sm">
+          <div class="overflow-x-auto"><table class="ps-stack ps-lb w-full min-w-[520px] text-start text-sm">
             <thead><tr class="ps-thead">
-              <th>{{ t('project') }}</th><th class="text-right">{{ t('books') }}</th>
-              <th class="text-right">{{ t('participants') }}</th><th class="text-right">{{ t('proofread') }}</th>
-              <th class="text-right">{{ t('accepted') }}</th><th class="text-right">{{ t('shareOfTotal') }}</th>
+              <th>{{ t('project') }}</th><th class="text-end">{{ t('books') }}</th>
+              <th class="text-end">{{ t('participants') }}</th><th class="text-end">{{ t('proofread') }}</th>
+              <th class="text-end">{{ t('accepted') }}</th><th class="text-end">{{ t('shareOfTotal') }}</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
               <tr v-for="p in central.projects" :key="p.contest_id">
                 <td data-label="" class="ps-c-name py-2.5 px-4 font-medium">{{ projectLabel(p.wiki_domain) }}</td>
-                <td :class="p.books ? '' : 'ps-zero'" :data-label="t('books')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums text-xs">{{ fmtNum(p.books) }}</td>
-                <td :class="p.participants ? '' : 'ps-zero'" :data-label="t('participants')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums text-xs">{{ fmtNum(p.participants) }}</td>
-                <td :class="p.listed ? '' : 'ps-zero'" :data-label="t('proofread')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums text-xs">{{ fmtNum(p.listed) }}</td>
-                <td :class="p.accepted ? '' : 'ps-zero'" :data-label="t('accepted')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums text-xs">{{ fmtNum(p.accepted) }}</td>
-                <td :data-label="t('shareOfTotal')" class="ps-c-stat py-2.5 px-4 text-right tabular-nums text-xs">{{ fmtNum(central.stats.listed ? Math.round(p.listed * 100 / central.stats.listed) : 0) }}%</td>
+                <td :class="p.books ? '' : 'ps-zero'" :data-label="t('books')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums text-xs">{{ fmtNum(p.books) }}</td>
+                <td :class="p.participants ? '' : 'ps-zero'" :data-label="t('participants')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums text-xs">{{ fmtNum(p.participants) }}</td>
+                <td :class="p.listed ? '' : 'ps-zero'" :data-label="t('proofread')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums text-xs">{{ fmtNum(p.listed) }}</td>
+                <td :class="p.accepted ? '' : 'ps-zero'" :data-label="t('accepted')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums text-xs">{{ fmtNum(p.accepted) }}</td>
+                <td :data-label="t('shareOfTotal')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums text-xs">{{ fmtNum(central.stats.listed ? Math.round(p.listed * 100 / central.stats.listed) : 0) }}%</td>
               </tr>
             </tbody>
           </table></div>
@@ -1505,7 +1498,8 @@
       </div>
     </div>
 
-    <!-- ===================== CENTRAL FORM ===================== -->
+<!-- /part:central -->
+<!-- part:centralform if view === 'central_form' -->
     <div v-if="view === 'central_form'" class="max-w-3xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -1513,7 +1507,7 @@
             <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ cform.editing ? t('editCentral') : t('newCentral') }}</h2>
             <p class="text-xs text-slate-500 mt-0.5">{{ t('centralFormHint') }}</p>
           </div>
-          <button @click="cform.editing ? openCentral(cform.slug) : goHome()" class="ps-link-btn">{{ t('cancel') }}</button>
+          <button @click="guardLeave(() => cform.editing ? openCentral(cform.slug) : goHome())" class="ps-link-btn">{{ t('cancel') }}</button>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <p class="sm:col-span-2 text-xs text-slate-500 dark:text-slate-400"><span class="text-rose-600 dark:text-rose-400" aria-hidden="true">*</span> {{ t('requiredLegend') }}</p>
@@ -1564,14 +1558,14 @@
         <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ t('includedProjects') }}<span class="text-rose-600 dark:text-rose-400" aria-hidden="true"> *</span></span>
-            <button type="button" @click="cform.projects.push({ wiki_domain: '', admins: '' })" class="text-xs font-semibold text-ws-chambray dark:text-ws-nature hover:underline">+ {{ t('addProject') }}</button>
+            <button type="button" @click="cform.projects.push({ wiki_domain: '', admins: '' })" class="ps-btn ps-btn-sm">+ {{ t('addProject') }}</button>
           </div>
           <p v-if="fieldErr.projects" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.projects) }}</p>
           <div v-for="(p, i) in cform.projects" :key="i" class="flex flex-col sm:flex-row gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <wiki-picker v-model="p.wiki_domain" :wikis="wikiProjects" allow-empty :empty-label="t('selectProject')" class="sm:w-64 shrink-0" :disabled="centralStarted && (cform.lockedDomains || []).includes(p.wiki_domain)"
                          :other-label="t('otherWikisource')" :hint="t('wikiDomainHint')" :search-label="t('wikiSearchPh')" :back-label="t('wikiBackToList')" :use-label="t('wikiUseCode')"></wiki-picker>
             <input v-model="p.admins" type="text" :placeholder="t('projectAdminsPh')" class="ps-input flex-1 min-w-0 self-start" />
-            <button v-if="!(centralStarted && (cform.lockedDomains || []).includes(p.wiki_domain))" type="button" @click="cform.projects.splice(i, 1)" class="text-xs text-rose-600 dark:text-rose-400 hover:underline px-2 self-start sm:mt-2">{{ t('remove') }}</button>
+            <button v-if="!(centralStarted && (cform.lockedDomains || []).includes(p.wiki_domain))" type="button" @click="cform.projects.splice(i, 1)" class="ps-btn ps-btn-sm ps-btn-quiet-danger self-start">{{ t('remove') }}</button>
           </div>
         </div>
 
@@ -1591,9 +1585,10 @@
       </div>
     </div>
 
-    <!-- ===================== USER / MY PAGES ===================== -->
+<!-- /part:centralform -->
+<!-- part:userpages if view === 'userpages' && active && upages -->
     <div v-if="view === 'userpages' && active && upages" class="space-y-4 ps-view">
-      <button @click="openContest(active.contest.id)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature">← {{ active.contest.title }}</button>
+      <button @click="openContest(active.contest.id)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature"><span class="inline-block rtl:-scale-x-100" aria-hidden="true">←</span> {{ active.contest.title }}</button>
       <div class="ps-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="ps-eyebrow">{{ upages.isMe ? t('myPages') : t('participantPages') }}</div>
@@ -1607,9 +1602,9 @@
           </div>
         </div>
         <div v-if="upages.summary.rank" class="text-center px-5 py-2 rounded-xl bg-ws-nature/10 border border-ws-nature/25">
-          <div class="text-[0.6875rem] uppercase text-slate-500">{{ t('rank') }}</div>
+          <div class="text-[0.6875rem] uppercase text-slate-600 dark:text-slate-400">{{ t('rank') }}</div>
           <div class="text-2xl font-bold text-ws-dark dark:text-ws-nature tabular-nums">#{{ fmtNum(upages.summary.rank) }}</div>
-          <div class="text-[0.6875rem] text-slate-500">/ {{ fmtNum(upages.summary.participants) }}</div>
+          <div class="text-[0.6875rem] text-slate-600 dark:text-slate-400">/ {{ fmtNum(upages.summary.participants) }}</div>
         </div>
       </div>
       <div class="ps-stats">
@@ -1628,7 +1623,7 @@
         <div v-for="(n, title) in upages.by_book" :key="title" class="flex items-center gap-3 text-xs">
           <span class="truncate flex-1 min-w-0" :title="title">{{ title }}</span>
           <div class="w-32 sm:w-56 h-[.55rem] bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden shrink-0"><div class="h-full bg-ws-cerulean" :style="{ width: Math.round(n * 100 / Math.max(1, upages.summary.proofread)) + '%' }"></div></div>
-          <span class="tabular-nums w-10 text-right shrink-0">{{ fmtNum(n) }}</span>
+          <span class="tabular-nums w-10 text-end shrink-0">{{ fmtNum(n) }}</span>
         </div>
       </div>
       <div class="ps-card overflow-hidden">
@@ -1641,10 +1636,10 @@
             <option value="reverted">{{ statusLabel('reverted') }}</option>
           </select>
         </div>
-        <div class="overflow-x-auto"><table class="ps-stack ps-up w-full min-w-[520px] text-left text-xs">
+        <div class="overflow-x-auto"><table class="ps-stack ps-up w-full min-w-[520px] text-start text-xs">
           <thead><tr class="ps-thead">
             <th>{{ t('page') }}</th><th>{{ t('status') }}</th>
-            <th class="text-right">{{ t('points') }}</th><th v-if="upages.review_enabled" class="">{{ t('reviewerNote') }}</th>
+            <th class="text-end">{{ t('points') }}</th><th v-if="upages.review_enabled" class="">{{ t('reviewerNote') }}</th>
           </tr></thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
             <tr v-if="upages.pages.length === 0"><td colspan="4" class="py-8 text-center text-slate-500">{{ t('noSubmissionsYet') }}</td></tr>
@@ -1653,22 +1648,24 @@
                 <span v-if="p.role === 'validator'" class="text-[0.6875rem] text-slate-500">{{ t('validated') }}</span>
                 <span v-if="p.credit_note" class="block text-[0.625rem]" :class="['takeover', 'self_reclaimed'].includes(p.credit_note) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'">{{ creditNote(p) }}</span></td>
               <td data-label="" class="ps-c-inline py-2.5 px-4 whitespace-nowrap"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(p.review_status)">{{ statusLabel(p.review_status) }}</span></td>
-              <td :data-label="t('points')" class="ps-c-inline py-2.5 px-4 text-right tabular-nums font-semibold">{{ fmtNum(p.total_points) }}</td>
+              <td :data-label="t('points')" class="ps-c-inline py-2.5 px-4 text-end tabular-nums font-semibold">{{ fmtNum(p.total_points) }}</td>
               <td :data-label="t('reviewerNote')" v-if="upages.review_enabled" :class="p.jury_note ? '' : 'ps-empty'" class="ps-c-text ps-c-note py-2.5 px-4 text-slate-500">{{ p.jury_note || '—' }}</td>
             </tr>
           </tbody>
         </table></div>
         <div v-if="upages.pages.length < upages.total" class="p-3 text-center border-t border-slate-200 dark:border-slate-800">
-          <button @click="loadUserPages(upages.page + 1, true)" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }} ({{ fmtNum(upages.total - upages.pages.length) }})</button>
+          <button @click="loadUserPages(upages.page + 1, true)" :disabled="upages.loading" class="text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('showMore') }} ({{ fmtNum(upages.total - upages.pages.length) }})</button>
         </div>
       </div>
     </div>
 
+<!-- /part:userpages -->
+<!-- part:jury if view === 'jury' && active -->
     <div v-if="view === 'jury' && active" class="space-y-4 min-w-0 ps-view">
       <div class="ps-card p-3.5 space-y-3 min-w-0">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
           <button @click="openContest(active.contest.id, false)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature shrink-0">
-            <span>← {{ active.contest.title }}</span>
+            <span><span class="inline-block rtl:-scale-x-100" aria-hidden="true">←</span> {{ active.contest.title }}</span>
           </button>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto min-w-0">
@@ -1676,7 +1673,7 @@
                     class="ps-input ps-input-sm w-full lg:w-72 max-w-full truncate font-medium">
               <option :value="null">{{ t('anyBook') }}</option>
               <option v-for="b in active.books" :key="b.id" :value="b.id" :title="b.title">
-                {{ shorten(b.title, 48) }} ({{ b.pending }})
+                {{ shorten(b.title, 48) }} ({{ fmtNum(b.pending) }})
               </option>
             </select>
             <input v-model.trim="juryContributor" @change="loadNextJuryPage(0)" list="ps-contributors" type="text" :placeholder="t('filterContributor')"
@@ -1729,7 +1726,7 @@
         </div>
 
         <div v-if="juryQueue.length > 0" class="flex items-center gap-1.5 pb-1 pt-2 border-t border-slate-200 dark:border-slate-800" :class="selectMode ? 'flex-wrap max-h-40 overflow-y-auto' : 'overflow-x-auto no-scrollbar'">
-          <span class="text-xs text-slate-500 mr-1 shrink-0">{{ t('pages') }} ({{ fmtNum(juryQueueTotal) }}):</span>
+          <span class="text-xs text-slate-500 me-1 shrink-0">{{ t('pages') }} ({{ fmtNum(juryQueueTotal) }}):</span>
           <button v-for="(q, qi) in juryQueue" :key="q.id"
                   @click="selectMode ? toggleSelect(q, qi, $event) : loadSpecificJuryPage(q.id)"
                   :title="queueBookTitle(q)"
@@ -1875,14 +1872,14 @@
 
             <div class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start justify-center max-h-[460px] sm:max-h-[520px]">
               <img v-if="juryPage.image_url" :src="juryPage.image_url" :alt="juryPage.page_title" :style="{ width: zoom + '%' }" class="border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
-              <div v-else class="py-24 text-xs text-slate-500">{{ t('noScanAvailable') }}</div>
+              <div v-else class="py-24 text-xs text-slate-600 dark:text-slate-400">{{ t('noScanAvailable') }}</div>
             </div>
           </div>
         </div>
 
         <div class="ps-card ps-decisions p-3.5 sm:p-4 space-y-3">
           <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            <span class="text-[0.6875rem] font-medium text-slate-500 mr-1 shrink-0">{{ t('quickNotes') }}:</span>
+            <span class="text-[0.6875rem] font-medium text-slate-500 me-1 shrink-0">{{ t('quickNotes') }}:</span>
             <button v-for="chip in quickChips" :key="chip" @click="appendJuryNote(chip)"
                     class="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-ws-nature/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition shrink-0">
               + {{ chip }}
@@ -1919,6 +1916,8 @@
       </div>
     </div>
 
+<!-- /part:jury -->
+<!-- part:admin if view === 'trash' -->
     <div v-if="view === 'trash'" class="max-w-2xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-4">
         <div class="flex items-start justify-between gap-3">
@@ -1954,20 +1953,15 @@
       </div>
     </div>
 
+<!-- /part:admin -->
+<!-- part:admin.settings if view === 'tooladmins' -->
     <div v-if="view === 'tooladmins'" class="max-w-2xl mx-auto space-y-4 ps-view">
-      <div v-if="toolDesign" class="ps-card p-5 sm:p-6 space-y-4">
-        <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50 border-b border-slate-200 dark:border-slate-800 pb-3">{{ t('lbDesign') }}</h2>
-        <p class="text-sm text-slate-600 dark:text-slate-400">{{ t('lbToolHelp') }}</p>
-        <div class="grid sm:grid-cols-2 gap-3">
-            <label class="block space-y-1"><span class="ps-label">{{ t('lbPhone') }}</span>
-              <select class="ps-input" :disabled="busy" :value="toolDesign.phone" @change="setToolDesign('phone', $event)">
-                <option v-for="d in lbDesigns" :key="d" :value="d">{{ t('lbd_' + d) }}</option>
-              </select></label>
-            <label class="block space-y-1"><span class="ps-label">{{ t('lbDesktop') }}</span>
-              <select class="ps-input" :disabled="busy" :value="toolDesign.desktop" @change="setToolDesign('desktop', $event)">
-                <option v-for="d in lbDesigns" :key="d" :value="d">{{ t('lbd_' + d) }}</option>
-              </select></label>
+      <div class="ps-card p-4 sm:p-6 space-y-5">
+        <div class="border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ t('lookToolTitle') }}</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">{{ t('lookToolHelp') }}</p>
         </div>
+        <look-form tool :value="lookTool" :designs="lbDesigns" :busy="busy" @set="setToolLook"></look-form>
       </div>
       <div class="ps-card p-5 sm:p-6 space-y-4">
         <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
@@ -1994,6 +1988,7 @@
         </form>
       </div>
     </div>
+<!-- /part:admin.settings -->
 
   </main>
 
@@ -2017,7 +2012,7 @@
     </div>
   </footer>
 
-  <!-- contest configuration: compact summary to confirm before saving -->
+<!-- part:config.confirm if cfgPreview.open -->
   <div v-if="cfgPreview.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-cfgpv-title" @click.self="cfgPreview.open = false">
     <div class="ps-card max-w-lg w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
       <div class="h-1 bg-ws-dark shrink-0"></div>
@@ -2034,7 +2029,7 @@
         <!-- an existing contest: only what is different from the saved configuration -->
         <p class="font-semibold mb-2">{{ t('pv_changes') }}</p>
         <ul class="space-y-2.5">
-          <li v-for="ch in cfgChanges" :key="ch.key" class="border-l-2 border-ws-cerulean pl-2.5">
+          <li v-for="ch in cfgChanges" :key="ch.key" class="border-s-2 border-ws-cerulean ps-2.5">
             <div class="ps-label !mb-0.5">{{ ch.label }}</div>
             <div class="text-slate-500 line-through break-words" v-if="ch.from !== '—'">{{ ch.from }}</div>
             <div class="font-medium break-words">{{ ch.to }}</div>
@@ -2052,11 +2047,11 @@
         </dl>
         <dl class="ps-pv border-t border-slate-200 dark:border-slate-800 pt-3">
           <dt>{{ t('pv_admins') }}</dt>
-          <dd><span v-if="!pvList(form.admins).length" class="ps-zero">—</span><span v-for="u in pvList(form.admins)" :key="'a' + u" class="ps-chip !py-0 mr-1 mb-1">{{ u }}</span></dd>
+          <dd><span v-if="!pvList(form.admins).length" class="ps-zero">—</span><span v-for="u in pvList(form.admins)" :key="'a' + u" class="ps-chip !py-0 me-1 mb-1">{{ u }}</span></dd>
           <template v-if="form.review_enabled"><dt>{{ t('juryLabel') }}</dt>
-          <dd><span v-if="!pvList(form.juries).length" class="ps-zero">—</span><span v-for="u in pvList(form.juries)" :key="'j' + u" class="ps-chip !py-0 mr-1 mb-1">{{ u }}</span></dd></template>
+          <dd><span v-if="!pvList(form.juries).length" class="ps-zero">—</span><span v-for="u in pvList(form.juries)" :key="'j' + u" class="ps-chip !py-0 me-1 mb-1">{{ u }}</span></dd></template>
           <template v-if="pvList(form.excluded_users).length"><dt>{{ t('pv_excluded') }}</dt>
-          <dd><span v-for="u in pvList(form.excluded_users)" :key="'x' + u" class="ps-chip !py-0 mr-1 mb-1">{{ u }}</span></dd></template>
+          <dd><span v-for="u in pvList(form.excluded_users)" :key="'x' + u" class="ps-chip !py-0 me-1 mb-1">{{ u }}</span></dd></template>
         </dl>
         <dl v-if="form.review_enabled" class="ps-pv border-t border-slate-200 dark:border-slate-800 pt-3">
           <dt>{{ t('reviewDistribution') }}</dt><dd>{{ form.review_assignment === 'equal' ? t('distEqual') : t('distOpen') }}</dd>
@@ -2081,7 +2076,9 @@
     </div>
   </div>
 
+<!-- /part:config.confirm -->
   <!-- message to a proofreader: prefilled, editable wikitext posted to their talk page -->
+<!-- part:userpages.notice if notice_.open -->
   <div v-if="notice_.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-notice-title">
     <div class="ps-card max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
@@ -2106,6 +2103,24 @@
     </div>
   </div>
 
+<!-- /part:userpages.notice -->
+<!-- part:look if lookOpen -->
+  <div v-if="lookOpen" class="ps-drawer" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-look-title" @click.self="lookOpen = false">
+    <div class="ps-drawer-box">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+        <h2 id="ps-look-title" class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ t('appearance') }}</h2>
+        <button @click="lookOpen = false" class="ps-btn ps-btn-quiet ps-btn-icon" :aria-label="t('close')"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+        <look-form :value="look" :designs="lookDesigns" :device="isPhone ? 'phone' : 'desktop'" :default-design="lookDefaultDesign" @set="setLook"></look-form>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800">
+        <span class="text-xs text-slate-600 dark:text-slate-400">{{ t('lookHelp') }}</span>
+        <button v-if="Object.keys(lookOwn).length" @click="resetLook" class="ps-btn">{{ t('lookReset') }}</button>
+      </div>
+    </div>
+  </div>
+<!-- /part:look -->
   <div v-if="confirmBox.open" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-confirm-title" @click.self="confirmBox.open = false">
     <div class="ps-card ps-dialog max-w-md w-full max-h-[88vh] overflow-y-auto space-y-4 shadow-xl">
       <h3 id="ps-confirm-title" class="ps-dialog-title">{{ confirmBox.title }}</h3>
@@ -2160,11 +2175,11 @@
       <h3 id="ps-rmbook-title" class="ps-dialog-title">{{ t('removeBookConfirmTitle') }}</h3>
       <p class="text-sm text-slate-600 dark:text-slate-400 break-words">{{ bookToRemove.title }}</p>
       <div class="space-y-2">
-        <button @click="confirmRemoveBook('keep_points')" :disabled="removingBook" class="disabled:opacity-50 w-full text-left p-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-ws-cerulean text-xs">
+        <button @click="confirmRemoveBook('keep_points')" :disabled="removingBook" class="disabled:opacity-50 w-full text-start p-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-ws-cerulean text-xs">
           <div class="font-semibold">{{ t('softRemoveTitle') }}</div>
           <div class="text-slate-500 mt-0.5">{{ t('softRemoveDesc') }}</div>
         </button>
-        <button @click="confirmRemoveBook('delete_all')" :disabled="removingBook" class="disabled:opacity-50 w-full text-left p-3 rounded-lg border border-rose-500/40 hover:bg-rose-500/10 text-xs">
+        <button @click="confirmRemoveBook('delete_all')" :disabled="removingBook" class="disabled:opacity-50 w-full text-start p-3 rounded-lg border border-rose-500/40 hover:bg-rose-500/10 text-xs">
           <div class="font-semibold text-rose-600 dark:text-rose-400">{{ t('hardRemoveTitle') }}</div>
           <div class="text-slate-500 mt-0.5">{{ t('hardRemoveDesc') }}</div>
         </button>
@@ -2264,35 +2279,35 @@ const WikiPicker = {
   template: `
     <div class="relative min-w-0" @keydown.esc="open = false">
       <template v-if="!isCustom">
-        <button ref="btn" type="button" @click="toggle" :disabled="disabled" class="ps-input !flex items-center justify-between gap-2 text-left disabled:opacity-60"
+        <button ref="btn" type="button" @click="toggle" :disabled="disabled" class="ps-input !flex items-center justify-between gap-2 text-start disabled:opacity-60"
                 aria-haspopup="listbox" :aria-expanded="open ? 'true' : 'false'">
           <span class="min-w-0 truncate"><template v-if="current"><span class="font-mono text-slate-500 dark:text-slate-400" dir="ltr">{{ current.code }}</span> · {{ current.label }}</template><template v-else>{{ emptyLabel }}</template></span>
           <svg class="w-3.5 h-3.5 shrink-0 transition-transform" :class="open ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
         </button>
-        <div v-if="open" class="absolute z-30 left-0 right-0 mt-1 ps-card shadow-xl overflow-hidden">
+        <div v-if="open" class="absolute z-30 start-0 end-0 mt-1 ps-card shadow-xl overflow-hidden">
           <div class="p-2 border-b border-slate-200 dark:border-slate-800">
             <input ref="search" v-model="q" @input="hi = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="enter"
                    type="text" inputmode="search" autocapitalize="off" autocomplete="off" spellcheck="false" :placeholder="searchLabel" :aria-label="searchLabel" class="ps-input" />
           </div>
           <ul ref="list" role="listbox" class="max-h-60 overflow-y-auto py-1 text-sm">
-            <li v-if="allowEmpty && !q"><button type="button" @click="choose(null)" class="w-full text-left px-3 py-1.5 text-slate-500 hover:bg-ws-nature/15">{{ emptyLabel }}</button></li>
+            <li v-if="allowEmpty && !q"><button type="button" @click="choose(null)" class="w-full text-start px-3 py-1.5 text-slate-500 hover:bg-ws-nature/15">{{ emptyLabel }}</button></li>
             <li v-for="(w, i) in filtered" :key="w.domain" role="option" :aria-selected="w.domain === modelValue ? 'true' : 'false'">
-              <button type="button" @click="choose(w)" @mousemove="hi = i" :data-hi="i === hi ? 1 : null" class="w-full text-left px-3 py-1.5 flex items-baseline gap-2"
+              <button type="button" @click="choose(w)" @mousemove="hi = i" :data-hi="i === hi ? 1 : null" class="w-full text-start px-3 py-1.5 flex items-baseline gap-2"
                       :class="[i === hi ? 'bg-ws-nature/20' : '', w.domain === modelValue ? 'font-semibold' : '']">
                 <span class="font-mono text-xs w-14 shrink-0 text-slate-500 dark:text-slate-400" dir="ltr">{{ w.code }}</span>
                 <span class="min-w-0 break-words">{{ w.label }}<span v-if="w.name_en && !w.label.toLowerCase().startsWith(w.name_en.toLowerCase())" class="text-slate-500 dark:text-slate-400"> · {{ w.name_en }}</span></span>
               </button>
             </li>
-            <li v-if="offerTyped"><button type="button" @click="useTyped" class="w-full text-left px-3 py-1.5 font-semibold text-ws-cerulean dark:text-ws-nature hover:bg-ws-nature/15">{{ useLabel.replace('{d}', typedCode + '.wikisource.org') }}</button></li>
-            <li class="border-t border-slate-200 dark:border-slate-800 mt-1 pt-1"><button type="button" @click="startCustom" class="w-full text-left px-3 py-1.5 hover:bg-ws-nature/15">{{ otherLabel }}</button></li>
+            <li v-if="offerTyped"><button type="button" @click="useTyped" class="w-full text-start px-3 py-1.5 font-semibold text-ws-cerulean dark:text-ws-nature hover:bg-ws-nature/15">{{ useLabel.replace('{d}', typedCode + '.wikisource.org') }}</button></li>
+            <li class="border-t border-slate-200 dark:border-slate-800 mt-1 pt-1"><button type="button" @click="startCustom" class="w-full text-start px-3 py-1.5 hover:bg-ws-nature/15">{{ otherLabel }}</button></li>
           </ul>
         </div>
       </template>
       <template v-else>
         <div class="flex items-stretch" dir="ltr">
           <input ref="box" :value="code" @input="typeCode($event.target.value)" :disabled="disabled" type="text" maxlength="40" placeholder="bn"
-                 autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="otherLabel" class="ps-input font-mono flex-1 min-w-0 !rounded-r-none" />
-          <span class="inline-flex items-center px-2.5 border border-l-0 border-slate-300 dark:border-slate-700 rounded-r-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-sm whitespace-nowrap select-none">.wikisource.org</span>
+                 autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="otherLabel" class="ps-input font-mono flex-1 min-w-0 !rounded-e-none" />
+          <span class="inline-flex items-center px-2.5 border border-s-0 border-slate-300 dark:border-slate-700 rounded-e-sm bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-sm whitespace-nowrap select-none">.wikisource.org</span>
         </div>
         <p class="text-xs mt-1 text-slate-500 dark:text-slate-400 flex flex-wrap justify-between gap-x-3 gap-y-1">
           <span>{{ hint }}</span>
@@ -2358,13 +2373,16 @@ function storeCache(key, val) {
 /* Every screen change takes a new number; a slow answer for a screen the user has already left
  * compares its number and is dropped instead of pulling the user back. */
 let NAV_SEQ = 0;
-if (window.DOMPurify) {
+function setupPurify() {
+  if (!window.DOMPurify || setupPurify.done) return;
+  setupPurify.done = true;
   // Inline styles carry Wikisource formatting (centring, sizes…) and stay; positioning is dropped so
   // wiki content can never be laid over the tool's own buttons.
   DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
     if (data.attrName === 'style') data.attrValue = data.attrValue.replace(/(^|;)\s*(position|z-index|inset|top|left|right|bottom)\s*:[^;]*/gi, '$1');
   });
 }
+setupPurify();
 function safeHtml(html) {
   // Wiki-rendered HTML is sanitised again in the browser (defence in depth on top of MediaWiki).
   // <style> stays: MediaWiki's TemplateStyles are sanitised and scoped to .mw-parser-output.
@@ -2420,23 +2438,157 @@ function linkFieldNames(root) {
 }
 let LABEL_SEQ = 0;
 
+/* Screens are separate files (/ui/<name>.js, cut from this template by _split_page in app.py) and are loaded when
+ * they are first opened. <ps-part name="jury"> draws one of them with this app's own data and methods, so a part's
+ * markup is written exactly as if it stood in the main template. */
+const PARTS = Vue.reactive({});          // file -> 'loading' | 'ready' | 'failed' | 'old'
+const PART_LOADS = {}, PART_CODE = {};
+const PART_OF_VIEW = { home: 'home', create: 'config', edit_config: 'config', contest: 'contest', central: 'central', central_form: 'centralform',
+                       userpages: 'userpages', jury: 'jury', trash: 'admin', tooladmins: 'admin' };
+const PART_NEEDS_PURIFY = ['contest', 'central', 'jury'];      // screens that show text from a wiki or a notice
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => { s.remove(); fail(new Error(src)); };
+    document.head.appendChild(s);
+  });
+}
+function needPart(file) {
+  if (PARTS[file] === 'ready' || PARTS[file] === 'old') return Promise.resolve();
+  if (PART_LOADS[file]) return PART_LOADS[file];
+  const init = window.PS_INITIAL || {}, have = window.PS_PARTS = window.PS_PARTS || {};
+  const settle = () => {
+    // a page opened before an update must not mix with the new version's screens
+    PARTS[file] = have[file] && have[file].v === have.core.v ? 'ready' : 'old';
+  };
+  const purify = PART_NEEDS_PURIFY.includes(file) && !window.DOMPurify;
+  if (have[file] && !purify) { settle(); return Promise.resolve(); }
+  PARTS[file] = 'loading';
+  const jobs = [];
+  if (!have[file]) jobs.push(loadScript('/ui/' + file + '.js?v=' + encodeURIComponent(init.ui_version || '')));
+  if (purify) jobs.push(loadScript(init.purify).then(setupPurify));
+  return PART_LOADS[file] = Promise.all(jobs).then(settle, () => { PARTS[file] = 'failed'; }).then(() => { delete PART_LOADS[file]; });
+}
+const PsPart = {
+  name: 'PsPart',
+  props: { name: { type: String, required: true } },
+  beforeCreate() { this.$.refs = this.$root.$.refs; },       // refs in a part belong to the app
+  render() {
+    const root = this.$root, file = this.name.split('.')[0], state = PARTS[file];
+    if (state === 'ready') {
+      const draw = PART_CODE[this.name] || (PART_CODE[this.name] = Vue.compile(window.PS_PARTS[file].t[this.name]));
+      const ctx = root.$.withProxy;
+      return draw.call(ctx, ctx, this.$.renderCache);
+    }
+    if (state === 'failed' || state === 'old') {
+      return Vue.h('div', { class: 'ps-card p-6 text-center space-y-3', role: 'alert' }, [
+        Vue.h('p', { class: 'text-sm' }, root.t(state === 'old' ? 'partUpdated' : 'partFailed')),
+        Vue.h('button', { class: 'ps-btn ps-btn-primary', onClick: () => state === 'old' ? window.location.reload() : needPart(file) }, root.t(state === 'old' ? 'reloadPage' : 'retry'))]);
+    }
+    needPart(file);
+    return Vue.h('div', { class: 'ps-part-wait', role: 'status', 'aria-label': 'ProofSource…' }, [Vue.h('span')]);
+  }
+};
+
+/* The controls of the appearance panel (one visitor) and of the tool settings (everybody's defaults). */
+const LB_SKETCH = {      // small drawings of the designs: [x, y, width, height, strong?] in a 60 × 36 box
+  classic: [0, 1, 2].flatMap(i => [[4, 5 + i * 10, 5, 5, 1], [12, 6 + i * 10, 14, 3], [32, 6 + i * 10, 4, 3], [40, 6 + i * 10, 4, 3], [49, 6 + i * 10, 7, 3, 1]]),
+  bar: [0, 1, 2].flatMap(i => [[4, 4 + i * 11, 4, 4, 1], [11, 4 + i * 11, 15, 3], [49, 4 + i * 11, 7, 3, 1], [11, 9 + i * 11, 34 - i * 9, 2.5, 1]]),
+  icons: [0, 1, 2].flatMap(i => [[4, 4 + i * 11, 4, 4, 1], [11, 4 + i * 11, 18, 3], [49, 4 + i * 11, 7, 3, 1], ...[0, 1, 2, 3].map(k => [11 + k * 7, 9 + i * 11, 3, 3])]),
+  compact: [0, 1, 2, 3, 4].flatMap(i => [[4, 3.5 + i * 6.4, 3, 3, 1], [10, 3.5 + i * 6.4, 20, 2.6], [46, 3.5 + i * 6.4, 8, 2.6, 1]]),
+  table: [[4, 4, 52, 3, 1], ...[0, 1, 2, 3].flatMap(i => [[4, 11 + i * 6, 18, 2.4], [28, 11 + i * 6, 5, 2.4], [38, 11 + i * 6, 5, 2.4], [49, 11 + i * 6, 7, 2.4, 1]])],
+  podium: [[23, 6, 14, 14, 1], [7, 10, 14, 10], [39, 13, 14, 7], [4, 25, 34, 2.6], [48, 25, 8, 2.6, 1], [4, 31, 28, 2.6], [48, 31, 8, 2.6, 1]],
+  race: [0, 1, 2, 3].flatMap(i => [[4, 3 + i * 8, 50 - i * 11, 5.5], [6, 4.5 + i * 8, 12, 2.4, 1]])
+};
+const LookForm = {
+  props: { value: { type: Object, required: true }, designs: { type: Array, required: true }, tool: Boolean, busy: Boolean, device: String, defaultDesign: String },
+  emits: ['set'],
+  computed: {
+    t() { const r = this.$root; r.lang; r.i18nRev; return k => r.t(k); },
+    choices() {
+      const t = this.t, sample = DIGITS[NUMSYS[this.$root.lang]];
+      const rows = [
+        { key: 'theme', label: t('lookTheme'), opts: [['light', t('light')], ['dark', t('dark')], ['auto', t('lookAuto')]] },
+        { key: 'digits', label: t('lookDigits'), opts: [['lang', sample ? sample.slice(1, 4) + ' · ' + t('lookDigitsLang') : t('lookDigitsLang')], ['latn', '123']], hide: !this.tool && !sample },
+        { key: 'spacing', label: t('lookSpacing'), opts: [['normal', t('lookNormal')], ['tight', t('lookTight')]] }];
+      return rows.filter(r => !r.hide);
+    },
+    boardChoices() {
+      const t = this.t;
+      return [{ key: 'podium', label: t('lookPodium'), opts: [['auto', t('lookPodiumAuto')], ['all', t('lookPodiumAll')], ['none', t('lookPodiumNone')]] },
+              { key: 'rows', label: t('lookRows'), opts: ['25', '50', '100', '200'].map(n => [n, this.$root.fmtNum(n)]) }];
+    },
+    pickers() {
+      const t = this.t;
+      if (this.tool) return [{ key: 'phone', label: t('lbPhone'), list: this.designs }, { key: 'desktop', label: t('lbDesktop'), list: this.designs }];
+      return this.designs.length ? [{ key: 'design', label: t('lbDesign'), list: ['', ...this.designs] }] : [];
+    }
+  },
+  methods: {
+    set(k, v) { if (!this.busy && this.value[k] !== v) this.$emit('set', k, v); },
+    toggleOpen(d) { this.$emit('set', 'open', this.value.open.includes(d) ? this.value.open.filter(x => x !== d) : this.value.open.concat(d)); },
+    sketch(d) { return LB_SKETCH[d || this.defaultDesign] || LB_SKETCH.classic; },
+    sizes() { return TEXT_SIZES; }
+  },
+  template: `<div class="space-y-6">
+    <section class="space-y-4">
+      <div v-for="c in choices.slice(0, 1)" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
+        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="value[c.key] === o[0]" :class="{ 'is-active': value[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
+      <div role="group" :aria-label="t('textSize')"><div class="ps-label">{{ t('textSize') }}</div>
+        <div class="flex gap-1.5"><button v-for="o in sizes()" :key="o.id" type="button" :disabled="busy" class="ps-size-opt" :class="{ 'is-active': value.size === o.id }" :aria-pressed="value.size === o.id" :title="t(o.label)" :aria-label="t(o.label)" @click="set('size', o.id)"><span :style="{ fontSize: o.px + 'px' }" aria-hidden="true">A</span></button></div></div>
+      <div v-for="c in choices.slice(1)" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
+        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="value[c.key] === o[0]" :class="{ 'is-active': value[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
+    </section>
+    <section class="space-y-4 border-t border-slate-200 dark:border-slate-800 pt-4">
+      <h3 class="ps-serif text-lg text-slate-900 dark:text-slate-50">{{ t('leaderboard') }}</h3>
+      <div v-for="p in pickers" :key="p.key" role="group" :aria-label="p.label"><div class="ps-label">{{ p.label }}</div>
+        <div class="ps-designs"><button v-for="d in p.list" :key="d" type="button" :disabled="busy" :aria-pressed="(value[p.key] || '') === d" :class="{ 'is-active': (value[p.key] || '') === d }" @click="set(p.key, d)">
+          <svg viewBox="0 0 60 36" aria-hidden="true"><rect v-for="(b, i) in sketch(d)" :key="i" :x="b[0]" :y="b[1]" :width="b[2]" :height="b[3]" rx=".8" :class="{ 'is-strong': b[4] }"></rect></svg>
+          <span>{{ d ? t('lbd_' + d) : t('lookDefault') }}</span></button></div></div>
+      <div v-for="c in boardChoices" :key="c.key" role="group" :aria-label="c.label"><div class="ps-label">{{ c.label }}</div>
+        <div class="ps-seg ps-seg-fill"><button v-for="o in c.opts" :key="o[0]" type="button" :disabled="busy" :aria-pressed="value[c.key] === o[0]" :class="{ 'is-active': value[c.key] === o[0] }" @click="set(c.key, o[0])">{{ o[1] }}</button></div></div>
+      <label v-for="k in [['my_rank', 'lookMyRank'], ['legend', 'lookLegend']]" :key="k[0]" class="flex items-center gap-2.5 text-sm cursor-pointer min-h-[2rem]">
+        <input type="checkbox" class="w-4 h-4" :disabled="busy" :checked="value[k[0]] === '1'" @change="set(k[0], $event.target.checked ? '1' : '0')" /><span>{{ t(k[1]) }}</span></label>
+    </section>
+    <fieldset v-if="tool" class="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
+      <legend class="ps-serif text-lg text-slate-900 dark:text-slate-50 float-left w-full">{{ t('lookOpen') }}</legend>
+      <p class="text-sm text-slate-600 dark:text-slate-400 clear-both">{{ t('lookOpenHelp') }}</p>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1">
+        <label v-for="d in designs" :key="d" class="flex items-center gap-2.5 text-sm cursor-pointer min-h-[2rem]"><input type="checkbox" class="w-4 h-4" :disabled="busy" :checked="value.open.includes(d)" @change="toggleOpen(d)" /><span>{{ t('lbd_' + d) }}</span></label>
+      </div>
+    </fieldset>
+  </div>`
+};
+const LOOK_FALLBACK = { theme: 'light', size: 'm', digits: 'lang', spacing: 'normal', phone: 'classic', desktop: 'classic', podium: 'auto', my_rank: '1', legend: '1', rows: '50', open: LB_DESIGNS };
+/* What this visitor changed: {setting: value}. Before there was a panel, theme and text size had their own entries. */
+function loadLook() {
+  try {
+    const s = JSON.parse(safeLoad('ps_look') || 'null');
+    if (s && typeof s === 'object') return s;
+  } catch (e) { /* unreadable: start again */ }
+  const out = {}, theme = safeLoad('ws_theme'), size = safeLoad('ps_text_size');
+  if (theme === 'dark' || theme === 'light') out.theme = theme;
+  if (TEXT_SIZES.some(x => x.id === size)) out.size = size;
+  return out;
+}
+
 createApp({
   template: window.PS_TEMPLATE,
-  components: { WikiPicker },
+  beforeCreate() { this.$.refs = {}; },        // shared with the parts (see PsPart)
   data() {
     return {
       snoozeRev: 0,
       lang: (LANGS.some(l => l.code === safeLoad('ws_lang')) ? safeLoad('ws_lang') : 'en'), languages: LANGS, langMenuOpen: false, i18nRev: 0,
       darkMode: document.documentElement.classList.contains('dark'), csrfToken: (window.PS_INITIAL || {}).csrf_token || '',
-      view: 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, syncing: false,
+      view: (window.PS_INITIAL || {}).contest_id || (window.PS_INITIAL || {}).hub_slug ? 'loading' : 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, syncing: false,
       notice: '', noticeType: 'info', noticeTimer: null,
-      loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, navFold: 0, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
-      textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
+      loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuIcon: false, navFold: 0, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
+      lookTool: { ...LOOK_FALLBACK, ...((window.PS_INITIAL || {}).look || {}) }, lookOwn: loadLook(), lookOpen: false,
       contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', syncMode: 'label', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
       juryStats: null, juryScope: null, selectMode: false, selectedIds: [], lastSelIdx: null, prefetchedAt: {},
       active: null, nowTick: Date.now(),
-      contestSubTab: 'leaderboard', leaderboardLimit: 200,
+      contestSubTab: 'leaderboard', leaderboardLimit: 50,
       reserveBookId: '', newBookTitle: '', newBookPoints: 3, newBookExcluded: '', newBookStart: '', newBookEnd: '',
       bookToRemove: null, wikiTableCode: '', reserving: false, removingBook: false,
       form: {}, formBase: {}, cfgTab: 'general', bookOpen: null, isPhone: window.innerWidth < 640, showAllProjects: false, notice_: { open: false, count: 0, subject: '', text: '', page_ids: [] }, trash: { items: [], days: 7 }, fieldErr: {}, lbCards: (window.PS_INITIAL || {}).phone_leaderboard !== false,
@@ -2449,14 +2601,14 @@ createApp({
       restore: { checked: false, problems: [], counts: null, exported_at: null, text: '' },
       confirmBox: { open: false, title: '', message: '', danger: false, onYes: () => {} },
       isSuperAdmin: false, submitDlg: { open: false, loading: false, pages: [], selected: [] },
-      toolAdmins: { root: [], admins: [] }, newToolAdmin: '', toolDesign: null, lbDesigns: LB_DESIGNS
+      toolAdmins: { root: [], admins: [] }, newToolAdmin: '', lbDesigns: LB_DESIGNS
     };
   },
   computed: {
     navKey() { return JSON.stringify(this.navSnap()); },
     openModal() {
       return this.confirmBox.open ? 'confirm' : this.bookToRemove ? 'removeBook' : this.submitDlg.open ? 'submit'
-        : this.notice_.open ? 'notice' : this.cfgPreview.open ? 'cfgPreview' : '';
+        : this.notice_.open ? 'notice' : this.cfgPreview.open ? 'cfgPreview' : this.lookOpen ? 'look' : '';
     },
     homeProjectOptions() {
       return [...new Set(this.contests.map(c => c.wiki_domain))].sort((a, b) => this.projectLabel(a).localeCompare(this.projectLabel(b)));
@@ -2562,16 +2714,28 @@ createApp({
       return out;
     },
     cfgBookCount() { return (this.view === 'edit_config' && this.active ? this.active.books.length : 0) + this.bookAdd.pending.length; },
-    /* The design for this screen width (the server resolves the contest's own choice and the tool-wide one). */
-    lbDesign() {
-      const d = this.active && this.active.contest.leaderboard_design, pick = d && d[this.isPhone ? 'phone' : 'desktop'];
+    langName() { const l = this.languages.find(x => x.code === this.lang); return l ? l.name : this.lang; },
+    /* Appearance: the tool's defaults with this visitor's own choices on top. */
+    look() { return { ...this.lookTool, ...this.lookOwn }; },
+    /* the designs this visitor may pick (tool admins: all) */
+    lookDesigns() { return this.isSuperAdmin ? LB_DESIGNS : LB_DESIGNS.filter(d => this.lookTool.open.includes(d)); },
+    /* The design for this screen width without a personal choice: the contest's own one, else the tool's. */
+    lookDefaultDesign() {
+      const dev = this.isPhone ? 'phone' : 'desktop', d = this.view === 'contest' && this.active && this.active.contest.leaderboard_design;
+      const pick = (d && d.own[dev]) || this.lookTool[dev];
       return LB_DESIGNS.includes(pick) ? pick : 'classic';
     },
+    lbDesign() { return this.lookDesigns.includes(this.lookOwn.design) ? this.lookOwn.design : this.lookDefaultDesign; },
     lbRows() {
       const rows = this.active.leaderboard.slice(0, this.leaderboardLimit).map((r, i) => ({ r, i }));
-      return this.lbDesign === 'podium' ? rows.slice(3) : rows;
+      return this.lbDesign === 'podium' && this.lbPodium.length ? rows.slice(3) : rows;
     },
-    lbPodium() { return this.active.leaderboard.slice(0, 3).map((r, i) => ({ r, i })); },
+    /* the leaderboard on the screen: a contest's or a central contest's */
+    lbBoard() { return (this.view === 'central' ? this.central && this.central.leaderboard : this.active && this.active.leaderboard) || []; },
+    lbPodium() {
+      const on = this.look.podium === 'all' || (this.look.podium === 'auto' && this.view === 'contest' && this.lbDesign === 'podium');
+      return on && this.lbBoard.length && this.lbBoard[0].points > 0 ? this.lbBoard.slice(0, 3).map((r, i) => ({ r, i })) : [];
+    },
     /* rows that say "84 pages" in words need no icon for that count */
     lbLegend() { return ['icons', 'podium', 'race'].includes(this.lbDesign) ? this.lbCols.filter(c => c.key !== 'submitted') : this.lbTableCols; },
     /* a phone has room for three counts beside the name and the points */
@@ -2596,7 +2760,7 @@ createApp({
     },
     lbMax() { return Math.max(1, ...(this.active ? this.active.leaderboard.map(r => r.submitted) : [])); },
     lbMe() {
-      const rows = this.active ? this.active.leaderboard : [], i = rows.findIndex(r => this.isMe(r.username));
+      const rows = this.lbBoard, i = this.look.my_rank === '1' ? rows.findIndex(r => this.isMe(r.username)) : -1;
       return i < 0 ? null : { username: rows[i].username, points: rows[i].points, rank: i + 1, gap: i ? rows[i - 1].points - rows[i].points : 0 };
     },
     hasReverted() { return !!(this.active && this.active.leaderboard.some(r => r.reverted)); },
@@ -2665,14 +2829,17 @@ createApp({
         }
       });
     },
-    view(v) { window.scrollTo(0, 0); this.selectMode = false; this.selectedIds = []; if (v === 'contest') this.fitJuries(); this.fitLb(); },
+    view(v) { window.scrollTo(0, 0); this.selectMode = false; this.selectedIds = []; needPart(PART_OF_VIEW[v]).then(() => { if (v === 'contest') this.fitJuries(); this.fitLb(); this.showActiveTab(); }); },
     homeProject(v) {
       if (!v) { this.homeProjectPinned = false; safeDrop('ps_home_project'); }
       else if (this.homeProjectPinned) safeStore('ps_home_project', v);
     },
     currentUser() { this.fitUserMenu(); },
-    contestSubTab() { this.fitLb(); }, centralTab() { this.fitLb(); }, leaderboardLimit() { this.fitLb(); },
+    contestSubTab() { this.fitLb(); this.showActiveTab(); }, centralTab() { this.fitLb(); this.showActiveTab(); },
+    cfgTab() { this.showActiveTab(); }, homeFilter() { this.showActiveTab(); },
+    'look.podium'() { this.fitLb(); }, 'look.legend'() { this.fitLb(); }, 'look.rows'() { this.leaderboardLimit = Number(this.look.rows); }, leaderboardLimit() { this.fitLb(); },
     lbDesign() { this.fitLb(); },
+    isSuperAdmin() { this.fitUserMenu(); },
     'active.leaderboard'() { this.fitLb(); }, 'central.leaderboard'() { this.fitLb(); },
     'form.wiki_domain'(now, old) {
       const prefix = d => ((d || '').split('.')[0] === 'bn' ? 'নির্ঘণ্ট:' : 'Index:');
@@ -2687,9 +2854,11 @@ createApp({
   mounted() {
     const boot = document.getElementById('ps-boot');
     if (boot) boot.remove();
+    this.leaderboardLimit = Number(this.look.rows);
+    if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (this.look.theme === 'auto') this.applyLook(); });
     this.applyLang();
     if (!I18N[this.lang]) this.loadLang(this.lang);
-    this.applyTheme();
+    this.applyLook();
     this.initApp();
     setInterval(() => { this.nowTick = Date.now(); }, 15000);
     setInterval(() => {
@@ -2699,7 +2868,7 @@ createApp({
     window.addEventListener('popstate', this.navPop);
     let fitTimer = null;
     window.addEventListener('resize', () => { this.isPhone = window.innerWidth < 640; clearTimeout(fitTimer); fitTimer = setTimeout(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); }, 120); });
-    document.addEventListener('click', () => { this.userMenuOpen = false; this.sizeMenuOpen = false; this.langMenuOpen = false; });
+    document.addEventListener('click', () => { this.userMenuOpen = false; this.langMenuOpen = false; });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); });
     // The Bangla fonts load only when Bangla text first appears (unicode-range), i.e. after the
     // first measurement: measure again whenever a font arrives, or the header and reviewer chips
@@ -2709,12 +2878,42 @@ createApp({
     }
   },
   methods: {
-    /* The name and Logout sit side by side while they fit; when a long name would crowd the
-     * ProofSource wordmark (or overflow the bar), Logout moves into a menu under the name. */
     /* Phone leaderboard cards: rank + name + points, chips below starting under the name. A row with at most 3 chips
      * goes on ONE line (ps-one) when it fits, per row, unless that leaves a two-line row between one-line rows (then
      * all use two). One-line chip columns (from the right) and points share the widest width. Measured. */
+    /* Phones: the icon key fills the width, its items in as few lines as fit, shared out evenly; every line is
+     * stretched to both margins. Wider screens: one centred line (CSS). */
+    fitLegend() {
+      this.$nextTick(() => document.querySelectorAll('.ps-lbm-legend').forEach(box => {
+        const items = [...box.querySelectorAll(':scope > span')], brs = [...box.querySelectorAll('.ps-br')];
+        brs.forEach(b => b.classList.remove('is-on'));
+        if (window.innerWidth >= 640 || items.length < 2) return;
+        const cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap = 10;
+        const w = items.map(el => el.getBoundingClientRect().width), n = items.length;
+        const width = (a, b) => w.slice(a, b).reduce((s, x) => s + x + gap, -gap);
+        let best = null;
+        for (let mask = 0; mask < 1 << (n - 1); mask++) {          // at most 6 items: try every way to break the line
+          const cuts = [0]; for (let i = 0; i < n - 1; i++) if (mask >> i & 1) cuts.push(i + 1); cuts.push(n);
+          const lines = cuts.slice(1).map((c, i) => [width(cuts[i], c), c - cuts[i]]);
+          if (lines.some(l => l[0] > room && l[1] > 1)) continue;
+          const single = lines.length > 1 ? lines.filter(l => l[1] === 1).length : 0;      // one item alone cannot reach both margins
+          const cost = lines.length * 1e6 + single * 1e5 + lines.reduce((s, l) => s + (room - l[0]) ** 2 / room, 0);
+          if (!best || cost < best.cost) best = { cost, mask };
+        }
+        if (best) brs.forEach((b, i) => b.classList.toggle('is-on', i < n - 1 && !!(best.mask >> i & 1)));
+      }));
+    },
+    /* a tab picked by a link, Back or a number card may be outside a narrow tab strip */
+    showActiveTab() {
+      this.$nextTick(() => document.querySelectorAll('.ps-tabs').forEach(strip => {
+        const tab = strip.querySelector('.is-active');
+        if (!tab || strip.scrollWidth <= strip.clientWidth) return;
+        const a = tab.getBoundingClientRect(), b = strip.getBoundingClientRect();
+        if (a.left < b.left + 24 || a.right > b.right - 24) strip.scrollLeft += a.left + a.width / 2 - b.left - b.width / 2;
+      }));
+    },
     fitLb() {
+      this.fitLegend();
       if (!this.lbCards) return;
       this.$nextTick(() => {
         const phone = window.innerWidth < 640;
@@ -2730,8 +2929,9 @@ createApp({
           if (!phone) return;
           let one = rows.filter(tr => itemsOf(tr).length <= 3);
           const fits = tr => {
-            const edge = tr.getBoundingClientRect().right - (parseFloat(getComputedStyle(tr).paddingRight) || 0) + 1;
-            return [...tr.querySelectorAll('td')].every(el => el.getBoundingClientRect().right <= edge);
+            const box = tr.getBoundingClientRect(), cs = getComputedStyle(tr), rtl = cs.direction === 'rtl';
+            const edge = rtl ? box.left + (parseFloat(cs.paddingLeft) || 0) - 1 : box.right - (parseFloat(cs.paddingRight) || 0) + 1;
+            return [...tr.querySelectorAll('td')].every(el => rtl ? el.getBoundingClientRect().left >= edge : el.getBoundingClientRect().right <= edge);
           };
           for (let pass = 0; pass < 4 && one.length; pass++) {
             reset(one);
@@ -2753,19 +2953,16 @@ createApp({
       });
     },
     /* The header must always show the "ProofSource" wordmark.
-     * Phones: a logged-in user is a plain icon (name and Logout in its dropdown). Wider screens: name + Logout, then
-     * name + dropdown, then the tool admins' links move into that dropdown, then the icon, then the "new …" links
-     * move too, whichever fits. Measured, and only ONE measurement runs at a time: resize and
+     * The user is a button that opens a menu: only the initial on phones, initial and name on wider screens. When
+     * that does not fit, the tool admins' links move into the menu, then the name goes, then the "new …" links
+     * move too. Measured, and only ONE measurement runs at a time: resize and
      * font events arrive together on real phones, and an older run must never overwrite a newer one. */
     async fitUserMenu() {
       const seq = this._fitSeq = (this._fitSeq || 0) + 1;
       const stale = () => seq !== this._fitSeq;
       this.userMenuOpen = false;
       this.wordmarkHidden = false; this.wordmarkSmall = false; this.navFold = 0;
-      if (!this.loggedIn) { this.userMenuCompact = false; this.userMenuIcon = false; }
-      else if (window.innerWidth < 640) { this.userMenuCompact = true; this.userMenuIcon = true; }
-      else if (this.isSuperAdmin && window.innerWidth < 768) { this.userMenuCompact = true; this.userMenuIcon = false; }   // tool admins: Tool admins and Trash live in the dropdown
-      else { this.userMenuCompact = false; this.userMenuIcon = false; }
+      this.userMenuIcon = this.loggedIn && window.innerWidth < 640;
       await this.$nextTick();
       if (stale()) return;
       const touches = (start, end, gap) => {      // in right-to-left languages the header is mirrored
@@ -2776,17 +2973,12 @@ createApp({
         const row = this.$refs.headerRow, box = this.$refs.userBox, mark = this.$refs.wordmark, right = this.$refs.headerRight;
         if (!row) return false;
         if (row.scrollWidth > row.clientWidth + 1) return true;
-        if (box) {
-          if (box.scrollWidth > box.clientWidth + 1) return true;
-          const nm = box.querySelector('span.truncate');                    // a name cut with "…" counts as crowded
-          if (nm && nm.scrollWidth > nm.clientWidth + 1) return true;
-        }
+        if (box && box.scrollWidth > box.clientWidth + 1) return true;
         const nav = this.$refs.headerNav, last = nav && nav.offsetParent && nav.lastElementChild;
         if (last && right && touches(last, right, 8)) return true;     // links under the buttons
         return !!(mark && mark.offsetParent && right) && touches(mark, right, 4);
       };
       if (this.loggedIn && window.innerWidth >= 640 && crowded()) {
-        this.userMenuCompact = true; await this.$nextTick(); if (stale()) return;
         const nav = window.innerWidth >= 768;
         if (nav && this.isSuperAdmin && crowded()) { this.navFold = 1; await this.$nextTick(); if (stale()) return; }
         if (crowded()) { this.userMenuIcon = true; await this.$nextTick(); if (stale()) return; }
@@ -2870,13 +3062,13 @@ createApp({
     t(key) { this.i18nRev; return (I18N[this.lang] && I18N[this.lang][key]) || I18N.en[key] || (key.startsWith('act_') ? key.slice(4).replace(/_/g, ' ') : key); },
     fmtNum(n) {
       const v = Number(n || 0);
-      const ns = NUMSYS[this.lang] || 'latn';
-      const f = _nf[this.lang] || (_nf[this.lang] = new Intl.NumberFormat(INTL_LOCALE[this.lang] || this.lang, { numberingSystem: ns }));
+      const ns = this.look.digits === 'latn' ? 'latn' : NUMSYS[this.lang] || 'latn', key = this.lang + ns;
+      const f = _nf[key] || (_nf[key] = new Intl.NumberFormat(INTL_LOCALE[this.lang] || this.lang, { numberingSystem: ns }));
       return f.format(v);
     },
     digits(str) {
       const set = DIGITS[NUMSYS[this.lang]];
-      if (!set) return String(str);
+      if (!set || this.look.digits === 'latn') return String(str);
       return String(str).replace(/\d/g, d => set[d]);
     },
     /* a date in any language but English and Bangla (which have their own month tables): the browser's own
@@ -2936,7 +3128,7 @@ createApp({
     },
     isMe(name) { return !!this.currentUser && String(name).toLowerCase() === this.currentUser.toLowerCase(); },
     rankClass(idx) {
-      return ['ps-medal ps-medal-1', 'ps-medal ps-medal-2', 'ps-medal ps-medal-3'][idx] || 'text-slate-500';
+      return ['ps-medal ps-medal-1', 'ps-medal ps-medal-2', 'ps-medal ps-medal-3'][idx] || 'text-slate-600 dark:text-slate-400';
     },
     pct(part, whole) { return whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : 0; },
     safeHtml(html) { return safeHtml(html); },
@@ -3074,7 +3266,10 @@ createApp({
       const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
       if (init.session && !(nav && nav.type === 'back_forward')) this.applySession(init.session);
       else { window.PS_FIRST = null; await this.loadSession(); }       // a page brought back by Back may name an old session
-      try { await this.firstScreen(init); } finally { this.loadWikis(); }
+      try { await this.firstScreen(init); } finally {
+        this.loadWikis();
+        if (this.view === 'home') setTimeout(() => needPart('contest'), 1500);       // the usual next screen
+      }
     },
     async firstScreen(init) {
       if (init.contest_id) {
@@ -3091,6 +3286,8 @@ createApp({
       } else {
         await this.loadContests();
       }
+      // nothing took over the screen: the contest itself when it did open (a logged-out "my pages" link), else the list
+      if (this.view === 'loading') this.view = this.active ? 'contest' : this.central ? 'central' : 'home';
     },
     async checkUrlRoute() {
       const path = window.location.pathname;
@@ -3147,31 +3344,51 @@ createApp({
     async navPop(e) {
       const ps = e.state && e.state.ps;
       if (this._navSkipPop) { this._navSkipPop = false; if (ps) this._navIdx = ps.idx; return; }
+      // the browser's own Back / Forward on a form with unsaved changes: stay, and ask first (as the tool's own links do)
+      const step = ps ? ps.idx - this._navIdx : 0;
+      if (step && this.hasUnsavedForm()) {
+        this._navSkipPop = true; history.go(-step);
+        this.confirmBox = { open: true, title: this.t('discardTitle'), message: this.t('discardMsg'), danger: true, onYes: () => {
+          this.formBase = JSON.parse(JSON.stringify(this.form)); this.bookAdd.pending = []; this._cformSnap = JSON.stringify(this.cform);
+          history.go(step);
+        } };
+        return;
+      }
+      const run = this._navRun = (this._navRun || 0) + 1;      // a newer Back / Forward takes over from a slower, older one
       this._navRestoring = true;
       try {
-        if (ps) { this._navIdx = ps.idx; this._navKeys[ps.idx] = ps.key; await this.navRestore(ps.snap); }
+        if (ps) { this._navIdx = ps.idx; this._navKeys[ps.idx] = ps.key; await this.navRestore(ps.snap, run); }
         else await this.handleRoutePop();
       } finally {
         await this.$nextTick();
-        this._navRestoring = false;
-        this.navRecord();
-        if (ps && ps.y) setTimeout(() => window.scrollTo(0, ps.y), 0);
+        if (run === this._navRun) {
+          this._navRestoring = false;
+          this.navRecord();
+          if (ps && ps.y) setTimeout(() => window.scrollTo(0, ps.y), 0);
+        }
       }
     },
-    async navRestore(s) {
+    async navRestore(s, run) {
+      const current = () => run === undefined || run === this._navRun;
       const contest = async () => {
         if (!(this.active && this.active.contest.id === s.cid)) await this.openContest(s.cid, false, false, false);
-        return this.active && this.active.contest.id === s.cid;
+        return current() && this.active && this.active.contest.id === s.cid;
       };
       const hub = async () => {
         if (!(this.central && this.central.central.slug === s.hub)) await this.openCentral(s.hub, false);
-        return this.central && this.central.central.slug === s.hub;
+        return current() && this.central && this.central.central.slug === s.hub;
       };
       if (s.v === 'home') { NAV_SEQ++; this.view = 'home'; this.active = null; this.central = null; this.loadContests(); return; }
-      if (s.v === 'contest' && s.cid) { if (await contest()) { this.view = 'contest'; this.contestSubTab = s.sub || 'leaderboard'; } return; }
+      if (s.v === 'contest' && s.cid) {
+        if (await contest()) {
+          this.view = 'contest'; this.contestSubTab = s.sub || 'leaderboard';
+          if (this.contestSubTab === 'audit') { if (!this.active.contest.is_admin) this.contestSubTab = 'leaderboard'; else if (!this.audit.entries.length) this.loadAudit(1); }
+        }
+        return;
+      }
       if (s.v === 'userpages' && s.cid) {
         if (!(await contest())) return;
-        if (this.upages && this.upages.username === s.user) this.view = 'userpages'; else await this.openUserPages(s.user, false);
+        if (this.upages && this.upages.username === s.user && this.upages.cid === s.cid) this.view = 'userpages'; else await this.openUserPages(s.user, false);
         return;
       }
       if (s.v === 'jury' && s.cid) { if (await contest()) { if (this.view !== 'jury') await this.openJuryWorkspace(); } return; }
@@ -3187,7 +3404,7 @@ createApp({
     // ---------- keyboard (layout independent: works with Bangla / Avro) ----------
     handleKeyShortcuts(e) {
       if (e.key === 'Escape' && this.closeTopModal()) { e.preventDefault(); return; }
-      if (this.view !== 'jury' || !this.juryPage || this.busy || this.confirmBox.open) return;
+      if (this.view !== 'jury' || !this.juryPage || this.busy || this.openModal || e.repeat) return;   // never behind an open dialog, never on a held key
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const tg = e.target || {};
       if (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable) return;
@@ -3202,6 +3419,7 @@ createApp({
      * when the focus was inside them, which it usually was not). */
     closeTopModal() {
       if (this.confirmBox.open) { this.confirmBox.open = false; return true; }
+      if (this.lookOpen) { this.lookOpen = false; return true; }
       if (this.bookToRemove && !this.removingBook) { this.bookToRemove = null; return true; }
       if (this.submitDlg.open) { this.submitDlg.open = false; return true; }
       if (this.notice_.open) { this.notice_.open = false; return true; }
@@ -3229,12 +3447,24 @@ createApp({
       return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('rejected'),
                reverted: this.active && this.active.contest.review_enabled ? this.t('autoRejected') : this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
     },
-    toggleTheme() { this.darkMode = !this.darkMode; safeStore('ws_theme', this.darkMode ? 'dark' : 'light'); this.applyTheme(); },
-    setTextSize(id) {
-      this.textSize = id; this.sizeMenuOpen = false;
-      if (id === 'm') { document.documentElement.removeAttribute('data-ps-size'); safeDrop('ps_text_size'); }
-      else { document.documentElement.setAttribute('data-ps-size', id); safeStore('ps_text_size', id); }
-      this.$nextTick(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); });
+    toggleTheme() { this.setLook('theme', this.darkMode ? 'light' : 'dark'); },
+    openLook() { this.userMenuOpen = false; this.langMenuOpen = false; this.lookOpen = true; },
+    setLook(key, val) { this.saveLook({ ...this.lookOwn, [key]: val }); },
+    resetLook() { this.saveLook({}); },
+    saveLook(own) {
+      // a choice equal to the tool's default is not kept: it follows the tool later on
+      this.lookOwn = Object.fromEntries(Object.entries(own).filter(([k, v]) => k === 'design' ? v : v !== this.lookTool[k]));
+      safeStore('ps_look', JSON.stringify(this.lookOwn));
+      this.applyLook();
+    },
+    applyLook() {
+      const L = this.look, root = document.documentElement;
+      this.darkMode = L.theme === 'dark' || (L.theme === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      root.classList.toggle('dark', this.darkMode);
+      const m = document.getElementById('ps-theme-color'); if (m) m.setAttribute('content', this.darkMode ? '#111b2e' : '#ffffff');
+      if (L.size === 'm') root.removeAttribute('data-ps-size'); else root.setAttribute('data-ps-size', L.size);
+      if (L.spacing === 'tight') root.setAttribute('data-ps-spacing', 'tight'); else root.removeAttribute('data-ps-spacing');
+      if (this._digits !== L.digits) { if (this._digits) this.i18nRev++; this._digits = L.digits; }
       this.$nextTick(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); });
     },
     /* the list changes a few times a year: the browser's copy is good for a day */
@@ -3248,10 +3478,6 @@ createApp({
       if (r.data.live) { safeStore('ps_wikis', JSON.stringify(this.wikiProjects)); safeStore('ps_wikis_at', String(Date.now())); }
     },
     wikiDomainOk(d) { return WIKI_DOMAIN_RE.test(d || ''); },
-    applyTheme() {
-      document.documentElement.classList.toggle('dark', this.darkMode);
-      const m = document.getElementById('ps-theme-color'); if (m) m.setAttribute('content', this.darkMode ? '#111b2e' : '#ffffff');
-    },
     countByStatus(st, project) {
       return this.contests.filter(c => (st === 'all' || c.status === st) && (!project || c.wiki_domain === project)).length;
     },
@@ -3301,21 +3527,29 @@ createApp({
     // ---------- central contest ----------
     centralKey(slug) { return 'ps_central_' + slug; },
     async prefetchCentral(slug) {
+      needPart('central');
       if (Date.now() - (this.prefetchedAt['h' + slug] || 0) < 30000) return;
       this.prefetchedAt['h' + slug] = Date.now();
       const r = await this.api(`/api/central/${encodeURIComponent(slug)}`);
       if (r.data.central) storeCache(this.centralKey(slug), JSON.stringify(r.data));
     },
     async openCentral(slug) {
+      needPart('central');
       const seq = ++NAV_SEQ;
       const cached = safeLoad(this.centralKey(slug));
-      if (cached) { try { this.central = JSON.parse(cached); this.view = 'central'; } catch (e) { /* ignore */ } }
+      const other = !this.central || this.central.central.slug !== slug;
+      if (other) { this.centralTab = 'leaderboard'; this.leaderboardLimit = Number(this.look.rows); this.centralWikiCode = ''; }
+      let shown = false;
+      if (cached) { try { this.central = JSON.parse(cached); this.view = 'central'; shown = true; } catch (e) { /* ignore */ } }
       if (!cached) this.startLoad();
       const r = await this.api(`/api/central/${encodeURIComponent(slug)}`);
       if (!cached) this.endLoad();
       if (seq !== NAV_SEQ) { if (r.data.central) storeCache(this.centralKey(slug), JSON.stringify(r.data)); return; }
       if (!r.data.central) { this.notify(this.t('err_generic'), 'error'); return; }
-      if (!this.central || this.central.central.slug !== slug) { this.centralTab = 'leaderboard'; this.leaderboardLimit = 200; this.centralWikiCode = ''; }
+      if (shown && this.view !== 'central') {      // the user went on from the saved copy (Edit, …): fresh data only
+        if (this.central && this.central.central.slug === slug) { this.central = r.data; storeCache(this.centralKey(slug), JSON.stringify(r.data)); }
+        return;
+      }
       this.central = r.data; this.view = 'central';
       storeCache(this.centralKey(slug), JSON.stringify(r.data));
     },
@@ -3329,6 +3563,7 @@ createApp({
     },
     openCreateCentral() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
+      NAV_SEQ++;
       this.cform = this.blankCentral(); this._cformSnap = JSON.stringify(this.cform); this.fieldErr = {}; this.view = 'central_form';
     },
     openCentralEdit() {
@@ -3374,26 +3609,34 @@ createApp({
       const r = await this.api(url, { method: 'POST', json: { reason } });
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       this.notify(this.t('deleteRequestSent'), 'success');
-      if (kind === 'central') { await this.openCentral(this.central.central.slug, false); this.openCentralEdit(); }
-      else { await this.refreshContest(); this.openEditConfig(); }
+      if (kind === 'central') await this.refreshCentralForm();
+      else { const cid = this.active.contest.id; await this.refreshContest(); this.backToConfig(cid); }
     },
     async cancelDeleteRequest(kind) {
       const url = kind === 'central' ? `/api/central/${this.central.central.slug}/delete-request` : `/api/contests/${this.active.contest.id}/delete-request`;
       const r = await this.api(url, { method: 'DELETE' });
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
-      if (kind === 'central') { const v = this.view; await this.openCentral(this.central.central.slug, false); if (v === 'central_form') this.openCentralEdit(); }
-      else { const v = this.view; await this.refreshContest(); if (v === 'edit_config') this.openEditConfig(); }
+      if (kind === 'central') { if (this.view === 'central_form') await this.refreshCentralForm(); else await this.openCentral(this.central.central.slug, false); }
+      else { const cid = this.active.contest.id; await this.refreshContest(); this.backToConfig(cid); }
+    },
+    /* the central form after a status action: fresh data underneath, the form rebuilt only when it holds no unsaved edits */
+    async refreshCentralForm() {
+      const slug = this.central.central.slug;
+      const r = await this.api(`/api/central/${encodeURIComponent(slug)}`);
+      if (!r.data.central || !this.central || this.central.central.slug !== slug) return;
+      this.central = r.data; storeCache(this.centralKey(slug), JSON.stringify(r.data));
+      if (this.view === 'central_form' && this.cform.editing && JSON.stringify(this.cform) === this._cformSnap) this.openCentralEdit();
     },
     setClosed(closed) {
       this.ask(closed ? this.t('closeContestBtn') : this.t('reopenContestBtn'),
                closed ? this.t('confirmCloseContest') : this.t('confirmReopenContest'), async () => {
         this.busy = true;
-        const r = await this.api(`/api/contests/${this.active.contest.id}/close`, { method: 'POST', json: { closed } });
+        const cid = this.active.contest.id;
+        const r = await this.api(`/api/contests/${cid}/close`, { method: 'POST', json: { closed } });
         this.busy = false;
         if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
         await this.refreshContest();
-        this.openEditConfig();
-        this.cfgTab = 'status';
+        if (this.backToConfig(cid)) this.cfgTab = 'status';
       });
     },
     confirmDelete(kind) {
@@ -3446,6 +3689,7 @@ createApp({
     },
     openCreateContest() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
+      NAV_SEQ++;
       this.form = this.blankForm(); this.formBase = JSON.parse(JSON.stringify(this.form)); this.fieldErr = {}; this.resetConfigUi(); this.view = 'create';
     },
     resetConfigUi() {
@@ -3576,7 +3820,7 @@ createApp({
       }
       this.busy = false;
       if (!cid) {
-        await this.openContest(contestId, false, true); this.openEditConfig(true);
+        await this.openContest(contestId, false, true); this.backToConfig(contestId);
         this.notify(this.t('booksAddedN').replace('{n}', this.fmtNum(added)), this.bookAdd.pending.length ? 'error' : 'success');
         if (!this.bookAdd.pending.length) { this.bookAdd.points = null; this.bookAdd.start = ''; this.bookAdd.end = ''; }
       }
@@ -3618,17 +3862,28 @@ createApp({
 
     // ---------- contest view (cache first, then background sync) ----------
     cacheKey(cid) { return 'ps_contest_' + cid; },
+    /* after a book or status action on the settings form: rebuild the form from the fresh data, keeping unsaved edits.
+       Does nothing (and says so) when the user has left the form or the contest meanwhile */
+    backToConfig(cid) {
+      if (this.view !== 'edit_config' || !this.active || this.active.contest.id !== cid) return false;
+      this.openEditConfig(true);
+      return true;
+    },
     applyContestData(data) {
       this.active = data;
+      if (this.reserveBookId && !(data.books || []).some(b => b.id === this.reserveBookId)) this.reserveBookId = '';   // a book chosen in another contest
       this.newBookPoints = data.contest.proofread_points;
       storeCache(this.cacheKey(data.contest.id), JSON.stringify(data));
     },
+    openBoardUser(name) { if (this.view === 'contest') this.openUserPages(name); },
     async openContest(cid, sync = false, silent = false) {
+      needPart('contest');
       const seq = silent ? NAV_SEQ : ++NAV_SEQ;
       const prevId = this.active && this.active.contest.id;
       const cached = safeLoad(this.cacheKey(cid));
+      let shown = false;
       if (cached && !silent) {
-        try { this.active = JSON.parse(cached); this.view = 'contest'; } catch (e) { /* ignore */ }
+        try { this.active = JSON.parse(cached); this.view = 'contest'; shown = true; } catch (e) { /* ignore */ }
       }
       if (!silent && !cached) this.startLoad();
       const r = await this.api(`/api/contests/${cid}`);
@@ -3639,8 +3894,13 @@ createApp({
         return;
       }
       if (!r.data.contest) { if (!this.active || this.active.contest.id !== cid) this.notify(this.errText(r.data), 'error'); return; }
-      if (!silent && prevId !== cid) { this.audit.entries = []; this.audit.total = 0; this.audit.page = 1; }
-      if (!silent) { this.showAllJuries = false; this.descOpen = false; this.contestSubTab = this.contestSubTab === 'audit' && !r.data.contest.is_admin ? 'leaderboard' : this.contestSubTab; this.leaderboardLimit = 200; }
+      // the saved copy was already on screen and the user went on from it (Configure, …): bring the fresh data, never pull them back
+      if (shown && this.view !== 'contest') {
+        if (this.active && this.active.contest.id === cid) { this.applyContestData(r.data); this.backToConfig(cid); }
+        return;
+      }
+      if (!silent && prevId !== cid) { this.wikiTableCode = ''; this.audit.entries = []; this.audit.total = 0; this.audit.page = 1; }
+      if (!silent) { this.showAllJuries = false; this.descOpen = false; this.contestSubTab = this.contestSubTab === 'audit' && !r.data.contest.is_admin ? 'leaderboard' : this.contestSubTab; this.leaderboardLimit = Number(this.look.rows); }
       this.applyContestData(r.data);
       if (!silent) this.view = 'contest';
       if (!silent && prevId !== cid && (this.contestSubTab === 'held' || this.contestSubTab === 'reverted')) this.contestSubTab = 'leaderboard';   // another contest may have no such tab
@@ -3648,6 +3908,7 @@ createApp({
       if ((sync || r.data.contest.needs_sync) && !r.data.contest.sync_running) this.backgroundSync(cid, false);
     },
     async prefetchContest(cid) {
+      needPart('contest');
       if (Date.now() - (this.prefetchedAt['c' + cid] || 0) < 30000) return;
       this.prefetchedAt['c' + cid] = Date.now();
       const r = await this.api(`/api/contests/${cid}`);
@@ -3711,7 +3972,7 @@ createApp({
           ...(b.start_local !== undefined ? { start_time: b.start_local || '' } : {}), ...(b.end_local !== undefined ? { end_time: b.end_local || '' } : {}) }
       });
       this.busy = false;
-      if (r.ok) { await this.openContest(this.active.contest.id, false, true); this.openEditConfig(true); this.bookOpen = null; this.notify(this.t('bookUpdated'), 'success'); }
+      if (r.ok) { await this.refreshContest(); if (this.active) this.backToConfig(this.active.contest.id); this.bookOpen = null; this.notify(this.t('bookUpdated'), 'success'); }
       else this.notify(this.errText(r.data), 'error');
     },
     async addBookToContest() {
@@ -3735,7 +3996,7 @@ createApp({
       this.removingBook = false;
       this.bookToRemove = null;
       await this.refreshContest();
-      if (currentView === 'edit_config') this.openEditConfig(true);
+      if (currentView === 'edit_config' && this.active) this.backToConfig(this.active.contest.id);
       this.notify(r.ok ? this.t('bookRemoved') : this.errText(r.data), r.ok ? 'success' : 'error');
     },
     // ---------- submission: enrol (semi-automatic) and manual submit ----------
@@ -3784,7 +4045,10 @@ createApp({
     metaUserUrl(u) { return 'https://meta.wikimedia.org/wiki/User:' + encodeURIComponent(String(u || '').replace(/ /g, '_')); },
     // ---------- trash (tool admin) ----------
     async openTrash() {
+      needPart('admin');
+      const seq = ++NAV_SEQ;
       const r = await this.api('/api/admin/trash');
+      if (seq !== NAV_SEQ) return;                 // the user opened something else meanwhile
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); this.goHome(); return; }
       this.trash = { items: r.data.items, days: r.data.days };
       this.view = 'trash';
@@ -3813,16 +4077,22 @@ createApp({
       }, true);
     },
     async openToolAdmins() {
-      const r = await this.api('/api/admin/tool-admins');
+      needPart('admin');
+      const seq = ++NAV_SEQ;
+      const [r, d] = await Promise.all([this.api('/api/admin/tool-admins'), this.api('/api/admin/appearance')]);
+      if (seq !== NAV_SEQ) return;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); this.goHome(); return; }
       this.toolAdmins = { root: r.data.root, admins: r.data.admins };
-      const d = await this.api('/api/admin/leaderboard-design');
-      this.toolDesign = d.ok ? { phone: d.data.phone, desktop: d.data.desktop } : null;
+      if (d.ok) this.lookTool = d.data.look;
       this.newToolAdmin = ''; this.view = 'tooladmins';
     },
-    async setToolDesign(device, ev) {
-      const r = await this.saveDesign('/api/admin/leaderboard-design', device, ev, this.toolDesign[device]);
-      if (r) this.toolDesign = { phone: r.phone, desktop: r.desktop };
+    async setToolLook(key, val) {
+      this.busy = true;
+      const r = await this.api('/api/admin/appearance', { method: 'POST', json: { [key]: val } });
+      this.busy = false;
+      if (!r.ok) { this.lookTool = { ...this.lookTool }; this.notify(this.errText(r.data), 'error'); return; }
+      this.lookTool = r.data.look; this.applyLook();
+      this.notify(this.t('lookSaved'), 'success', 1600);
     },
     async setContestDesign(device, ev) {
       const data = this.active, c = data.contest;
@@ -3898,8 +4168,9 @@ createApp({
     },
     async openUserPages(username) {
       if (!username || !this.active) return;
+      needPart('userpages');
       const isMe = this.currentUser && username.toLowerCase() === this.currentUser.toLowerCase();
-      this.upages = { username, isMe, status: 'all', pages: [], total: 0, page: 1, summary: {}, by_book: {}, show_validation: false, review_enabled: true };
+      this.upages = { username, isMe, cid: this.active.contest.id, loading: false, status: 'all', pages: [], total: 0, page: 1, summary: {}, by_book: {}, show_validation: false, review_enabled: true };
       const seq = ++NAV_SEQ;
       this.startLoad();
       const ok = await this.loadUserPages(1);
@@ -3911,8 +4182,12 @@ createApp({
     },
     async loadUserPages(page, append = false) {
       const u = this.upages;
+      const req = u.req = (u.req || 0) + 1;          // only the newest request may fill the list (double tap, filter changed meanwhile)
+      u.loading = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/user/${encodeURIComponent(u.username)}/pages?page=${page}&status=${u.status}`);
-      if (!r.data.pages || this.upages !== u) return false;
+      if (this.upages !== u || req !== u.req) return false;
+      u.loading = false;
+      if (!r.data.pages) return false;
       // a renamed account: the server answers with the current name (old links keep working)
       if (r.data.username && r.data.username !== u.username) {
         u.username = r.data.username;
@@ -4021,7 +4296,10 @@ createApp({
       this.selectedIds = r.data.pages.map(x => x.id);
     },
     async loadSpecificJuryPage(pageId) {
+      this.juryPrefetch = null;
+      const seq = this._jurySeq = (this._jurySeq || 0) + 1;   // two quick clicks: only the last page asked for is shown
       const r = await this.api(this.juryUrl({ page_id: pageId }));
+      if (seq !== this._jurySeq || this.view !== 'jury') return;
       if (r.data.has_page) { this.setJuryData(r.data); this.prefetchNext(); }
       else if (r.data.error_code) this.notify(this.errText(r.data), 'error');
     },
@@ -4040,15 +4318,20 @@ createApp({
       if (!this.juryPage) return;
       const cur = this.juryPage;
       const r = await this.api(this.juryUrl({ after_page: cur.page_number, after_book: cur.book_id, peek: 1 }));
-      if (this.juryPage && this.juryPage.id === cur.id && r.data.has_page && r.data.page.id !== cur.id) this.juryPrefetch = r.data;
+      if (!(this.juryPage && this.juryPage.id === cur.id)) return;
+      if (r.data.my_stats) this.juryStats = r.data.my_stats;                    // the counts as they are now
+      if (r.data.queue_total) this.juryQueueTotal = r.data.queue_total;
+      if (r.data.has_page && r.data.page.id !== cur.id) this.juryPrefetch = r.data;
     },
-    showPrefetched() {
+    /* later = a decision is being saved right now: the page after this one is looked up only once it is saved,
+       or the answer would still count the page just decided as waiting */
+    showPrefetched(later = false) {
       const pre = this.juryPrefetch;
       if (!pre) return false;
       this.juryPrefetch = null;
       this.setJuryData(pre);
       this.api(`/api/contests/${this.active.contest.id}/jury/lock`, { method: 'POST', json: { page_id: pre.page.id } });
-      this.prefetchNext();
+      if (!later) this.prefetchNext();
       return true;
     },
     nextJuryPage() {
@@ -4056,12 +4339,12 @@ createApp({
       if (!this.showPrefetched()) this.loadNextJuryPage(this.juryPage.page_number, this.juryPage.book_id);
     },
     async refreshPreviewHtml() {
-      if (!this.juryPage) return;
+      const p = this.juryPage;
+      if (!p) return;
       const r = await this.api(`/api/contests/${this.active.contest.id}/jury/preview`, {
-        method: 'POST', json: { page_title: this.juryPage.page_title, wiki_level: this.juryPage.wiki_level,
-                                header: this.juryPage.header, body: this.juryPage.body, footer: this.juryPage.footer }
+        method: 'POST', json: { page_title: p.page_title, wiki_level: p.wiki_level, header: p.header, body: p.body, footer: p.footer }
       });
-      if (r.data.rendered_html) this.juryPage.rendered_html = r.data.rendered_html;
+      if (r.data.rendered_html) p.rendered_html = r.data.rendered_html;      // always into the page it was made for, never the next one
     },
     async submitJuryDecision(decision) {
       if (!this.juryPage || this.busy) return;
@@ -4070,7 +4353,7 @@ createApp({
                         header: page.header, body: page.body, footer: page.footer, rev_id: page.rev_id || null };
       this.busy = true;
       // Optimistic UI: jump to the prefetched page immediately, roll back if the server refuses.
-      const jumped = this.showPrefetched();
+      const jumped = this.showPrefetched(true);
       const r = await this.api(`/api/contests/${this.active.contest.id}/jury/submit`, { method: 'POST', json: payload });
       this.busy = false;
       if (!r.ok) {
@@ -4088,6 +4371,7 @@ createApp({
         this.notify(wr.error ? this.t('rejectedWikiNotice').replace('{n}', this.digits(page.page_number)).replace('{e}', wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
       else this.notify(this.t('pageUpdated').replace('{n}', page.page_number).replace('{s}', this.statusLabel(decision)), 'success');
       if (!jumped) await this.loadNextJuryPage(page.page_number, page.book_id);
+      else if (this.juryPage && this.juryPage.id !== page.id) this.prefetchNext();
     },
 
     // ---------- bulk review ----------
@@ -4186,7 +4470,8 @@ createApp({
       this.wikiTableCode = wt;
     }
   }
-}).directive('dialogFocus', DIALOG_FOCUS).mount('#app');
+}).component('PsPart', PsPart).component('LookForm', LookForm).component('WikiPicker', WikiPicker)      // global: the parts use them too
+  .directive('dialogFocus', DIALOG_FOCUS).mount('#app');
 </script>
 {% endraw %}
 </body>

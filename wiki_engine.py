@@ -1036,6 +1036,10 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                     continue
 
                 if latest_dt < start_time:
+                    # untouched since before the contest: it cannot count, and a page that was listed under
+                    # other dates is put aside as "outside the dates" (so it returns as it was if they move back)
+                    results[page_num] = {"page_number": page_num, "page_title": title, "level": lvl, "eligible": False,
+                                         "reason": "first_proofread_outside_window", "rev_latest": rev_latest}
                     continue
 
                 if out_of_time():          # the history walk is the slow part: stop before it, not after
@@ -1059,7 +1063,8 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                         "prev_proofreader": check.get("prev_proofreader"),
                         "reopened_by": check.get("reopened_by"),
                         "claims": check.get("claims"),
-                        "rev_latest": rev_latest
+                        "rev_latest": rev_latest,
+                        "latest_time": latest_dt      # when the page was last edited (a correction keeps the proofread revision)
                     }
                 else:
                     # no proofread credit; may still carry validation-only credit
@@ -1291,13 +1296,20 @@ def edit_wikisource_live(
         target_level = level
         if level == 4 and curr_parsed["level"] < 3 and "pagequality-admin" not in user_rights:
             target_level = 3
+        # Already validated on the wiki: that validation stays with whoever did it. Nothing is saved
+        # unless the reviewer changed the text, and then the page keeps its validator's name.
+        quality_user = actual_username
+        if level == 4 and curr_parsed["level"] == 4:
+            if (header, body, footer) == (curr_parsed["header"], curr_parsed["body"], curr_parsed["footer"]):
+                return {"saved_on_wiki": False, "already_validated": True, "current_level": 4}
+            quality_user = curr_parsed["user"] or actual_username
 
         r3 = s.get(api_url, params={"action": "query", "meta": "tokens", "format": "json"}, timeout=10).json()
         csrf_token = r3.get("query", {}).get("tokens", {}).get("csrftoken")
         if not csrf_token or csrf_token == "+\\":
             return {"saved_on_wiki": False, "error": "Could not obtain MediaWiki edit token. Please log in again."}
 
-        full_wikitext = build_proofread_wikitext(target_level, actual_username, header, body, footer)
+        full_wikitext = build_proofread_wikitext(target_level, quality_user, header, body, footer)
 
         post = {
             "action": "edit",
@@ -1313,7 +1325,7 @@ def edit_wikisource_live(
         r4 = s.post(api_url, data=post, timeout=15).json()
 
         if r4.get("edit", {}).get("result") == "Success":
-            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": actual_username,
+            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": quality_user,
                     "level": target_level, "wiki_text_changed": text_changed}
         err_info = r4.get("error", {}).get("info") or str(r4.get("error") or r4)
         return {"saved_on_wiki": False, "error": err_info}

@@ -14,7 +14,7 @@ class PageDeliveryTests(Base):
     def test_every_file_of_the_page_is_cached_until_it_changes(self):
         self.c.set_cookie("ws_lang", "bn")
         html = self.c.get("/").data.decode()
-        urls = re.findall(r'(?:src|href)="(/(?:static|i18n|ui\.js)[^"]*)"', html)
+        urls = re.findall(r'(?:src|href)="(/(?:static|i18n|ui\.js|ui/)[^"]*)"', html)
         self.assertGreaterEqual(len(urls), 7)
         for u in urls:
             r = self.c.get(u, headers=GZ)
@@ -36,7 +36,37 @@ class PageDeliveryTests(Base):
         self.assertIn(".mount('#app')", js)
         self.assertNotIn("{%", js)
         self.assertNotIn("{%", self.c.get("/").data.decode())
-        self.assertGreater(len(js), len(src) * 0.95)
+        parts = [self.c.get(f"/ui/{n}.js").data.decode() for n in A.UI_PARTS]
+        self.assertGreater(len(js) + sum(map(len, parts)), len(src) * 0.95)
+        self.assertNotIn("part:", js + "".join(parts))
+
+    def test_each_screen_is_its_own_file_and_only_the_first_one_is_in_the_page(self):
+        self.make_contest(slug="quick")
+        self.login("Admin")
+        for url, name in (("/", "home"), ("/contest/bn/quick", "contest"), ("/contest/bn/quick/me", "contest"), ("/central/none", "central")):
+            html = self.c.get(url).data.decode()
+            self.assertEqual(re.findall(r'src="/ui/(\w+)\.js', html), [name], url)
+            self.assertEqual("dompurify" in html.split("</head>")[0].split("window.PS_INITIAL")[1].split("</script>", 1)[1], name != "home", url)
+        for name in A.UI_PARTS:
+            r = self.c.get(f"/ui/{name}.js?v={A.UI_VERSION}")
+            self.assertIn("immutable", r.headers["Cache-Control"])
+            self.assertIn(A.UI_VERSION, r.data.decode()[:120])
+            self.assertNotIn("immutable", self.c.get(f"/ui/{name}.js?v=old").headers["Cache-Control"])
+        self.assertEqual(self.c.get("/ui/none.js").status_code, 404)
+
+    def test_every_screen_has_a_file(self):
+        with open(A.app.root_path + "/templates/index.html", encoding="utf-8") as f:
+            src = f.read()
+        views = re.search(r"const PART_OF_VIEW = \{(.*?)\};", src, re.S).group(1)
+        self.assertLessEqual(set(re.findall(r": '(\w+)'", views)), set(A.UI_PARTS))
+        for v in set(re.findall(r"this\.view = '(\w+)'", src)):
+            self.assertIn(v + ":", views)
+
+    def test_a_broken_part_mark_stops_the_start(self):
+        with open(A.app.root_path + "/templates/index.html", encoding="utf-8") as f:
+            src = f.read()
+        with self.assertRaises(RuntimeError):
+            A._split_page(src.replace("<!-- /part:trash", "").replace("<!-- /part:jury -->", ""))
 
     def test_compression_keeps_the_content(self):
         for u in ("/", "/ui.js", "/static/css/app.css", "/static/vendor/vue-3.4.21.global.prod.js", "/i18n/bn.json"):
