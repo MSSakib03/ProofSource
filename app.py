@@ -2142,67 +2142,67 @@ def api_approve_contest(cid):
     return jsonify({"success": True, "approval_status": c.approval_status})
 
 
-# ---------- appearance: tool-wide defaults, set by tool admins; visitors change their own copy in the browser ----------
+# ---------- appearance: tool-wide defaults and a contest's own, set by tool admins; visitors change their own copy in the browser ----------
 LB_DESIGNS = ("classic", "bar", "icons", "compact", "table", "podium", "race")
-LB_DEVICES = ("phone", "desktop")
-# setting -> (its row in tool_settings, value until a tool admin changes it, allowed values)
+LOOK_DEVICES = ("phone", "desktop")        # every setting has a value for each
+# setting -> (value until a tool admin changes it, allowed values)
 LOOK = {
-    "theme": ("look_theme", "light", ("light", "dark", "auto")),
-    "size": ("look_size", "m", ("s", "m", "l", "xl")),
-    "digits": ("look_digits", "lang", ("lang", "latn")),
-    "spacing": ("look_spacing", "normal", ("normal", "tight")),
-    "phone": ("lb_phone", "classic", LB_DESIGNS),
-    "desktop": ("lb_desktop", "classic", LB_DESIGNS),
-    "podium": ("look_podium", "auto", ("auto", "all", "none")),       # auto: only in the podium design
-    "my_rank": ("look_my_rank", "1", ("1", "0")),
-    "legend": ("look_legend", "1", ("1", "0")),
-    "rows": ("look_rows", "50", ("25", "50", "100", "200")),
+    "theme": ("light", ("light", "dark", "auto")),
+    "size": ("m", ("s", "m", "l", "xl")),
+    "digits": ("lang", ("lang", "latn")),
+    "spacing": ("normal", ("normal", "tight")),
+    "design": ("classic", LB_DESIGNS),
+    "podium": ("auto", ("auto", "all", "none")),       # auto: only in the podium design
+    "race": ("0", ("1", "0")),                         # the row fills with its share of the first place's points, in any design
+    "my_rank": ("1", ("1", "0")),
+    "legend": ("1", ("1", "0")),
+    "rows": ("50", ("25", "50", "100", "200")),
 }
+LOOK_CONTEST = ("design", "podium", "race", "my_rank", "legend", "rows")     # what one contest can have of its own
 LOOK_OPEN = "look_open"     # designs visitors may pick for themselves, comma-separated ("" = none)
 
 
+def look_row(key: str, device: str) -> str:
+    """The row of tool_settings that holds this setting."""
+    return f"lb_{device}" if key == "design" else f"look_{key}_{device}"
+
+
 def tool_look() -> dict:
-    rows = {s.name: s.value or "" for s in ToolSetting.query.filter(
-        ToolSetting.name.in_([v[0] for v in LOOK.values()] + [LOOK_OPEN])).all()}
-    out = {k: rows[name] if rows.get(name) in ok else default for k, (name, default, ok) in LOOK.items()}
+    """{"phone": {setting: value}, "desktop": {...}, "open": [designs]}. A setting saved before devices were
+    separate (row look_<setting>) counts for both until one of its own is saved."""
+    names = [look_row(k, d) for k in LOOK for d in LOOK_DEVICES] + [f"look_{k}" for k in LOOK] + [LOOK_OPEN]
+    rows = {s.name: s.value or "" for s in ToolSetting.query.filter(ToolSetting.name.in_(names)).all()}
+    out = {d: {k: next((rows[n] for n in (look_row(k, d), f"look_{k}") if rows.get(n) in ok), default)
+               for k, (default, ok) in LOOK.items()} for d in LOOK_DEVICES}
     opened = rows.get(LOOK_OPEN)
     out["open"] = list(LB_DESIGNS) if opened is None else [d for d in LB_DESIGNS if d in opened.split(",")]
     return out
 
 
-def tool_leaderboard_design() -> dict:
-    """The tool-wide design of each device; 'classic' until a tool admin picks another one."""
-    look = tool_look()
-    return {d: look[d] for d in LB_DEVICES}
+def contest_look(c: Contest) -> dict:
+    """The contest's own settings, {"phone": {setting: value}, "desktop": {...}}; a missing one follows the tool."""
+    try:
+        saved = json.loads(c.look or "{}")
+    except ValueError:
+        saved = {}
+    out = {}
+    for d in LOOK_DEVICES:
+        mine = saved.get(d) if isinstance(saved, dict) else None
+        mine = {**(mine if isinstance(mine, dict) else {}), "design": getattr(c, f"lb_{d}")}
+        out[d] = {k: mine[k] for k in LOOK_CONTEST if isinstance(mine.get(k), str) and mine[k] in LOOK[k][1]}
+    return out
 
 
-def leaderboard_design(c: Contest) -> dict:
-    """What the contest page shows (phone, desktop), its own choice ("" = follow the tool) and the tool's."""
-    tool = tool_leaderboard_design()
-    own = {d: getattr(c, f"lb_{d}") if getattr(c, f"lb_{d}") in LB_DESIGNS else "" for d in LB_DEVICES}
-    return {**{d: own[d] or tool[d] for d in LB_DEVICES}, "own": own, "tool": tool}
-
-
-def _design_input(allow_empty: bool):
-    """The devices named in the request -> design; None when a value is not a known design."""
-    data = json_body()
-    out = {d: data[d] for d in LB_DEVICES if d in data}
-    ok = LB_DESIGNS + (("",) if allow_empty else ())
-    return out if out and all(isinstance(v, str) and v in ok for v in out.values()) else None
-
-
-def _look_input():
-    """{setting: value} from the request -> {row name: text}; None when a name or value is unknown."""
-    data, out = json_body(), {}
-    for k, v in data.items():
-        if k == "open":
-            if not isinstance(v, list) or any(not isinstance(d, str) or d not in LB_DESIGNS for d in v):
-                return None
-            out[LOOK_OPEN] = ",".join(d for d in LB_DESIGNS if d in v)
-        elif k in LOOK and isinstance(v, str) and v in LOOK[k][2]:
-            out[LOOK[k][0]] = v
-        else:
+def _look_input(data: dict, keys, allow_empty=False):
+    """{device: {setting: value}} from a request, "" = follow the tool (only where allowed); None when anything is unknown."""
+    out = {}
+    for d, settings in data.items():
+        if d not in LOOK_DEVICES or not isinstance(settings, dict):
             return None
+        for k, v in settings.items():
+            if k not in keys or not isinstance(v, str) or not (v in LOOK[k][1] or (allow_empty and v == "")):
+                return None
+            out.setdefault(d, {})[k] = v
     return out or None
 
 
@@ -2212,12 +2212,20 @@ def api_tool_appearance():
     if not is_super_admin(user):
         return err("super_admin_only", 403)
     if request.method == "POST":
-        picked = _look_input()
-        if picked is None:
+        new, body = {}, dict(json_body())
+        if "open" in body:
+            opened = body.pop("open")
+            if not isinstance(opened, list) or any(not isinstance(d, str) or d not in LB_DESIGNS for d in opened):
+                return err("invalid_value")
+            new[LOOK_OPEN] = ",".join(d for d in LB_DESIGNS if d in opened)
+        picked = _look_input(body, LOOK)
+        if picked is None and (body or not new):
             return err("invalid_value")
         now = tool_look()
-        old = {**{LOOK[k][0]: now[k] for k in LOOK}, LOOK_OPEN: ",".join(now["open"])}
-        for name, value in picked.items():
+        old = {look_row(k, d): now[d][k] for d in LOOK_DEVICES for k in LOOK}
+        old[LOOK_OPEN] = ",".join(now["open"])
+        new.update({look_row(k, d): v for d, settings in (picked or {}).items() for k, v in settings.items()})
+        for name, value in new.items():
             if value == old[name]:
                 continue
             row = db.session.get(ToolSetting, name)
@@ -2230,23 +2238,29 @@ def api_tool_appearance():
     return jsonify({"success": True, "look": tool_look()})
 
 
-@app.route("/api/contests/<int:cid>/leaderboard-design", methods=["POST"])
-def api_contest_leaderboard_design(cid):
-    """One contest's own design. Only looks change, so a closed contest can be changed too."""
+@app.route("/api/contests/<int:cid>/appearance", methods=["POST"])
+def api_contest_appearance(cid):
+    """One contest's own appearance. Only looks change, so a closed contest can be changed too."""
     c = live_contest(cid)
     user = get_current_user()
     if not is_super_admin(user):
         return err("super_admin_only", 403)
-    picked = _design_input(allow_empty=True)
+    picked = _look_input(json_body(), LOOK_CONTEST, allow_empty=True)
     if picked is None:
         return err("invalid_value")
-    for d, design in picked.items():
-        old = getattr(c, f"lb_{d}") or ""
-        if design != old:
-            setattr(c, f"lb_{d}", design or None)
-            log_action(c.id, "config_change", f"leaderboard_design_{d}", old=old, new=design, username=user)
+    look = contest_look(c)
+    for d, settings in picked.items():
+        for k, v in settings.items():
+            old = look[d].pop(k, "")
+            if v:
+                look[d][k] = v
+            if v != old:
+                log_action(c.id, "config_change", f"look_{k}_{d}", old=old, new=v, username=user)
+        setattr(c, f"lb_{d}", look[d].get("design"))
+    rest = {d: {k: v for k, v in look[d].items() if k != "design"} for d in LOOK_DEVICES}
+    c.look = json.dumps(rest) if any(rest.values()) else None
     db.session.commit()
-    return jsonify({"success": True, "leaderboard_design": leaderboard_design(c)})
+    return jsonify({"success": True, "look": contest_look(c)})
 
 
 def contest_payload(c: Contest, current_user):
@@ -2361,7 +2375,7 @@ def contest_payload(c: Contest, current_user):
             "can_submit": mode == "manual" and c.approval_status == "approved" and now <= c.end_time + SUBMIT_GRACE
                           and not c.closed_at,
             "sync_running": bool(c.sync_started_at and (now - c.sync_started_at).total_seconds() < 600),
-            "leaderboard_design": leaderboard_design(c),
+            "look": contest_look(c),
         },
         "stats": {
             "total_books": len([b for b in c.books if b.is_active]),
