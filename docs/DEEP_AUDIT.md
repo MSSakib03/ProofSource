@@ -15,7 +15,7 @@ fixed. Every fix has a test in `tests/test_audit_fixes.py`.
 | Books | `remove` with an unknown `mode` deleted the book and all its pages | Only `keep_points` / `delete_all` are accepted |
 | Books | Updating a book failed after the contest end moved earlier | Dates the book already has are not re-judged |
 | Books | Re-adding a removed book kept the old points on its pages | Pages are recalculated |
-| Wiki | `Page:Book.pdf/²` (or Bangla digits) crashed or collided with a real page | ASCII-only page numbers |
+| Wiki | `Page:Book.pdf/²` crashed or collided with a real page | Only decimal digits, of any one script (`পাতা:Book.pdf/১২` is page 12: bn, hi, mr, as and fa number their pages that way) |
 | Wiki | Moved indexes left `#REDIRECT` pages that counted as unproofread pages | `gapfilterredir=nonredirects` |
 | Wiki | A hidden-user edit took its author from text anyone can write | Author stays "Unknown" |
 | Security | Non-ASCII `X-CSRF-Token` / backup signature gave a 500 | Compared as bytes |

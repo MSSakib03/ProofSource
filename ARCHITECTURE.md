@@ -210,7 +210,10 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 ### 5.3 Points & leaderboard
 - Book points = custom points (if allowed) else the contest default.
 - Review mode: points count when `accepted`. Non-review mode: `pending_review` also counts.
-- Validation points only when `validate_points > 0`; juries get them only if `jury_gets_points`.
+- Validation points only when `validate_points > 0` and the validation was made inside the contest's dates. A validation made through the tool (`validated_in_tool`) earns the reviewer points only if `jury_gets_points`.
+- People equal in points, accepted and proofread pages share a place (1, 2, 2, 4): `rank_rows` sets `rank` for the contest and central boards, the CSV and the personal pages; the page shows that number, never the row's position.
+- Page numbers may be written in the wiki's own digits (`পাতা:Book.pdf/১২`): `page_number_of` reads every script, `page_title_for` writes the wiki's own.
+- A sync whose contest or book settings change while the wiki is being read stores nothing (`RulesChanged`) and is done again.
 - All statistics are **SQL aggregates** (GROUP BY), never loading all rows; tested to 100 000 pages (dashboard ≈ 0.3 s).
 
 ### 5.4 Review

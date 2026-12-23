@@ -2,6 +2,7 @@ import logging
 from datetime import datetime, timezone
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import event, inspect, text
+from sqlalchemy.engine import Engine
 
 db = SQLAlchemy()
 
@@ -59,7 +60,8 @@ class Hub(db.Model):
 
 class Contest(db.Model):
     __tablename__ = 'contests'
-    __table_args__ = MYSQL_TABLE_ARGS
+    # ids are never used again: the audit log of a removed contest must not turn up in a new one (as on MariaDB)
+    __table_args__ = {**MYSQL_TABLE_ARGS, "sqlite_autoincrement": True}
     id = db.Column(db.Integer, primary_key=True)
     slug = db.Column(db.String(100), nullable=False, unique=True, index=True)
     title = db.Column(db.String(255), nullable=False)
@@ -162,6 +164,13 @@ class IndexBook(db.Model):
         return start, end
 
 
+@event.listens_for(Engine, "connect")
+def _sqlite_lower(dbapi_connection, _record):
+    """SQLite's own lower() knows only A-Z; MariaDB's (utf8mb4) knows every script. Same results on both."""
+    if type(dbapi_connection).__module__.startswith("sqlite3"):
+        dbapi_connection.create_function("lower", 1, lambda s: s.lower() if isinstance(s, str) else s)
+
+
 class ContestPage(db.Model):
     __tablename__ = 'contest_pages'
     __table_args__ = (
@@ -208,6 +217,9 @@ class ContestPage(db.Model):
     # credit_decision = 'first' | 'second' | 'none' once decided (kept while the dispute is the same).
     credit_dispute = db.Column(db.Text, nullable=True)
     credit_decision = db.Column(db.String(10), nullable=True)
+    # True = the validation was saved from the review screen of this tool; False = made on the wiki itself;
+    # None = recorded before this was stored (then a validator who also reviewed the page counts as in-tool)
+    validated_in_tool = db.Column(db.Boolean, nullable=True)
     # --- v10: the proofreader was told on their talk page that this page needs a fix / was not accepted ---
     notified_at = db.Column(db.DateTime, nullable=True)
 

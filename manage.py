@@ -53,8 +53,25 @@ def _engine(url: str):
 
 def _source_url(src: str) -> str:
     if "://" in src:
-        return src
+        return _app_url(src)
     return "sqlite:///" + os.path.abspath(os.path.expanduser(src))
+
+
+def _app_url(url: str) -> str:
+    """The database the web app uses for this URL: Flask looks for a relative SQLite file in instance/."""
+    if not url.startswith("sqlite:///"):
+        return url
+    path = url[len("sqlite:///"):]
+    if not path or path.startswith(":memory:") or os.path.isabs(path):
+        return url
+    return "sqlite:///" + os.path.join(os.path.dirname(os.path.abspath(__file__)), "instance", path)
+
+
+def _check_source(url: str):
+    """Opening a missing SQLite file would create an empty one and "copy" nothing."""
+    path = url[len("sqlite:///"):] if url.startswith("sqlite:///") else ""
+    if path and not path.startswith(":memory:") and not os.path.isfile(path):
+        raise SystemExit(f"No such database file: {path}")
 
 
 def _counts(engine) -> dict:
@@ -103,6 +120,8 @@ def _rows_from_dump(dump: dict, table):
 
 
 def copy_db(source: str, target_url: str, force: bool = False) -> dict:
+    if not source.endswith((".json.gz", ".json")):
+        _check_source(_source_url(source))
     target = _engine(target_url)
     db.metadata.create_all(target)
     existing = {k: v for k, v in _counts(target).items() if v and k not in SKIP_TABLES}
@@ -150,6 +169,19 @@ def copy_db(source: str, target_url: str, force: bool = False) -> dict:
     return copied
 
 
+def sync_to_the_end(web, c) -> dict:
+    """Runs a contest's sync to its end in slices shorter than the sync lock's life, taking the lock anew for
+    each: one long run would outlive its lock, and a sync started from the website would then record the same
+    pages a second time."""
+    import time
+    res = {}
+    for _ in range(200):
+        res = web.sync_contest_books(c, deadline=time.monotonic() + web.SYNC_LOCK_SECONDS / 2)
+        if not res.get("partial") or c.closed_at:
+            break
+    return res
+
+
 def cmd_sync(stale_minutes: int = 10, include_ended: bool = False) -> int:
     from datetime import timedelta
     import app as web
@@ -177,7 +209,7 @@ def cmd_sync(stale_minutes: int = 10, include_ended: bool = False) -> int:
                 print(f"contest {c.id} ({c.slug}): fresh, skipped")
                 continue
             try:
-                res = web.sync_contest_books(c)        # no deadline: runs to the end
+                res = sync_to_the_end(web, c)
                 print(f"contest {c.id} ({c.slug}): {res}")
             except Exception as e:                     # one broken contest must not stop the others
                 web.db.session.rollback()
@@ -212,7 +244,7 @@ def cmd_rescan(contest_ids: list) -> int:
             web.forget_page_revs(contest_id=c.id)
             web.db.session.commit()
             try:
-                res = web.sync_contest_books(c, full=True)
+                res = sync_to_the_end(web, c)        # every page is read again: their revisions were forgotten above
                 print(f"contest {c.id} ({c.slug}): {res}")
             except Exception as e:
                 web.db.session.rollback()
@@ -247,7 +279,7 @@ def main(argv=None):
         print(f"{len(found)} problem(s) in translations/*.json" if found else "translations are consistent")
         return 1 if found else 0
 
-    url = db_config.resolve_database_url()
+    url = _app_url(db_config.resolve_database_url())
     if args.cmd == "check-db":
         engine = _engine(url)
         print("database:", db_config.redact(url), f"({engine.dialect.name})")

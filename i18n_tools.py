@@ -58,13 +58,18 @@ def keys_used_by_template(path: str = TEMPLATE) -> set:
     """Literal keys passed to t('...') in the template (dynamic ones are covered by DYNAMIC_PREFIXES)."""
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    return set(re.findall(r"""\bt\(\s*['"]([A-Za-z0-9_]+)['"]\s*\)""", text))
+    return set(re.findall(r"""\bt\(\s*['"]([A-Za-z0-9_]+)['"]\s*[,)]""", text))
 
 
 def error_codes_of_server(path: str = APP_SOURCE) -> set:
-    """Every literal code the server answers with: err("some_code", ...)."""
+    """Every literal code the server answers with: err("some_code", ...), also err("a" if x else "b"), and the
+    codes raised as ValueError("some_code") on the way to an err(str(e))."""
     with open(path, encoding="utf-8") as f:
-        return set(re.findall(r'err\(\s*"([a-z_0-9]+)"', f.read()))
+        text = f.read()
+    out = set(re.findall(r'ValueError\(\s*"([a-z_0-9]+)"\)', text)) - {"not_json_object"}    # answered as invalid_backup
+    for call in re.findall(r'\berr\(([^()]*)', text):
+        out.update(a or b for a, b in re.findall(r'^\s*"([a-z_0-9]+)"|(?<= else )"([a-z_0-9]+)"', call))
+    return out
 
 
 def problems(translations: dict = None) -> list:
