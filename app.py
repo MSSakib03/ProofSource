@@ -1,6 +1,7 @@
 import os
 import re
 import csv
+import gzip
 import io
 import json
 import base64
@@ -10,6 +11,7 @@ import bisect
 import random
 import secrets
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from urllib.parse import urlencode, quote, urlsplit
 import requests
@@ -1012,7 +1014,8 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
     excluded_usernames = excluded_user_keys(contest)
     # Re-decide who gets a re-proofread page with this contest's reviewers/admins: their reopening
     # of a page is expected ("reopened"); anyone else's is flagged ("takeover").
-    trusted = {u.lower() for u in split_users(contest.juries) + split_users(contest.admins)}
+    trusted = {canonical_username(u).lower()
+               for u in split_users(contest.juries) + split_users(contest.admins) + [contest.created_by or ""] if u}
     for lp in live_map.values():
         if lp.get("claims") is not None and not lp.get("unchanged"):
             _apply_claims(lp, trusted)
@@ -1086,6 +1089,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     p_obj.reviewed_at = None
                     p_obj.bonus_points = 0
                     p_obj.jury_note = None
+                    p_obj.assigned_to = None      # the earlier reviewer may be the new proofreader: handed out again
                 p_obj.proofreader = proofreader_name
                 # the page history decides: a validation that no longer counts (e.g. after a window
                 # change) must not keep its points
@@ -1120,12 +1124,22 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     _list_page(p_obj, book_pts)
                     p_obj.proofread_time = when
                 elif p_obj.review_status == 'needs_fix':
-                    if old_rev_id and old_rev_id != lp.get("rev_id"):
-                        # the proofreader fixed the page (a new revision): back to the reviewers.
-                        # A re-read of the same revision (rules changed) keeps the reviewer's decision.
+                    # The proofreader fixed the page: back to the reviewers. A correction is an ordinary edit
+                    # that leaves the page at Proofread, so the proofread revision stays the same; what tells
+                    # is an edit made after the review. A re-read of an untouched page (rules changed) keeps
+                    # the reviewer's decision.
+                    edited = bool(lp.get("latest_time") and p_obj.reviewed_at and lp["latest_time"] > p_obj.reviewed_at)
+                    if edited or (old_rev_id and old_rev_id != lp.get("rev_id")):
                         p_obj.review_status = 'pending_review'
                         p_obj.proofread_time = when
                     p_obj.base_points = book_pts
+                elif p_obj.review_status == 'rejected':
+                    if old_rev_id and old_rev_id != lp.get("rev_id"):
+                        # proofread anew after the rejection (the page was set back and done again): reviewed
+                        # afresh, whether or not a sync happened to see it while it was not proofread
+                        p_obj.review_status = 'pending_review'
+                        p_obj.proofread_time = when
+                        p_obj.base_points = book_pts
                 elif p_obj.review_status in ('accepted', 'pending_review'):
                     p_obj.base_points = book_pts
             p_obj.credit_note = lp.get("credit_note") or None
@@ -1136,6 +1150,8 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.credit_dispute = p_obj.credit_decision = None
         else:
             level = lp.get("level", 1)
+            if p_obj and not lp.get("decided"):
+                p_obj.credit_dispute = p_obj.credit_decision = None     # nothing left to decide on this page
             if p_obj:
                 reason = ("excluded" if is_excluded else "not_proofread" if level < 3
                           else NO_CREDIT if lp.get("reason") == NO_CREDIT
@@ -1290,6 +1306,34 @@ def _accepted_expr(contest):
     return ContestPage.review_status.in_(['accepted', 'pending_review'])
 
 
+def _side_by_side(jobs: list):
+    """Runs lookups that only fill a cache (wiki API calls) at the same time instead of one after another.
+    Failures are ignored here: the normal code asks again and handles them."""
+    if len(jobs) < 2:
+        return
+
+    def quiet(job):
+        try:
+            job()
+        except Exception:
+            pass
+    with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
+        list(pool.map(quiet, jobs))
+
+
+def _warm_bot_flags(contests: list):
+    """A central leaderboard needs "is this validator a bot?" from every project's wiki."""
+    by_id = {c.id: c.wiki_domain for c in contests if c.validate_points and c.validate_points > 0}
+    names = {}
+    if by_id:
+        for cid, v in (db.session.query(ContestPage.contest_id, ContestPage.validator)
+                       .filter(ContestPage.contest_id.in_(list(by_id)), ContestPage.wiki_level == 4,
+                               ContestPage.validator.isnot(None)).distinct().all()):
+            names.setdefault(by_id[cid], set()).add(v)
+    _side_by_side([lambda d=d, n=n: identify_bot_users(d, sorted(n)) for d, n in names.items()
+                   if wiki_engine.bot_flags_missing(d, n)])
+
+
 def book_stats_map(contest_id: int) -> dict:
     rows = (db.session.query(ContestPage.book_id, ContestPage.review_status, func.count(ContestPage.id))
             .filter(ContestPage.contest_id == contest_id)
@@ -1400,9 +1444,9 @@ def compute_jury_statistics(contest: Contest) -> list:
             .group_by(ContestPage.reviewed_by, ContestPage.review_status).all())
     j_map = {}
     for j_name in split_users(contest.juries):
-        j_map[j_name.lower()] = {"username": j_name, "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0}
+        j_map[canonical_username(j_name).lower()] = {"username": canonical_username(j_name), "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0}
     for j, st, n in rows:
-        d = j_map.setdefault(j.lower(), {"username": j, "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0})
+        d = j_map.setdefault(canonical_username(j).lower(), {"username": j, "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0})
         d["reviewed"] += n
         d[st] += n
     res = list(j_map.values())
@@ -1517,17 +1561,66 @@ def db_config_warnings():
 _ASSET_VERSIONS = {}
 
 
-def asset_url(path: str) -> str:
-    """/static URL with a content hash, so browsers never keep a stale CSS/JS after a deploy."""
+def asset_version(path: str) -> str:
     v = _ASSET_VERSIONS.get(path)
     if v is None:
         try:
             with open(os.path.join(app.static_folder, path), "rb") as f:
                 v = hashlib.sha256(f.read()).hexdigest()[:10]
         except OSError:
-            v = "0"
+            return "0"      # not remembered: only existing files get an entry
         _ASSET_VERSIONS[path] = v
-    return f"/static/{path}?v={v}"
+    return v
+
+
+def asset_url(path: str) -> str:
+    """/static URL with a content hash, so browsers never keep a stale CSS/JS after a deploy."""
+    return f"/static/{path}?v={asset_version(path)}"
+
+
+CACHE_FOREVER = "public, max-age=31536000, immutable"
+GZIP_TYPES = ("text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml")
+_GZIPPED = {}     # (static path, version) -> compressed bytes; a handful of files, compressed once per worker
+
+
+@app.after_request
+def speed_headers(resp):
+    """Browser caching for versioned files, and compression. Toolforge's proxy compresses CSS, JS and JSON
+    but not HTML; the files are compressed here once, at the best level."""
+    name = (request.view_args or {}).get("filename", "") if request.endpoint == "static" else ""
+    if name and resp.status_code in (200, 304):
+        # a file whose URL carries its own hash never changes; the fonts are named by family and weight
+        # and are never edited in place (a new font gets a new file name)
+        if name.startswith("fonts/") or (request.args.get("v") and request.args.get("v") == asset_version(name)):
+            resp.headers["Cache-Control"] = CACHE_FOREVER
+    if (resp.status_code != 200 or request.method == "HEAD" or resp.mimetype not in GZIP_TYPES
+            or resp.headers.get("Content-Encoding") or resp.headers.get("Content-Disposition", "").startswith("attachment")
+            or request.headers.get("Range")):
+        return resp
+    resp.vary.add("Accept-Encoding")
+    if not request.accept_encodings["gzip"]:
+        return resp
+    if name:
+        key = (name, asset_version(name))
+        body = _GZIPPED.get(key)
+        if body is None:
+            resp.direct_passthrough = False
+            body = _GZIPPED[key] = gzip.compress(resp.get_data(), 9, mtime=0)
+        resp.direct_passthrough = False
+        resp.headers.pop("Accept-Ranges", None)
+    elif resp.is_streamed or resp.direct_passthrough:
+        return resp
+    else:
+        raw = resp.get_data()
+        if len(raw) < 1000:
+            return resp
+        body = gzip.compress(raw, 5, mtime=0)
+    resp.set_data(body)
+    resp.headers["Content-Encoding"] = "gzip"
+    etag, _weak = resp.get_etag()
+    if etag:
+        resp.set_etag(etag, weak=True)
+    return resp
 
 
 @app.context_processor
@@ -1549,23 +1642,112 @@ def i18n_file(code):
     if table is None:
         abort(404)
     resp = jsonify(table)
-    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") == TRANSLATIONS_VERSION else "public, max-age=300"
+    resp.headers["Cache-Control"] = CACHE_FOREVER if request.args.get("v") == TRANSLATIONS_VERSION else "public, max-age=300"
     return resp
+
+
+@app.route("/i18n/<code>.js")
+def i18n_script(code):
+    """The same strings as a script: the page loads English and the visitor's language this way, so they are
+    downloaded once and then come from the browser's cache instead of travelling inside every page."""
+    table = TRANSLATIONS.get(code)
+    if table is None:
+        abort(404)
+    return _versioned_js(f"(window.PS_I18N = window.PS_I18N || {{}})[{json.dumps(code)}] = "
+                         f"{json.dumps(table, ensure_ascii=False)};\n", TRANSLATIONS_VERSION)
+
+
+def _versioned_js(source: str, version: str):
+    resp = Response(source, mimetype="text/javascript")
+    resp.headers["Cache-Control"] = CACHE_FOREVER if request.args.get("v") == version else "no-cache"
+    return resp
+
+
+_PART = re.compile(r'<!-- part:([a-z]+)((?:\.[a-z]+)?) if (.+?) -->\n(.*?)<!-- /part:\1\2 -->', re.S)
+
+
+def _split_page(source: str):
+    """templates/index.html is the one source of the UI. It is served as a small page (head and an empty #app),
+    /ui.js (the frame around every screen and the code) and one /ui/<name>.js for each screen, loaded when the
+    screen is opened: everything between <!-- part:NAME if CONDITION --> and <!-- /part:NAME -->. "core" parts
+    stay in /ui.js; part:NAME.MORE is a second piece of the same file (a dialog of that screen)."""
+    before, rest = source.split('<div id="app"', 1)
+    attrs, rest = rest.split(">", 1)
+    markup, rest = rest.split('{% endraw %}<script nonce="{{ csp_nonce() }}">{% raw %}', 1)
+    code, after = rest.split("</script>", 1)
+    markup, tail = markup.rsplit("</div>", 1)
+    if tail.strip():
+        raise RuntimeError("templates/index.html: #app must be the last element before the script")
+    parts = {}
+
+    def take(m):
+        name = m.group(1) + m.group(2)
+        if '"' in m.group(3) or name in parts.get(m.group(1), {}):
+            raise RuntimeError(f"templates/index.html: bad or repeated part {name}")
+        # a part inside this one (only "core" ones) is cut out first
+        parts.setdefault(m.group(1), {})[name] = _PART.sub(take, m.group(4))
+        return f'<ps-part name="{name}" v-if="{m.group(3)}"></ps-part>\n'
+
+    markup = _PART.sub(take, markup)
+    if "part:" in markup or any("part:" in t for p in parts.values() for t in p.values()):
+        raise RuntimeError("templates/index.html: a part is not closed")
+    page = before + '<div id="app"' + attrs + "></div>\n" + after
+    version = hashlib.sha256((markup + code + json.dumps(parts, sort_keys=True)).encode("utf-8")).hexdigest()[:10]
+
+    def bundle(name):
+        return (f"(window.PS_PARTS = window.PS_PARTS || {{}}).{name} = "
+                f"{json.dumps({'v': version, 't': parts.get(name, {})}, ensure_ascii=False)};\n")
+    script = "window.PS_TEMPLATE = " + json.dumps(markup, ensure_ascii=False) + ";\n" + bundle("core") + code
+    return page, script, {n: bundle(n) for n in parts if n != "core"}, version
+
+
+with open(os.path.join(app.root_path, "templates", "index.html"), encoding="utf-8") as _f:
+    _PAGE_SOURCE, UI_SCRIPT, UI_PARTS, UI_VERSION = _split_page(_f.read())
+_PAGE = []      # the compiled page, once per worker
+
+
+@app.route("/ui.js")
+def ui_script():
+    return _versioned_js(UI_SCRIPT, UI_VERSION)
+
+
+@app.route("/ui/<name>.js")
+def ui_part(name):
+    if name not in UI_PARTS:
+        abort(404)
+    return _versioned_js(UI_PARTS[name], UI_VERSION)
+
+
+def session_info() -> dict:
+    user = get_current_user()
+    return {"logged_in": bool(user), "current_user": user, "is_super_admin": is_super_admin(user),
+            "csrf_token": security.csrf_token()}
 
 
 def render_spa(init: dict):
     init = dict(init)
     init["languages"] = i18n_tools.available_languages(TRANSLATIONS)
     init["i18n_version"] = TRANSLATIONS_VERSION
-    # the page carries English plus the visitor's own language (remembered in a cookie); the rest is fetched on demand
+    # the page loads English plus the visitor's own language (remembered in a cookie); the rest is fetched on demand
     pick = request.cookies.get("ws_lang", "")
-    tables = {"en": TRANSLATIONS["en"]}
-    if pick in TRANSLATIONS and pick != "en":
-        tables[pick] = TRANSLATIONS[pick]
-    init["csrf_token"] = security.csrf_token()
+    langs = ["en"] + ([pick] if pick in TRANSLATIONS and pick != "en" else [])
+    init["session"] = session_info()        # saves the page a request to /api/session
+    init["csrf_token"] = init["session"]["csrf_token"]
+    # what the first screen needs; the page asks for it at once, while the scripts are still loading
+    init["first_data"] = (f"/api/contests/{init['contest_id']}" if init.get("contest_id")
+                          else "/api/central/" + quote(init["hub_slug"], safe="") if init.get("hub_slug") else "/api/contests")
     # phone leaderboard as cards (default) or the old scrolling table: PROOFSOURCE_PHONE_LEADERBOARD=table
     init["phone_leaderboard"] = os.environ.get("PROOFSOURCE_PHONE_LEADERBOARD", "cards").strip().lower() != "table"
-    return render_template("index.html", initial=init, i18n=tables)
+    init["look"] = tool_look()
+    init["ui_version"] = UI_VERSION
+    init["purify"] = asset_url("vendor/dompurify-3.2.6.min.js")
+    first_part = "contest" if init.get("contest_id") else "central" if init.get("hub_slug") else "home"
+    if not _PAGE:
+        _PAGE.append(app.jinja_env.from_string(_PAGE_SOURCE))
+    resp = Response(render_template(_PAGE[0], initial=init, i18n_langs=langs, i18n_version=TRANSLATIONS_VERSION,
+                                    ui_version=UI_VERSION, first_part=first_part), mimetype="text/html")
+    resp.headers["Cache-Control"] = "private, no-cache"     # it names the signed-in user and the current file versions
+    return resp
 
 
 def initial_route_data(lang=None, slug=None, hub_slug=None):
@@ -1721,13 +1903,7 @@ def oauth_logout():
 
 @app.route("/api/session", methods=["GET"])
 def api_session():
-    user = get_current_user()
-    return jsonify({
-        "logged_in": bool(user),
-        "current_user": user,
-        "is_super_admin": is_super_admin(user),
-        "csrf_token": security.csrf_token(),
-    })
+    return jsonify(session_info())
 
 
 @app.route("/api/wikis", methods=["GET"])
@@ -1796,11 +1972,13 @@ def api_list_contests():
     counts = {}
     for cid, st, n in (db.session.query(ContestPage.contest_id, ContestPage.review_status, func.count(ContestPage.id))
                        .group_by(ContestPage.contest_id, ContestPage.review_status).all()):
-        d = counts.setdefault(cid, {"listed": 0, "accepted": 0})
+        d = counts.setdefault(cid, {"listed": 0, "accepted": 0, "pending": 0})
         if st in LISTED_STATUSES:
             d["listed"] += n
         if st == 'accepted':
             d["accepted"] += n
+        if st == 'pending_review':
+            d["pending"] += n
     book_counts, page_totals = {}, {}
     for b_cid, b_total, b_excl, b_active in db.session.query(IndexBook.contest_id, IndexBook.total_pages,
                                                              IndexBook.excluded_pages, IndexBook.is_active).all():
@@ -1809,6 +1987,9 @@ def api_list_contests():
             excl = len([p for p in parse_excluded_pages_spec(b_excl) if 1 <= p <= b_total])
             page_totals[b_cid] = page_totals.get(b_cid, 0) + max(0, b_total - excl)
 
+    if current_user:       # may they approve? asks each wiki once an hour or so: all wikis at the same time
+        _side_by_side([lambda d=d: is_user_wiki_admin(d, current_user) for d in
+                       {c.wiki_domain for c in contests if c.approval_status in ('rejected', 'pending')}])
     result = []
     for c in contests:
         is_adm = is_contest_admin(c, current_user)
@@ -1817,8 +1998,8 @@ def api_list_contests():
             if not can_approve_contest(c, current_user):
                 if c.approval_status == 'rejected':
                     continue
-        can_approve = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user else False
-        cnt = counts.get(c.id, {"listed": 0, "accepted": 0})
+        can_approve = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user and not c.hub_id else False
+        cnt = counts.get(c.id, {"listed": 0, "accepted": 0, "pending": 0})
         result.append({
             "id": c.id, "slug": c.slug, "lang_code": c.lang_code, "title": c.title,
             "description": c.description, "wiki_domain": c.wiki_domain,
@@ -1826,7 +2007,7 @@ def api_list_contests():
             "status": contest_status(c, now), "approval_status": c.approval_status,
             "created_by": c.created_by, "book_count": book_counts.get(c.id, 0),
             "listed_pages": cnt["listed"],
-            "accepted_pages": cnt["accepted"] if c.is_review_enabled else cnt["listed"],
+            "accepted_pages": cnt["accepted"] if c.is_review_enabled else cnt["accepted"] + cnt["pending"],   # as on the contest page
             "total_pages": page_totals.get(c.id, 0),
             "is_admin": is_adm, "is_jury": is_reviewer(c, current_user), "can_approve": can_approve,
             "review_enabled": c.is_review_enabled,
@@ -1948,7 +2129,7 @@ def api_create_contest():
 def api_approve_contest(cid):
     c = live_contest(cid)
     current_user = get_current_user()
-    if not can_approve_contest(c, current_user):
+    if not can_approve_contest(c, current_user) or c.hub_id:     # a central contest's project is approved with the central contest
         return err("approve_forbidden", 403)
     decision = json_body().get("decision", "approved")
     if decision not in ("approved", "rejected"):
@@ -1961,16 +2142,38 @@ def api_approve_contest(cid):
     return jsonify({"success": True, "approval_status": c.approval_status})
 
 
-# ---------- leaderboard design (tool admins only; chosen separately for phones and computers) ----------
+# ---------- appearance: tool-wide defaults, set by tool admins; visitors change their own copy in the browser ----------
 LB_DESIGNS = ("classic", "bar", "icons", "compact", "table", "podium", "race")
 LB_DEVICES = ("phone", "desktop")
+# setting -> (its row in tool_settings, value until a tool admin changes it, allowed values)
+LOOK = {
+    "theme": ("look_theme", "light", ("light", "dark", "auto")),
+    "size": ("look_size", "m", ("s", "m", "l", "xl")),
+    "digits": ("look_digits", "lang", ("lang", "latn")),
+    "spacing": ("look_spacing", "normal", ("normal", "tight")),
+    "phone": ("lb_phone", "classic", LB_DESIGNS),
+    "desktop": ("lb_desktop", "classic", LB_DESIGNS),
+    "podium": ("look_podium", "auto", ("auto", "all", "none")),       # auto: only in the podium design
+    "my_rank": ("look_my_rank", "1", ("1", "0")),
+    "legend": ("look_legend", "1", ("1", "0")),
+    "rows": ("look_rows", "50", ("25", "50", "100", "200")),
+}
+LOOK_OPEN = "look_open"     # designs visitors may pick for themselves, comma-separated ("" = none)
+
+
+def tool_look() -> dict:
+    rows = {s.name: s.value or "" for s in ToolSetting.query.filter(
+        ToolSetting.name.in_([v[0] for v in LOOK.values()] + [LOOK_OPEN])).all()}
+    out = {k: rows[name] if rows.get(name) in ok else default for k, (name, default, ok) in LOOK.items()}
+    opened = rows.get(LOOK_OPEN)
+    out["open"] = list(LB_DESIGNS) if opened is None else [d for d in LB_DESIGNS if d in opened.split(",")]
+    return out
 
 
 def tool_leaderboard_design() -> dict:
     """The tool-wide design of each device; 'classic' until a tool admin picks another one."""
-    rows = {s.name: s.value for s in ToolSetting.query.filter(
-        ToolSetting.name.in_([f"lb_{d}" for d in LB_DEVICES])).all()}
-    return {d: rows.get(f"lb_{d}") if rows.get(f"lb_{d}") in LB_DESIGNS else "classic" for d in LB_DEVICES}
+    look = tool_look()
+    return {d: look[d] for d in LB_DEVICES}
 
 
 def leaderboard_design(c: Contest) -> dict:
@@ -1988,27 +2191,43 @@ def _design_input(allow_empty: bool):
     return out if out and all(isinstance(v, str) and v in ok for v in out.values()) else None
 
 
-@app.route("/api/admin/leaderboard-design", methods=["GET", "POST"])
-def api_tool_leaderboard_design():
+def _look_input():
+    """{setting: value} from the request -> {row name: text}; None when a name or value is unknown."""
+    data, out = json_body(), {}
+    for k, v in data.items():
+        if k == "open":
+            if not isinstance(v, list) or any(not isinstance(d, str) or d not in LB_DESIGNS for d in v):
+                return None
+            out[LOOK_OPEN] = ",".join(d for d in LB_DESIGNS if d in v)
+        elif k in LOOK and isinstance(v, str) and v in LOOK[k][2]:
+            out[LOOK[k][0]] = v
+        else:
+            return None
+    return out or None
+
+
+@app.route("/api/admin/appearance", methods=["GET", "POST"])
+def api_tool_appearance():
     user = get_current_user()
     if not is_super_admin(user):
         return err("super_admin_only", 403)
     if request.method == "POST":
-        picked = _design_input(allow_empty=False)
+        picked = _look_input()
         if picked is None:
             return err("invalid_value")
-        old = tool_leaderboard_design()
-        for d, design in picked.items():
-            if design == old[d]:
+        now = tool_look()
+        old = {**{LOOK[k][0]: now[k] for k in LOOK}, LOOK_OPEN: ",".join(now["open"])}
+        for name, value in picked.items():
+            if value == old[name]:
                 continue
-            row = db.session.get(ToolSetting, f"lb_{d}")
+            row = db.session.get(ToolSetting, name)
             if not row:
-                row = ToolSetting(name=f"lb_{d}")
+                row = ToolSetting(name=name)
                 db.session.add(row)
-            row.value, row.updated_by = design, user
-            log_action(None, "tool_setting_change", f"lb_{d}", old=old[d], new=design, username=user)
+            row.value, row.updated_by = value, user
+            log_action(None, "tool_setting_change", name, old=old[name], new=value, username=user)
         db.session.commit()
-    return jsonify({"success": True, "designs": list(LB_DESIGNS), **tool_leaderboard_design()})
+    return jsonify({"success": True, "look": tool_look()})
 
 
 @app.route("/api/contests/<int:cid>/leaderboard-design", methods=["POST"])
@@ -2034,7 +2253,7 @@ def contest_payload(c: Contest, current_user):
     now = utcnow()
     is_adm = is_contest_admin(c, current_user)
     is_jry = is_reviewer(c, current_user)
-    can_app = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user else False
+    can_app = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user and not c.hub_id else False
 
     bstats = book_stats_map(c.id)
     books_data = []
@@ -2512,7 +2731,7 @@ def api_remove_contest_book(cid, bid):
     if mode == "keep_points":
         book.is_active = False
         # keep everything that was ever listed (incl. reverted); unsubmitted pages go with the book
-        ContestPage.query.filter(ContestPage.book_id == book.id,
+        ContestPage.query.filter(ContestPage.book_id == book.id, ContestPage.validator.is_(None),     # validators keep their points too
                                  ContestPage.review_status.in_(['unproofread', 'eligible'])).delete(synchronize_session=False)
     else:
         db.session.delete(book)
@@ -2760,7 +2979,8 @@ def api_contest_user_pages(cid, username):
             q = q.filter(ContestPage.review_status.in_(["accepted", "pending_review"]))
         else:
             q = q.filter(ContestPage.review_status == status)
-    q = q.order_by(ContestPage.book_id.asc(), ContestPage.page_number.asc())
+    # pages waiting for the contestant's own correction come first, so they are never buried on a later page
+    q = q.order_by(case((ContestPage.review_status == "needs_fix", 0), else_=1), ContestPage.book_id.asc(), ContestPage.page_number.asc())
     total = q.count()
     pages = q.offset((page_no - 1) * per).limit(per).all()
     titles = {b.id: b.title for b in c.books}
@@ -2928,27 +3148,28 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     juries = split_users(contest.juries)
     if not juries:
         return {"assigned": 0}
-    jl = {j.lower(): canonical_username(j) for j in juries}
+    key = lambda n: canonical_username(n).lower()          # "some_reviewer" in the form is "Some reviewer" on the wiki
+    jl = {key(j): canonical_username(j) for j in juries}
     pending_q = ContestPage.query.filter(ContestPage.contest_id == contest.id,
                                          ContestPage.review_status == 'pending_review')
     if rebalance:
         pending_q.update({"assigned_to": None}, synchronize_session=False)
         db.session.flush()
 
-    load = {j.lower(): 0 for j in juries}
+    load = {k: 0 for k in jl}
     for name, n in (db.session.query(ContestPage.reviewed_by, func.count(ContestPage.id))
                     .filter(ContestPage.contest_id == contest.id,
                             ContestPage.review_status.in_(['accepted', 'needs_fix', 'rejected']),
                             ContestPage.reviewed_by.isnot(None))
                     .group_by(ContestPage.reviewed_by).all()):
-        if name and name.lower() in load:
-            load[name.lower()] += n
+        if name and key(name) in load:
+            load[key(name)] += n
     for name, n in (db.session.query(ContestPage.assigned_to, func.count(ContestPage.id))
                     .filter(ContestPage.contest_id == contest.id, ContestPage.review_status == 'pending_review',
                             ContestPage.assigned_to.isnot(None))
                     .group_by(ContestPage.assigned_to).all()):
-        if name and name.lower() in load:
-            load[name.lower()] += n
+        if name and key(name) in load:
+            load[key(name)] += n
 
     unassigned = (ContestPage.query.filter(ContestPage.contest_id == contest.id,
                                            ContestPage.review_status == 'pending_review',
@@ -2958,11 +3179,11 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     if not unassigned:
         return {"assigned": 0}
     total = sum(load.values()) + len(unassigned)
-    target = -(-total // len(juries))   # ceil
+    target = -(-total // len(load))   # ceil
     last_owner = {}
     assigned = 0
     for p in unassigned:
-        own = (p.proofreader or "").strip().lower()
+        own = key(p.proofreader or "")
         prev = last_owner.get(p.book_id)
         if prev and prev != own and load[prev] < target:
             pick = prev
@@ -3201,9 +3422,11 @@ def api_credit_decision(cid, pid):
         return err("unauthorized", 403)
     page = ContestPage.query.filter_by(id=pid, contest_id=cid).first_or_404()
     d = _dispute_of(page)
-    if not d:
+    if not d or not (page.review_status == HELD or page.credit_decision):
         return err("no_dispute")
     choice = json_body().get("choice")
+    if choice == page.credit_decision and page.review_status != HELD:      # the same choice again: nothing changes
+        return jsonify({"success": True, "page": _held_row(page, {b.id: b.title for b in c.books})})
     if choice not in ("first", "second", "none") or (choice == "first" and not d.get("first")):
         return err("invalid_decision")
     if any(x and same_user(user, x.get("user")) for x in (d.get("first"), d.get("second"))):
@@ -4044,7 +4267,11 @@ def api_create_central():
     h.approval_status = 'approved' if auto else 'pending'
     h.approved_by = user if auto else None
     db.session.add(h)
-    db.session.flush()
+    try:
+        db.session.flush()
+    except IntegrityError:          # the same address was taken a moment ago by another request
+        db.session.rollback()
+        return err("slug_taken")
     try:
         sync_children(h, projects, user)
     except ValueError as e:
@@ -4116,6 +4343,7 @@ def api_get_central(slug):
     combined, projects, daily = {}, [], {}
     totals = {"listed": 0, "accepted": 0, "books": 0, "pending": 0, "reviewed": 0}
     any_review = False
+    _warm_bot_flags(h.contests)
     for c in sorted(h.contests, key=lambda x: x.wiki_domain):
         board = compute_contest_leaderboard(c)
         bstats = book_stats_map(c.id)

@@ -54,12 +54,20 @@ class TranslationFilesTests(unittest.TestCase):
 
 class DeliveryTests(Base):
     def _page_strings(self, cookie=None):
+        """The string tables the page loads: {language: table}, and their raw text."""
         if cookie:
             self.c.set_cookie("ws_lang", cookie)
         html = self.c.get("/").data.decode()
-        m = re.search(r"window\.PS_I18N = (\{.*?\});\n", html, re.S)
-        self.assertIsNotNone(m)
-        return json.loads(m.group(1)), m.group(1)
+        out, raw = {}, ""
+        for url in re.findall(r'<script defer src="(/i18n/[^"]+)"', html):
+            r = self.c.get(url)
+            self.assertEqual(r.status_code, 200)
+            self.assertIn("immutable", r.headers["Cache-Control"])
+            m = re.fullmatch(r'\(window\.PS_I18N = .*?\)\["(\w+)"\] = (\{.*\});\n', r.data.decode(), re.S)
+            self.assertIsNotNone(m)
+            out[m.group(1)] = json.loads(m.group(2))
+            raw += m.group(2)
+        return out, raw
 
     def test_the_page_carries_english_and_the_visitors_language_only(self):
         tr, _raw = self._page_strings()
@@ -83,6 +91,7 @@ class DeliveryTests(Base):
         self.assertEqual(r.get_json(), A.TRANSLATIONS["bn"])
         self.assertIn("immutable", r.headers["Cache-Control"])
         self.assertEqual(self.c.get("/i18n/xx.json").status_code, 404)
+        self.assertEqual(self.c.get("/i18n/xx.js").status_code, 404)
         self.assertEqual(self.c.get("/i18n/..%2Fapp.json").status_code, 404)
 
     def test_the_template_no_longer_embeds_the_strings(self):
@@ -98,4 +107,6 @@ class DeliveryTests(Base):
         # +1 KB for the audit-trail texts of ten more actions (en + bn)
         # +1.5 KB for the warning when the start of a running contest moves (en + bn)
         # +8 KB for dialog focus handling, field names, the unsaved-form warning and their texts (en + bn)
-        self.assertLess(len(self.c.get("/").data), 400_000)
+        # Now the page itself is small; the template and the code (/ui.js) are cached by the browser.
+        self.assertLess(len(self.c.get("/").data), 12_000)
+        self.assertLess(len(self.c.get("/ui.js").data), 400_000)

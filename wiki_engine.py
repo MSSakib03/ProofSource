@@ -307,6 +307,14 @@ class BotCheckFailed(Exception):
     """The wiki could not say whether some users are bots (raised only with strict=True)."""
 
 
+BOT_RETRY_SECONDS = 60
+_BOT_FAILED_AT = {}     # wiki -> when its last bot check failed (display only; a sync always asks)
+
+
+def bot_flags_missing(wiki_domain: str, usernames) -> bool:
+    return any(u and f"{wiki_domain}:{u.lower()}" not in BOT_CACHE for u in usernames)
+
+
 def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) -> set:
     """Lower-case names of the given users that are in the wiki's bot group. With strict=True a
     failed request raises BotCheckFailed instead of silently reporting "no bots"."""
@@ -321,6 +329,9 @@ def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) 
                 bots.add(u.lower())
         else:
             to_check.append(u)
+
+    if to_check and not strict and time.monotonic() - _BOT_FAILED_AT.get(wiki_domain, -1e9) < BOT_RETRY_SECONDS:
+        return bots     # the wiki just failed to answer: do not make every page view wait for it again
 
     api_url = get_api_url(wiki_domain)
     for i in range(0, len(to_check), 40):
@@ -340,9 +351,15 @@ def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) 
                 BOT_CACHE[f"{wiki_domain}:{name.lower()}"] = is_bot
                 if is_bot:
                     bots.add(name.lower())
+            if "query" in res:      # answered: names the wiki spells differently are not asked again on every view
+                for u in batch:
+                    BOT_CACHE.setdefault(f"{wiki_domain}:{u.lower()}", False)
+                _BOT_FAILED_AT.pop(wiki_domain, None)
         except Exception:
             if strict:
                 raise BotCheckFailed(wiki_domain)
+            _BOT_FAILED_AT[wiki_domain] = time.monotonic()
+            break
     return bots
 
 
@@ -1019,6 +1036,10 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                     continue
 
                 if latest_dt < start_time:
+                    # untouched since before the contest: it cannot count, and a page that was listed under
+                    # other dates is put aside as "outside the dates" (so it returns as it was if they move back)
+                    results[page_num] = {"page_number": page_num, "page_title": title, "level": lvl, "eligible": False,
+                                         "reason": "first_proofread_outside_window", "rev_latest": rev_latest}
                     continue
 
                 if out_of_time():          # the history walk is the slow part: stop before it, not after
@@ -1042,7 +1063,8 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                         "prev_proofreader": check.get("prev_proofreader"),
                         "reopened_by": check.get("reopened_by"),
                         "claims": check.get("claims"),
-                        "rev_latest": rev_latest
+                        "rev_latest": rev_latest,
+                        "latest_time": latest_dt      # when the page was last edited (a correction keeps the proofread revision)
                     }
                 else:
                     # no proofread credit; may still carry validation-only credit
@@ -1274,13 +1296,20 @@ def edit_wikisource_live(
         target_level = level
         if level == 4 and curr_parsed["level"] < 3 and "pagequality-admin" not in user_rights:
             target_level = 3
+        # Already validated on the wiki: that validation stays with whoever did it. Nothing is saved
+        # unless the reviewer changed the text, and then the page keeps its validator's name.
+        quality_user = actual_username
+        if level == 4 and curr_parsed["level"] == 4:
+            if (header, body, footer) == (curr_parsed["header"], curr_parsed["body"], curr_parsed["footer"]):
+                return {"saved_on_wiki": False, "already_validated": True, "current_level": 4}
+            quality_user = curr_parsed["user"] or actual_username
 
         r3 = s.get(api_url, params={"action": "query", "meta": "tokens", "format": "json"}, timeout=10).json()
         csrf_token = r3.get("query", {}).get("tokens", {}).get("csrftoken")
         if not csrf_token or csrf_token == "+\\":
             return {"saved_on_wiki": False, "error": "Could not obtain MediaWiki edit token. Please log in again."}
 
-        full_wikitext = build_proofread_wikitext(target_level, actual_username, header, body, footer)
+        full_wikitext = build_proofread_wikitext(target_level, quality_user, header, body, footer)
 
         post = {
             "action": "edit",
@@ -1296,7 +1325,7 @@ def edit_wikisource_live(
         r4 = s.post(api_url, data=post, timeout=15).json()
 
         if r4.get("edit", {}).get("result") == "Success":
-            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": actual_username,
+            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": quality_user,
                     "level": target_level, "wiki_text_changed": text_changed}
         err_info = r4.get("error", {}).get("info") or str(r4.get("error") or r4)
         return {"saved_on_wiki": False, "error": err_info}
