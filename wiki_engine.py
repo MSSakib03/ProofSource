@@ -1365,7 +1365,8 @@ def edit_wikisource_live(
 
         if r4.get("edit", {}).get("result") == "Success":
             return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": quality_user, "replaced": current_revid,
-                    "level": target_level, "wiki_text_changed": text_changed}
+                    "level": target_level, "wiki_text_changed": text_changed,
+                    "raised": curr_parsed["level"] != target_level}      # False: only the text was changed
         err_info = r4.get("error", {}).get("info") or str(r4.get("error") or r4)
         return {"saved_on_wiki": False, "error": err_info}
     except Exception:

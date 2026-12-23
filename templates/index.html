@@ -677,7 +677,7 @@
         </div>
         <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('backupDesc') }}</p>
         <div class="flex flex-wrap gap-2">
-          <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="ps-btn ps-btn-primary no-underline">{{ t('downloadJsonBackup') }}</a>
+          <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="ps-btn ps-btn-primary no-underline max-w-full !whitespace-normal">{{ t('downloadJsonBackup') }}</a>
           <a :href="'/api/contests/' + active.contest.id + '/backup-pages.csv'" class="ps-btn no-underline">{{ t('downloadPagesCsv') }}</a>
           <a :href="'/api/contests/' + active.contest.id + '/export-csv'" class="ps-btn no-underline">{{ t('downloadCsv') }}</a>
         </div>
@@ -1201,14 +1201,14 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 ps-card p-4">
           <div class="text-sm font-semibold text-ws-dark dark:text-ws-nature">{{ t('resultsGeneratorTitle') }}</div>
           <div class="flex flex-wrap items-center gap-2">
-            <button @click="generateResultsWikiTables" class="ps-btn ps-btn-primary no-underline transition">
+            <button @click="generateResultsWikiTables" class="ps-btn ps-btn-primary no-underline transition max-w-full !whitespace-normal">
               {{ t('exportWikiTable') }}
             </button>
             <a :href="'/api/contests/' + active.contest.id + '/export-csv'" class="ps-btn no-underline">
               {{ t('downloadCsv') }}
             </a>
             <button v-if="active.contest.is_admin && !active.contest.closed && active.stats.rejected_hold_count > 0" @click="triggerBatchRevert"
-                    class="ps-btn ps-btn-danger transition">
+                    class="ps-btn ps-btn-danger transition max-w-full !whitespace-normal">
               {{ t('batchRevertRejected') }} ({{ fmtNum(active.stats.rejected_hold_count) }})
             </button>
           </div>
@@ -1444,8 +1444,8 @@
         <div class="ps-card p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="text-sm font-semibold text-ws-chambray dark:text-ws-nature">{{ t('centralResultsTitle') }}</div>
-            <div class="flex gap-2">
-              <button @click="generateCentralWikiTable" class="ps-btn ps-btn-primary">{{ t('exportWikiTable') }}</button>
+            <div class="flex flex-wrap gap-2 min-w-0">
+              <button @click="generateCentralWikiTable" class="ps-btn ps-btn-primary max-w-full !whitespace-normal">{{ t('exportWikiTable') }}</button>
               <button v-if="centralWikiCode" @click="copyText(centralWikiCode)" class="ps-btn ps-btn-ghost">{{ t('copy') }}</button>
             </div>
           </div>
@@ -2206,6 +2206,7 @@ const WIKI_PROJECTS = [
   { domain: 'wikisource.org', label: 'Multilingual Wikisource' }
 ];
 const ROW_KEYS = new WeakMap(); let ROW_NO = 0;
+const JURY_DRAFTS = {};
 const WIKI_DOMAIN_RE = /^(?:[a-z0-9-]{1,30}\.)?wikisource\.org$/;
 function loadCachedWikis() {
   try {
@@ -3323,7 +3324,7 @@ createApp({
       let labelTimer = null;
       new MutationObserver(() => { clearTimeout(labelTimer); labelTimer = setTimeout(() => linkFieldNames(document.getElementById('app')), 120); })
         .observe(document.getElementById('app'), { childList: true, subtree: true });
-      window.addEventListener('beforeunload', e => { if (this.hasUnsavedForm()) { e.preventDefault(); e.returnValue = ''; } });
+      window.addEventListener('beforeunload', e => { if (this.hasUnsavedForm() || this.juryDirty() || Object.keys(JURY_DRAFTS).length) { e.preventDefault(); e.returnValue = ''; } });
       this._navIdx = (history.state && history.state.ps && history.state.ps.idx) || 0;
       this._navKeys = [];
       this._navRestoring = true;
@@ -3355,6 +3356,7 @@ createApp({
         this.loadContests();
       } else {
         await this.loadContests();
+        if (window.location.pathname.startsWith('/contest/')) this.notify(this.t('err_not_found'), 'error');      // no such contest (any more)
       }
       // nothing took over the screen: the contest itself when it did open (a logged-out "my pages" link), else the list
       if (this.view === 'loading') this.view = this.active ? 'contest' : this.central ? 'central' : 'home';
@@ -3365,7 +3367,7 @@ createApp({
       const h = path.match(/^\/central\/([^/]+)/);
       if (m) {
         const r = await this.api(`/api/contests/by-slug/${encodeURIComponent(m[1])}/${encodeURIComponent(m[2])}`);
-        if (!(r.ok && r.data.found)) return;
+        if (!(r.ok && r.data.found)) { this.notify(r.status === 404 ? this.t('err_not_found') : this.errText(r.data), 'error'); return; }
         if (m[3]) {
           await this.openContest(r.data.contest_id, false, true, false);
           await this.openUserPages(m[3] === 'me' ? this.currentUser : decodeURIComponent(m[4] || ''), false);
@@ -3464,7 +3466,7 @@ createApp({
       if (s.v === 'contest' && s.cid) {
         await contest(() => {
           this.view = 'contest'; this.contestSubTab = s.sub || 'leaderboard';
-          if (this.contestSubTab === 'audit') { if (!this.active.contest.is_admin) this.contestSubTab = 'leaderboard'; else if (!this.audit.entries.length) this.loadAudit(1); }
+          if (this.contestSubTab === 'audit') { if (!this.active.contest.is_admin) this.contestSubTab = 'leaderboard'; else this.loadAudit(this.audit.page || 1); }
         });
         return;
       }
@@ -4108,7 +4110,7 @@ createApp({
       if (!silent && (seq !== NAV_SEQ || (shown && this.view !== 'contest'))) { this.backToConfig(cid); return; }
       if (!silent) {
         this.view = 'contest';
-        if (this.contestSubTab === 'audit') { if (!r.data.contest.is_admin) this.contestSubTab = 'leaderboard'; else if (!this.audit.entries.length) this.loadAudit(1); }
+        if (this.contestSubTab === 'audit') { if (!r.data.contest.is_admin) this.contestSubTab = 'leaderboard'; else this.loadAudit(this.audit.page || 1); }
       }
       if (r.data.contest.sync_running) this.refreshSoon(cid);
       else if (sync || r.data.contest.needs_sync) this.backgroundSync(cid, false);
@@ -4511,18 +4513,22 @@ createApp({
       if (data.scope) this.juryScope = data.scope;
       this.juryQueue = data.queue || []; this.lastSelIdx = null;      // a Shift+click range starts in this list
       this.juryQueueTotal = data.queue_total || this.juryQueue.length;
+      this.keepDraft();
       if (data.has_page) {
         const p = data.page;
         Object.assign(p, { saved_body: p.body, preview: '', previewOf: p.rendered_html ? this.pageText(p) : null,
                            locked_by: data.locked_by && !this.isMe(data.locked_by) ? data.locked_by : '' });
+        p.loaded = this.pageText(p);
+        const d = JURY_DRAFTS[p.id], mine = d && d.rev === p.rev_id ? d : null;       // (changed on the wiki since: the new text comes first)
+        if (mine) Object.assign(p, { header: mine.header, body: mine.body, footer: mine.footer });
         this.juryPage = p;
-        this.juryNote = data.page.jury_note || '';
-        this.juryBonus = data.page.bonus_points || 0;
-        if (!p.rendered_html && this.juryPaneTab === 'preview') this.refreshPreviewHtml();
+        this.juryNote = mine ? mine.note : p.jury_note || '';
+        this.juryBonus = mine ? mine.bonus : p.bonus_points || 0;
+        if ((mine || !p.rendered_html) && this.juryPaneTab === 'preview') this.refreshPreviewHtml();
       } else this.juryPage = null;
     },
     async openJuryWorkspace(bookId = null) {
-      NAV_SEQ++;
+      NAV_SEQ++; this.keepDraft();
       this.view = 'jury'; this.juryBookId = bookId || null; this.juryStatusFilter = 'pending_review'; this.juryContributor = '';
       this.juryScope = null; this.juryStats = null; this.bulk.result = null; this.bulk.touchWiki = false; this.juryPage = null; this.juryQueue = [];
       this.startLoad();
@@ -4553,12 +4559,30 @@ createApp({
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       this.selectedIds = r.data.pages.map(x => x.id);
     },
+    /* the answer shows the page that was being decided at that moment as it was before */
+    askedTooEarly(r, seq) { const d = this._decided; return !!(d && r.data.has_page && r.data.page.id === d.id && seq <= d.seq); },
+    /* corrections and a note typed on a page wait for the reviewer when they look at another one first */
+    juryDirty() {
+      const p = this.juryPage;
+      return !!(p && p.loaded && (this.pageText(p) !== p.loaded || (this.juryNote || '') !== (p.jury_note || '')));
+    },
+    keepDraft() {
+      const p = this.juryPage;
+      if (this.juryDirty()) JURY_DRAFTS[p.id] = { rev: p.rev_id, header: p.header, body: p.body, footer: p.footer, note: this.juryNote, bonus: this.juryBonus };
+      else if (p) delete JURY_DRAFTS[p.id];
+    },
+    dropDraft(page) {
+      delete JURY_DRAFTS[page.id]; page.loaded = '';
+      if (this.juryPage && this.juryPage.id === page.id) this.juryPage.loaded = '';
+    },
     dropPrefetch() { this.juryPrefetch = null; return this._prefetchNo = (this._prefetchNo || 0) + 1; },
     async loadSpecificJuryPage(pageId) {
       this.dropPrefetch();
       const seq = this._jurySeq = (this._jurySeq || 0) + 1;   // two quick clicks: only the last page asked for is shown
       const r = await this.api(this.juryUrl({ page_id: pageId }));
       if (seq !== this._jurySeq || this.view !== 'jury') return;
+      if (this.askedTooEarly(r, seq)) return this.loadSpecificJuryPage(pageId);
+      this._juryShown = seq;
       this.juryLoading = false;                               // (a filter's answer still on its way is dropped)
       if (r.data.has_page) { this.setJuryData(r.data); this.prefetchNext(); }
       else if (!r.ok) this.notify(this.errText(r.data), 'error');
@@ -4570,6 +4594,8 @@ createApp({
       this.juryLoading = true; this.juryFailed = false;
       const r = await this.api(this.juryUrl({ after_page: afterPage, after_book: afterBook }));
       if (seq !== this._jurySeq || this.view !== 'jury') return;
+      if (this.askedTooEarly(r, seq)) return this.loadNextJuryPage(afterPage, afterBook);
+      this._juryShown = seq;
       this.juryLoading = false; this.juryFailed = !r.ok;
       if (r.status === 403 || r.data.error_code === 'review_disabled') { this.notify(this.errText(r.data), 'error'); this.juryPage = null; return; }
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }   // keep the current page, do not show an empty queue
@@ -4594,7 +4620,9 @@ createApp({
       if (r.ok && !decided) return;
       if (!r.ok && !(r.status >= 400 && r.status < 500 && r.status !== 429)) return;              // no connection: the decision itself will tell
       if (!r.ok) this.notify(this.errText(r.data), 'error');
-      this.loadNextJuryPage(p.page_number, p.book_id);
+      const going = this.loadNextJuryPage(p.page_number, p.book_id);
+      this._autoSeq = this._jurySeq;                    // not the reviewer's own step (see submitJuryDecision)
+      await going;
     },
     /* later = a decision is being saved right now: the page after this one is looked up only once it is saved,
        or the answer would still count the page just decided as waiting */
@@ -4636,7 +4664,7 @@ createApp({
       this.busy = true;
       // Optimistic UI: jump to the prefetched page immediately, roll back if the server refuses.
       const jumped = this.showPrefetched(true), seq = this._jurySeq;
-      const moved = () => seq !== this._jurySeq;        // the reviewer opened another page meanwhile: it stays, with what was typed in it
+      const moved = () => seq !== this._jurySeq && this._autoSeq !== this._jurySeq;        // the reviewer opened another page meanwhile: it stays, with what was typed in it
       const r = await this.api(`/api/contests/${c.id}/jury/submit`, { method: 'POST', json: payload });
       this.busy = false;
       if (!r.ok) {
@@ -4655,9 +4683,12 @@ createApp({
       else if (!wr.saved_on_wiki && (wr.error || wr.skipped) && decision === 'rejected' && c.reject_action === 'instant_revert')
         this.notify(wr.error ? this.t('rejectedWikiNotice').replace('{n}', this.digits(page.page_number)).replace('{e}', () => wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
       else this.notify(this.t('pageUpdated').replace('{n}', this.digits(page.page_number)).replace('{s}', this.statusLabel(decision)), 'success');
-      if (!saved()) return;
-      if (!jumped && !moved()) await this.loadNextJuryPage(page.page_number, page.book_id);
-      else if (this.juryPage && this.juryPage.id !== page.id) this.prefetchNext();
+      this.dropDraft(page);
+      this._decided = { id: page.id, seq: this._jurySeq };
+      if (!saved()) { if (this.onContest(c.id)) this.refreshContest(); return; }
+      if (this._juryShown !== this._jurySeq && moved()) return;       // another page or filter is on its way
+      if (!this.juryPage || this.juryPage.id === page.id) await this.loadNextJuryPage(page.page_number, page.book_id);
+      else this.prefetchNext();
     },
 
     // ---------- bulk review ----------
@@ -4714,7 +4745,7 @@ createApp({
 
     // ---------- results ----------
     triggerBatchRevert() {
-      this.ask(this.t('batchRevertRejected'), this.t('batchRevertConfirm'), async () => {
+      this.ask(`${this.t('batchRevertRejected')} (${this.fmtNum(this.active.stats.rejected_hold_count)})`, this.t('batchRevertConfirm'), async () => {
         const cid = this.active.contest.id;
         this.busy = true;
         let done = 0, error = '', cursor = 0, remaining = 0;

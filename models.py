@@ -220,6 +220,8 @@ class ContestPage(db.Model):
     # True = the validation was saved from the review screen of this tool; False = made on the wiki itself;
     # None = recorded before this was stored (then a validator who also reviewed the page counts as in-tool)
     validated_in_tool = db.Column(db.Boolean, nullable=True)
+    # who that was; kept while the validation does not count (dates moved, page excluded), so that it returns as what it was
+    tool_validator = db.Column(db.String(100), nullable=True)
     # --- v10: the proofreader was told on their talk page that this page needs a fix / was not accepted ---
     notified_at = db.Column(db.DateTime, nullable=True)
 
@@ -391,7 +393,12 @@ def migrate_schema():
                         default_sql = f" DEFAULT {val}"
                     elif isinstance(val, str) and engine.dialect.name == "sqlite":
                         default_sql = " DEFAULT ''"
-                conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col_type}{default_sql}'))
+                try:
+                    conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col_type}{default_sql}'))
+                except Exception:
+                    # another worker that started at the same moment may have added it just now
+                    if col.name not in {c["name"] for c in inspect(engine).get_columns(table.name)}:
+                        raise
             existing_idx = {i["name"] for i in insp.get_indexes(table.name)}
             for idx in table.indexes:
                 if idx.name and idx.name not in existing_idx:

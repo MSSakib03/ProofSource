@@ -80,7 +80,7 @@ PAGE_FIELDS = [
     "page_number", "page_title", "wiki_level", "proofreader", "validator", "proofread_rev_id",
     "review_status", "reviewed_by", "base_points", "bonus_points", "jury_note", "last_rev_id",
     "reverted_from", "revert_reason", "credit_note", "prev_proofreader", "reopened_by",
-    "credit_dispute", "credit_decision", "validated_in_tool",
+    "credit_dispute", "credit_decision", "validated_in_tool", "tool_validator",
 ]
 PAGE_DT_FIELDS = ["proofread_time", "reviewed_at", "reverted_at", "notified_at"]
 
