@@ -307,6 +307,14 @@ class BotCheckFailed(Exception):
     """The wiki could not say whether some users are bots (raised only with strict=True)."""
 
 
+BOT_RETRY_SECONDS = 60
+_BOT_FAILED_AT = {}     # wiki -> when its last bot check failed (display only; a sync always asks)
+
+
+def bot_flags_missing(wiki_domain: str, usernames) -> bool:
+    return any(u and f"{wiki_domain}:{u.lower()}" not in BOT_CACHE for u in usernames)
+
+
 def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) -> set:
     """Lower-case names of the given users that are in the wiki's bot group. With strict=True a
     failed request raises BotCheckFailed instead of silently reporting "no bots"."""
@@ -321,6 +329,9 @@ def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) 
                 bots.add(u.lower())
         else:
             to_check.append(u)
+
+    if to_check and not strict and time.monotonic() - _BOT_FAILED_AT.get(wiki_domain, -1e9) < BOT_RETRY_SECONDS:
+        return bots     # the wiki just failed to answer: do not make every page view wait for it again
 
     api_url = get_api_url(wiki_domain)
     for i in range(0, len(to_check), 40):
@@ -340,9 +351,15 @@ def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) 
                 BOT_CACHE[f"{wiki_domain}:{name.lower()}"] = is_bot
                 if is_bot:
                     bots.add(name.lower())
+            if "query" in res:      # answered: names the wiki spells differently are not asked again on every view
+                for u in batch:
+                    BOT_CACHE.setdefault(f"{wiki_domain}:{u.lower()}", False)
+                _BOT_FAILED_AT.pop(wiki_domain, None)
         except Exception:
             if strict:
                 raise BotCheckFailed(wiki_domain)
+            _BOT_FAILED_AT[wiki_domain] = time.monotonic()
+            break
     return bots
 
 

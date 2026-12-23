@@ -13,7 +13,9 @@
   <link rel="stylesheet" href="{{ asset_url('css/app.css') }}" />
   <script nonce="{{ csp_nonce() }}">
     window.PS_INITIAL = {{ initial|tojson }};
-    window.PS_I18N = {{ i18n|tojson }};
+    /* the first screen's data is on its way before the scripts have arrived (used once, by api()) */
+    window.PS_FIRST = { url: PS_INITIAL.first_data, answer: fetch(PS_INITIAL.first_data, { credentials: 'same-origin' })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, ok: r.ok, data: d }; }); }).catch(function () { return null; }) };
     (function () {   /* light by default whatever the browser/OS prefers; dark only when chosen (applied before first paint) */
       try {
         if (localStorage.getItem('ws_theme') === 'dark') {
@@ -25,8 +27,13 @@
       } catch (e) {}
     })();
   </script>
-  <script src="{{ asset_url('vendor/vue-3.4.21.global.prod.js') }}"></script>
-  <script src="{{ asset_url('vendor/dompurify-3.2.6.min.js') }}"></script>
+  <!-- deferred: downloaded side by side, run in this order once the page is read. /ui.js is the rest of this file (see _split_page in app.py) -->
+{% for l in i18n_langs %}
+  <script defer src="/i18n/{{ l }}.js?v={{ i18n_version }}"></script>
+{% endfor %}
+  <script defer src="{{ asset_url('vendor/vue-3.4.21.global.prod.js') }}"></script>
+  <script defer src="{{ asset_url('vendor/dompurify-3.2.6.min.js') }}"></script>
+  <script defer src="/ui.js?v={{ ui_version }}"></script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased overflow-x-clip">
 {% raw %}
@@ -59,12 +66,12 @@
 </svg></span>
           <span ref="wordmark" v-show="!wordmarkHidden" class="ps-wordmark !text-white leading-none whitespace-nowrap" :class="wordmarkSmall ? 'is-small' : ''">ProofSource</span>
         </a>
-        <nav class="hidden md:flex items-stretch gap-5 self-stretch" :aria-label="t('contests')">
+        <nav ref="headerNav" class="hidden md:flex items-stretch gap-5 self-stretch whitespace-nowrap" :aria-label="t('contests')">
           <a href="/" @click.prevent="guardLeave(goHome)" class="ps-nav-link flex items-center" :class="view === 'home' ? 'is-active' : ''">{{ t('contests') }}</a>
-          <a v-if="loggedIn" href="/" @click.prevent="guardLeave(openCreateContest)" class="ps-nav-link flex items-center" :class="view === 'create' ? 'is-active' : ''">{{ t('newContest') }}</a>
-          <a v-if="loggedIn" href="/" @click.prevent="guardLeave(openCreateCentral)" class="ps-nav-link flex items-center" :class="view === 'central_form' ? 'is-active' : ''">{{ t('newCentral') }}</a>
-          <a v-if="isSuperAdmin" href="/" @click.prevent="guardLeave(openToolAdmins)" class="ps-nav-link flex items-center" :class="view === 'tooladmins' ? 'is-active' : ''">{{ t('toolSettings') }}</a>
-          <a v-if="isSuperAdmin" href="/" @click.prevent="guardLeave(openTrash)" class="ps-nav-link flex items-center" :class="view === 'trash' ? 'is-active' : ''">{{ t('trash') }}</a>
+          <a v-if="loggedIn && navFold < 2" href="/" @click.prevent="guardLeave(openCreateContest)" class="ps-nav-link flex items-center" :class="view === 'create' ? 'is-active' : ''">{{ t('newContest') }}</a>
+          <a v-if="loggedIn && navFold < 2" href="/" @click.prevent="guardLeave(openCreateCentral)" class="ps-nav-link flex items-center" :class="view === 'central_form' ? 'is-active' : ''">{{ t('newCentral') }}</a>
+          <a v-if="isSuperAdmin && navFold < 1" href="/" @click.prevent="guardLeave(openToolAdmins)" class="ps-nav-link flex items-center" :class="view === 'tooladmins' ? 'is-active' : ''">{{ t('toolSettings') }}</a>
+          <a v-if="isSuperAdmin && navFold < 1" href="/" @click.prevent="guardLeave(openTrash)" class="ps-nav-link flex items-center" :class="view === 'trash' ? 'is-active' : ''">{{ t('trash') }}</a>
         </nav>
       </div>
 
@@ -129,9 +136,14 @@
           </button>
           <div v-if="userMenuOpen" @click.stop class="absolute right-0 top-full mt-1.5 min-w-[11rem] max-w-[80vw] ps-card shadow-xl py-1 text-sm text-slate-800 dark:text-slate-100 z-40">
             <div class="px-3 py-2 text-xs text-slate-500 dark:text-slate-400 break-words border-b border-slate-200 dark:border-slate-800">{{ currentUser }}</div>
+            <!-- links that did not fit in the header (see fitUserMenu) -->
+            <template v-if="navFold > 1">
+              <button @click="userMenuOpen = false; guardLeave(openCreateContest)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="view === 'create' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('newContest') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openCreateCentral)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="view === 'central_form' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('newCentral') }}</button>
+            </template>
             <template v-if="isSuperAdmin">
-              <button @click="userMenuOpen = false; guardLeave(openToolAdmins)" class="md:hidden w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="view === 'tooladmins' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('toolSettings') }}</button>
-              <button @click="userMenuOpen = false; guardLeave(openTrash)" class="md:hidden w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="view === 'trash' ? 'font-bold text-ws-dark dark:text-ws-nature' : ''">{{ t('trash') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openToolAdmins)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'tooladmins' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('toolSettings') }}</button>
+              <button @click="userMenuOpen = false; guardLeave(openTrash)" class="w-full text-left px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'trash' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('trash') }}</button>
             </template>
             <button @click="userMenuOpen = false; logoutOAuth()" class="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
@@ -858,7 +870,7 @@
         </template>
         <div v-else class="ps-stat"><div class="ps-stat-l">{{ t('totalBookPages') }}</div><div class="ps-stat-v">{{ fmtNum(active.stats.total_book_pages) }}</div></div>
         <div v-if="active.contest.validation_enabled" class="ps-stat is-validated"><div class="ps-stat-l">{{ t('validated') }}</div><div class="ps-stat-v text-violet-600 dark:text-violet-400">{{ fmtNum(active.stats.validated_pages || 0) }}</div></div>
-        <button v-if="active.stats.reverted_pages" @click="contestSubTab = 'reverted'" class="ps-stat text-left hover:!border-slate-400" :title="t('revertedHelp')"><div class="ps-stat-l">{{ t('revertedPages') }}</div><div class="ps-stat-v text-slate-500">{{ fmtNum(active.stats.reverted_pages) }}</div></button>
+        <button v-if="active.stats.reverted_pages" @click="contestSubTab = 'reverted'" class="ps-stat text-left hover:!border-slate-400" :title="t('revertedHelp')"><div class="ps-stat-l">{{ active.contest.review_enabled ? t('autoRejected') : t('revertedPages') }}</div><div class="ps-stat-v text-slate-500">{{ fmtNum(active.stats.reverted_pages) }}</div></button>
       </div>
 
       <div v-if="announcementHtml" class="ps-announce ps-callout is-info text-slate-800 dark:text-slate-200 break-words flex gap-2">
@@ -899,7 +911,7 @@
             {{ t('resultsAndStats') }}
           </button>
           <button v-if="active.reverted && active.reverted.length" role="tab" :aria-selected="contestSubTab === 'reverted'" @click="contestSubTab = 'reverted'" :class="contestSubTab === 'reverted' ? 'ps-tab is-active' : 'ps-tab'">
-            {{ t('revertedPages') }}<span class="ps-count">{{ fmtNum(active.stats.reverted_pages) }}</span>
+            {{ active.contest.review_enabled ? t('autoRejected') : t('revertedPages') }}<span class="ps-count">{{ fmtNum(active.stats.reverted_pages) }}</span>
           </button>
           <button v-if="active.held && active.held.length" role="tab" :aria-selected="contestSubTab === 'held'" @click="contestSubTab = 'held'" :class="contestSubTab === 'held' ? 'ps-tab is-active' : 'ps-tab'">
             {{ t('heldPages') }}<span v-if="active.held_waiting" class="ps-count">{{ fmtNum(active.held_waiting) }}</span>
@@ -971,7 +983,7 @@
               <th class="w-pts">{{ t('points') }}</th>
             </tr></thead>
             <tbody>
-              <tr v-for="{ r, i } in lbRows" :key="r.username" :class="{ 'is-me': isMe(r.username) }">
+              <tr v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols]" :class="{ 'is-me': isMe(r.username) }">
                 <td class="w-rank"><span class="ps-lbm-rank ps-serif tabular-nums" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span></td>
                 <td class="w-name"><button type="button" @click="openUserPages(r.username)" class="ps-lbm-name" :title="r.username">{{ r.username }}</button></td>
                 <td v-for="c in lbTableCols" :key="c.key" :class="r[c.key] ? 'is-' + c.key : 'is-zero'">{{ fmtNum(r[c.key]) }}</td>
@@ -981,7 +993,7 @@
           </table>
 
           <ol v-else-if="lbDesign === 'compact'">
-            <li v-for="{ r, i } in lbRows" :key="r.username">
+            <li v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols]">
               <details :class="{ 'is-me': isMe(r.username) }">
                 <summary class="ps-lbm-row">
                 <span class="ps-lbm-rank ps-serif tabular-nums" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span>
@@ -998,7 +1010,7 @@
           </ol>
 
           <ol v-else>
-            <li v-for="{ r, i } in lbRows" :key="r.username">
+            <li v-for="{ r, i } in lbRows" :key="r.username" v-memo="[r, i, lang, i18nRev, currentUser, lbDesign, lbCols, lbTableCols, lbMax, lbMaxPoints, lbGrid]">
               <button type="button" @click="openUserPages(r.username)" class="ps-lbm-row" :class="{ 'is-me': isMe(r.username) }">
                 <span v-if="lbDesign === 'race'" class="ps-lbm-fill" :style="{ width: (100 * r.points / lbMaxPoints) + '%' }" aria-hidden="true"></span>
                 <span class="ps-lbm-rank ps-serif tabular-nums" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span>
@@ -1029,7 +1041,7 @@
                   <th class="text-right">{{ t('rejected') }}</th>
                 </template>
                 <th v-if="active.contest.validation_enabled" class="text-right">{{ t('validated') }}</th>
-                <th v-if="hasReverted" class="text-right" :title="t('revertedHelp')">{{ t('reverted') }}</th>
+                <th v-if="hasReverted" class="text-right" :title="t('revertedHelp')">{{ statusLabel('reverted') }}</th>
                 <th class="text-right">{{ t('points') }}</th>
               </tr>
             </thead>
@@ -1037,7 +1049,7 @@
               <tr v-if="active.leaderboard.length === 0">
                 <td colspan="10" class="py-8 text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td>
               </tr>
-              <tr v-for="(r, idx) in active.leaderboard.slice(0, leaderboardLimit)" :key="r.username" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+              <tr v-for="(r, idx) in active.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, idx, lang, i18nRev, active.contest.review_enabled, active.contest.validation_enabled, hasReverted]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                 <td data-label="" class="ps-c-rank py-2.5 sm:py-1.5 px-4"><span class="ps-serif tabular-nums inline-flex items-center justify-center w-7 h-7 sm:w-6 sm:h-6 rounded-full text-sm sm:text-[0.8125rem]" :class="rankClass(idx)">{{ fmtNum(idx + 1) }}</span></td>
                 <td data-label="" class="ps-c-name py-2.5 sm:py-1.5 px-4">
                   <button @click="openUserPages(r.username)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline text-left">
@@ -1052,7 +1064,7 @@
                   <td :data-label="t('rejected')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(r.rejected) }}</td>
                 </template>
                 <td :data-label="t('validated')" v-if="active.contest.validation_enabled" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.validated ? 'text-violet-600 dark:text-violet-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.validated || 0) }}</td>
-                <td :data-label="t('reverted')" v-if="hasReverted" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.reverted ? 'text-slate-600 dark:text-slate-300' : 'ps-zero'">{{ fmtNum(r.reverted || 0) }}</td>
+                <td :data-label="statusLabel('reverted')" v-if="hasReverted" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-right tabular-nums text-[0.8125rem]" :class="r.reverted ? 'text-slate-600 dark:text-slate-300' : 'ps-zero'">{{ fmtNum(r.reverted || 0) }}</td>
                 <td data-label="" class="ps-c-points py-2.5 sm:py-1.5 px-4 text-right tabular-nums font-bold">{{ fmtNum(r.points) }}</td>
               </tr>
             </tbody>
@@ -1159,7 +1171,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-              <tr v-for="r in active.reverted" :key="r.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <tr v-for="r in active.reverted" :key="r.id" v-memo="[r, lang, i18nRev, active.contest.wiki_domain]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                 <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(r.page_title)" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="r.page_title">{{ r.page_title }}</a></td>
                 <td :data-label="t('user')" class="py-2.5 px-4"><button @click="openUserPages(r.proofreader)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ r.proofreader }}</button></td>
                 <td :data-label="t('wasStatus')" class="py-2.5 px-4"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(r.reverted_from)">{{ statusLabel(r.reverted_from) }}</span></td>
@@ -1410,7 +1422,7 @@
           </tr></thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
             <tr v-if="!central.leaderboard.length"><td colspan="6" class="!py-8 !text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td></tr>
-            <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+            <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" v-memo="[r, i, lang, i18nRev, central.central.review_enabled, central.central.validation_enabled]" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
               <td><span class="ps-serif tabular-nums inline-flex items-center justify-center w-6 h-6 rounded-full text-[0.8125rem]" :class="rankClass(i)">{{ fmtNum(i + 1) }}</span></td>
               <td class="font-semibold">{{ nameSplit(r.username)[0] }}<span class="whitespace-nowrap">{{ nameSplit(r.username)[1] }}<span v-for="dom in Object.keys(r.projects || {})" :key="dom" class="ps-code-tag">{{ projectShort(dom) }}</span></span></td>
               <td>{{ fmtNum(r.submitted) }}</td>
@@ -1442,7 +1454,7 @@
             <div><div class="text-[0.6875rem] text-slate-500">{{ t('points') }}</div><div class="font-bold tabular-nums">{{ fmtNum(p.points) }}</div></div>
           </div>
           <div v-if="p.reverted" class="mt-2 flex flex-wrap gap-1.5 text-[0.6875rem]">
-            <span v-if="p.reverted" class="ps-chip !text-[0.6875rem]">{{ t('reverted') }}: {{ fmtNum(p.reverted) }}</span>
+            <span v-if="p.reverted" class="ps-chip !text-[0.6875rem]">{{ p.review_enabled ? t('autoRejected') : t('reverted') }}: {{ fmtNum(p.reverted) }}</span>
           </div>
           <div v-if="p.books === 0 && p.is_admin" class="mt-3 text-[0.6875rem] text-amber-700 dark:text-amber-300">{{ t('addBooksHint') }}</div>
         </a>
@@ -1626,7 +1638,7 @@
             <option value="all">{{ t('all') }}</option><option value="accepted">{{ upages.review_enabled ? t('accepted') : t('proofread') }}</option>
             <option v-if="upages.show_validation" value="validated">{{ t('validated') }}</option>
             <template v-if="upages.review_enabled"><option value="pending_review">{{ t('pending') }}</option><option value="needs_fix">{{ t('needsFix') }}</option><option value="rejected">{{ t('rejected') }}</option></template>
-            <option value="reverted">{{ t('reverted') }}</option>
+            <option value="reverted">{{ statusLabel('reverted') }}</option>
           </select>
         </div>
         <div class="overflow-x-auto"><table class="ps-stack ps-up w-full min-w-[520px] text-left text-xs">
@@ -2300,7 +2312,7 @@ const NUMSYS = { bn: 'beng', as: 'beng', mr: 'deva', sa: 'deva', fa: 'arabext' }
 const DIGITS = { beng: '০১২৩৪৫৬৭৮৯', deva: '०१२३४५६७८९', arabext: '۰۱۲۳۴۵۶۷۸۹' };
 const INTL_LOCALE = { sa: 'hi', zh: 'zh', en: 'en-US', bn: 'bn-BD' };            // Sanskrit has no browser locale data of its own
 const _nf = {};
-const I18N = window.PS_I18N;   // the strings live in translations/<lang>.json and are injected by the server (see render_spa)
+const I18N = window.PS_I18N;   // the strings live in translations/<lang>.json and arrive as /i18n/<lang>.js (see render_spa)
 
 const MONTHS = {
   en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
@@ -2409,6 +2421,7 @@ function linkFieldNames(root) {
 let LABEL_SEQ = 0;
 
 createApp({
+  template: window.PS_TEMPLATE,
   components: { WikiPicker },
   data() {
     return {
@@ -2417,7 +2430,7 @@ createApp({
       darkMode: document.documentElement.classList.contains('dark'), csrfToken: (window.PS_INITIAL || {}).csrf_token || '',
       view: 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, syncing: false,
       notice: '', noticeType: 'info', noticeTimer: null,
-      loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
+      loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuCompact: false, userMenuIcon: false, navFold: 0, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
       textSize: document.documentElement.getAttribute('data-ps-size') || 'm', textSizes: TEXT_SIZES, sizeMenuOpen: false,
       contests: [], centrals: [], deleteRequests: [], showAllJuries: false, cfgPreview: { open: false }, dateRowMode: 'full', syncMode: 'label', juryFit: 99, juryMeasuring: false, descOpen: false, centralDescOpen: false, contestsError: false, centralWikiCode: '', contestsLoaded: false, homeSearch: '', homeProject: safeLoad('ps_home_project') || '', homeProjectPinned: !!safeLoad('ps_home_project'),
       expanded: {}, central: null, centralTab: 'leaderboard', cform: {}, upages: null, loadingBar: 0,
@@ -2569,7 +2582,8 @@ createApp({
       const rows = this.active ? this.active.leaderboard : [], c = this.active ? this.active.contest : {};
       const any = k => rows.some(r => r[k]);
       return LB_COLS.filter(x => x.key === 'submitted' || (x.key === 'validated' ? c.validation_enabled
-        : x.key === 'reverted' ? any('reverted') : c.review_enabled && (x.key === 'accepted' || x.key === 'pending' || any(x.key))));
+        : x.key === 'reverted' ? any('reverted') : c.review_enabled && (x.key === 'accepted' || x.key === 'pending' || any(x.key))))
+        .map(x => x.key !== 'reverted' ? x : c.review_enabled ? { ...x, label: 'autoRejected' } : { ...x, icon: LB_COLS.find(y => y.key === 'rejected').icon });
     },
     lbBarCols() {
       const review = this.active && this.active.contest.review_enabled;
@@ -2740,19 +2754,24 @@ createApp({
     },
     /* The header must always show the "ProofSource" wordmark.
      * Phones: a logged-in user is a plain icon (name and Logout in its dropdown). Wider screens: name + Logout, then
-     * name + dropdown, then the icon, whichever fits. Measured, and only ONE measurement runs at a time: resize and
+     * name + dropdown, then the tool admins' links move into that dropdown, then the icon, then the "new …" links
+     * move too, whichever fits. Measured, and only ONE measurement runs at a time: resize and
      * font events arrive together on real phones, and an older run must never overwrite a newer one. */
     async fitUserMenu() {
       const seq = this._fitSeq = (this._fitSeq || 0) + 1;
       const stale = () => seq !== this._fitSeq;
       this.userMenuOpen = false;
-      this.wordmarkHidden = false; this.wordmarkSmall = false;
+      this.wordmarkHidden = false; this.wordmarkSmall = false; this.navFold = 0;
       if (!this.loggedIn) { this.userMenuCompact = false; this.userMenuIcon = false; }
       else if (window.innerWidth < 640) { this.userMenuCompact = true; this.userMenuIcon = true; }
       else if (this.isSuperAdmin && window.innerWidth < 768) { this.userMenuCompact = true; this.userMenuIcon = false; }   // tool admins: Tool admins and Trash live in the dropdown
       else { this.userMenuCompact = false; this.userMenuIcon = false; }
       await this.$nextTick();
       if (stale()) return;
+      const touches = (start, end, gap) => {      // in right-to-left languages the header is mirrored
+        const a = start.getBoundingClientRect(), b = end.getBoundingClientRect();
+        return document.documentElement.dir === 'rtl' ? a.left - gap < b.right : a.right + gap > b.left;
+      };
       const crowded = () => {
         const row = this.$refs.headerRow, box = this.$refs.userBox, mark = this.$refs.wordmark, right = this.$refs.headerRight;
         if (!row) return false;
@@ -2762,11 +2781,16 @@ createApp({
           const nm = box.querySelector('span.truncate');                    // a name cut with "…" counts as crowded
           if (nm && nm.scrollWidth > nm.clientWidth + 1) return true;
         }
-        return !!(mark && mark.offsetParent && right) && mark.getBoundingClientRect().right + 4 > right.getBoundingClientRect().left;
+        const nav = this.$refs.headerNav, last = nav && nav.offsetParent && nav.lastElementChild;
+        if (last && right && touches(last, right, 8)) return true;     // links under the buttons
+        return !!(mark && mark.offsetParent && right) && touches(mark, right, 4);
       };
       if (this.loggedIn && window.innerWidth >= 640 && crowded()) {
         this.userMenuCompact = true; await this.$nextTick(); if (stale()) return;
+        const nav = window.innerWidth >= 768;
+        if (nav && this.isSuperAdmin && crowded()) { this.navFold = 1; await this.$nextTick(); if (stale()) return; }
         if (crowded()) { this.userMenuIcon = true; await this.$nextTick(); if (stale()) return; }
+        if (nav && crowded()) { this.navFold = 2; await this.$nextTick(); if (stale()) return; }
       }
       if (crowded()) { this.wordmarkSmall = true; await this.$nextTick(); if (stale()) return; }   // very large text: smaller name and buttons
       if (crowded()) this.wordmarkHidden = true;                            // last resort on extremely narrow screens
@@ -3012,6 +3036,12 @@ createApp({
       if (init.method !== 'GET' && init.method !== 'HEAD') init.headers['X-CSRF-Token'] = this.csrfToken;
       if (opts.json !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.json); }
       if (opts.raw !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = opts.raw; }
+      const first = window.PS_FIRST;
+      if (first && init.method === 'GET' && first.url === url) {       // asked for by the page itself while it was loading
+        window.PS_FIRST = null;
+        const a = await first.answer;
+        if (a) return { ok: a.ok && a.data.success !== false, status: a.status, data: a.data };
+      }
       try {
         const res = await fetch(url, init);
         let data = {};
@@ -3041,8 +3071,12 @@ createApp({
     },
     async initRoute() {
       const init = window.PS_INITIAL || {};
-      this.loadWikis();
-      await this.loadSession();
+      const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      if (init.session && !(nav && nav.type === 'back_forward')) this.applySession(init.session);
+      else { window.PS_FIRST = null; await this.loadSession(); }       // a page brought back by Back may name an old session
+      try { await this.firstScreen(init); } finally { this.loadWikis(); }
+    },
+    async firstScreen(init) {
       if (init.contest_id) {
         if (init.subview === 'me' || init.subview === 'user') {
           await this.openContest(init.contest_id, false, true, false);
@@ -3193,7 +3227,7 @@ createApp({
     },
     statusLabel(st) {
       return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('rejected'),
-               reverted: this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
+               reverted: this.active && this.active.contest.review_enabled ? this.t('autoRejected') : this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
     },
     toggleTheme() { this.darkMode = !this.darkMode; safeStore('ws_theme', this.darkMode ? 'dark' : 'light'); this.applyTheme(); },
     setTextSize(id) {
@@ -3203,12 +3237,15 @@ createApp({
       this.$nextTick(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); });
       this.$nextTick(() => { this.fitUserMenu(); this.fitJuries(); this.fitLb(); });
     },
+    /* the list changes a few times a year: the browser's copy is good for a day */
     async loadWikis() {
+      const age = Date.now() - Number(safeLoad('ps_wikis_at') || 0);
+      if (age >= 0 && age < 86400000 && safeLoad('ps_wikis')) return;
       const r = await this.api('/api/wikis');
       const list = r.data && r.data.wikis;
       if (!Array.isArray(list) || !list.length) return;
       this.wikiProjects = list.filter(w => w && WIKI_DOMAIN_RE.test(w.domain) && typeof w.label === 'string');
-      if (r.data.live) safeStore('ps_wikis', JSON.stringify(this.wikiProjects));
+      if (r.data.live) { safeStore('ps_wikis', JSON.stringify(this.wikiProjects)); safeStore('ps_wikis_at', String(Date.now())); }
     },
     wikiDomainOk(d) { return WIKI_DOMAIN_RE.test(d || ''); },
     applyTheme() {
@@ -3239,9 +3276,9 @@ createApp({
 
     // ---------- session / lists ----------
     async loadSession() {
-      const r = await this.api('/api/session');
-      this.loggedIn = !!r.data.logged_in; this.currentUser = r.data.current_user || null; this.isSuperAdmin = !!r.data.is_super_admin;
+      this.applySession((await this.api('/api/session')).data);
     },
+    applySession(s) { this.loggedIn = !!s.logged_in; this.currentUser = s.current_user || null; this.isSuperAdmin = !!s.is_super_admin; },
     async logoutOAuth() {
       await this.api('/logout', { method: 'POST' });
       try {   // cached contest data may include admin-only fields of the previous user

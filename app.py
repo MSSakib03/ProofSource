@@ -1,6 +1,7 @@
 import os
 import re
 import csv
+import gzip
 import io
 import json
 import base64
@@ -10,6 +11,7 @@ import bisect
 import random
 import secrets
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from urllib.parse import urlencode, quote, urlsplit
 import requests
@@ -1290,6 +1292,34 @@ def _accepted_expr(contest):
     return ContestPage.review_status.in_(['accepted', 'pending_review'])
 
 
+def _side_by_side(jobs: list):
+    """Runs lookups that only fill a cache (wiki API calls) at the same time instead of one after another.
+    Failures are ignored here: the normal code asks again and handles them."""
+    if len(jobs) < 2:
+        return
+
+    def quiet(job):
+        try:
+            job()
+        except Exception:
+            pass
+    with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as pool:
+        list(pool.map(quiet, jobs))
+
+
+def _warm_bot_flags(contests: list):
+    """A central leaderboard needs "is this validator a bot?" from every project's wiki."""
+    by_id = {c.id: c.wiki_domain for c in contests if c.validate_points and c.validate_points > 0}
+    names = {}
+    if by_id:
+        for cid, v in (db.session.query(ContestPage.contest_id, ContestPage.validator)
+                       .filter(ContestPage.contest_id.in_(list(by_id)), ContestPage.wiki_level == 4,
+                               ContestPage.validator.isnot(None)).distinct().all()):
+            names.setdefault(by_id[cid], set()).add(v)
+    _side_by_side([lambda d=d, n=n: identify_bot_users(d, sorted(n)) for d, n in names.items()
+                   if wiki_engine.bot_flags_missing(d, n)])
+
+
 def book_stats_map(contest_id: int) -> dict:
     rows = (db.session.query(ContestPage.book_id, ContestPage.review_status, func.count(ContestPage.id))
             .filter(ContestPage.contest_id == contest_id)
@@ -1517,17 +1547,66 @@ def db_config_warnings():
 _ASSET_VERSIONS = {}
 
 
-def asset_url(path: str) -> str:
-    """/static URL with a content hash, so browsers never keep a stale CSS/JS after a deploy."""
+def asset_version(path: str) -> str:
     v = _ASSET_VERSIONS.get(path)
     if v is None:
         try:
             with open(os.path.join(app.static_folder, path), "rb") as f:
                 v = hashlib.sha256(f.read()).hexdigest()[:10]
         except OSError:
-            v = "0"
+            return "0"      # not remembered: only existing files get an entry
         _ASSET_VERSIONS[path] = v
-    return f"/static/{path}?v={v}"
+    return v
+
+
+def asset_url(path: str) -> str:
+    """/static URL with a content hash, so browsers never keep a stale CSS/JS after a deploy."""
+    return f"/static/{path}?v={asset_version(path)}"
+
+
+CACHE_FOREVER = "public, max-age=31536000, immutable"
+GZIP_TYPES = ("text/html", "text/css", "text/javascript", "application/javascript", "application/json", "image/svg+xml")
+_GZIPPED = {}     # (static path, version) -> compressed bytes; a handful of files, compressed once per worker
+
+
+@app.after_request
+def speed_headers(resp):
+    """Browser caching for versioned files, and compression. Toolforge's proxy compresses CSS, JS and JSON
+    but not HTML; the files are compressed here once, at the best level."""
+    name = (request.view_args or {}).get("filename", "") if request.endpoint == "static" else ""
+    if name and resp.status_code in (200, 304):
+        # a file whose URL carries its own hash never changes; the fonts are named by family and weight
+        # and are never edited in place (a new font gets a new file name)
+        if name.startswith("fonts/") or (request.args.get("v") and request.args.get("v") == asset_version(name)):
+            resp.headers["Cache-Control"] = CACHE_FOREVER
+    if (resp.status_code != 200 or request.method == "HEAD" or resp.mimetype not in GZIP_TYPES
+            or resp.headers.get("Content-Encoding") or resp.headers.get("Content-Disposition", "").startswith("attachment")
+            or request.headers.get("Range")):
+        return resp
+    resp.vary.add("Accept-Encoding")
+    if not request.accept_encodings["gzip"]:
+        return resp
+    if name:
+        key = (name, asset_version(name))
+        body = _GZIPPED.get(key)
+        if body is None:
+            resp.direct_passthrough = False
+            body = _GZIPPED[key] = gzip.compress(resp.get_data(), 9, mtime=0)
+        resp.direct_passthrough = False
+        resp.headers.pop("Accept-Ranges", None)
+    elif resp.is_streamed or resp.direct_passthrough:
+        return resp
+    else:
+        raw = resp.get_data()
+        if len(raw) < 1000:
+            return resp
+        body = gzip.compress(raw, 5, mtime=0)
+    resp.set_data(body)
+    resp.headers["Content-Encoding"] = "gzip"
+    etag, _weak = resp.get_etag()
+    if etag:
+        resp.set_etag(etag, weak=True)
+    return resp
 
 
 @app.context_processor
@@ -1549,23 +1628,78 @@ def i18n_file(code):
     if table is None:
         abort(404)
     resp = jsonify(table)
-    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") == TRANSLATIONS_VERSION else "public, max-age=300"
+    resp.headers["Cache-Control"] = CACHE_FOREVER if request.args.get("v") == TRANSLATIONS_VERSION else "public, max-age=300"
     return resp
+
+
+@app.route("/i18n/<code>.js")
+def i18n_script(code):
+    """The same strings as a script: the page loads English and the visitor's language this way, so they are
+    downloaded once and then come from the browser's cache instead of travelling inside every page."""
+    table = TRANSLATIONS.get(code)
+    if table is None:
+        abort(404)
+    return _versioned_js(f"(window.PS_I18N = window.PS_I18N || {{}})[{json.dumps(code)}] = "
+                         f"{json.dumps(table, ensure_ascii=False)};\n", TRANSLATIONS_VERSION)
+
+
+def _versioned_js(source: str, version: str):
+    resp = Response(source, mimetype="text/javascript")
+    resp.headers["Cache-Control"] = CACHE_FOREVER if request.args.get("v") == version else "no-cache"
+    return resp
+
+
+def _split_page(source: str):
+    """templates/index.html is the one source of the UI. It is served in two parts: a small page (head and an
+    empty #app) and /ui.js (the Vue template and the code), which the browser keeps until it changes."""
+    before, rest = source.split('<div id="app"', 1)
+    attrs, rest = rest.split(">", 1)
+    markup, rest = rest.split('{% endraw %}<script nonce="{{ csp_nonce() }}">{% raw %}', 1)
+    code, after = rest.split("</script>", 1)
+    markup, tail = markup.rsplit("</div>", 1)
+    if tail.strip():
+        raise RuntimeError("templates/index.html: #app must be the last element before the script")
+    script = "window.PS_TEMPLATE = " + json.dumps(markup, ensure_ascii=False) + ";\n" + code
+    return before + '<div id="app"' + attrs + "></div>\n" + after, script
+
+
+with open(os.path.join(app.root_path, "templates", "index.html"), encoding="utf-8") as _f:
+    _PAGE_SOURCE, UI_SCRIPT = _split_page(_f.read())
+UI_VERSION = hashlib.sha256(UI_SCRIPT.encode("utf-8")).hexdigest()[:10]
+_PAGE = []      # the compiled page, once per worker
+
+
+@app.route("/ui.js")
+def ui_script():
+    return _versioned_js(UI_SCRIPT, UI_VERSION)
+
+
+def session_info() -> dict:
+    user = get_current_user()
+    return {"logged_in": bool(user), "current_user": user, "is_super_admin": is_super_admin(user),
+            "csrf_token": security.csrf_token()}
 
 
 def render_spa(init: dict):
     init = dict(init)
     init["languages"] = i18n_tools.available_languages(TRANSLATIONS)
     init["i18n_version"] = TRANSLATIONS_VERSION
-    # the page carries English plus the visitor's own language (remembered in a cookie); the rest is fetched on demand
+    # the page loads English plus the visitor's own language (remembered in a cookie); the rest is fetched on demand
     pick = request.cookies.get("ws_lang", "")
-    tables = {"en": TRANSLATIONS["en"]}
-    if pick in TRANSLATIONS and pick != "en":
-        tables[pick] = TRANSLATIONS[pick]
-    init["csrf_token"] = security.csrf_token()
+    langs = ["en"] + ([pick] if pick in TRANSLATIONS and pick != "en" else [])
+    init["session"] = session_info()        # saves the page a request to /api/session
+    init["csrf_token"] = init["session"]["csrf_token"]
+    # what the first screen needs; the page asks for it at once, while the scripts are still loading
+    init["first_data"] = (f"/api/contests/{init['contest_id']}" if init.get("contest_id")
+                          else "/api/central/" + quote(init["hub_slug"], safe="") if init.get("hub_slug") else "/api/contests")
     # phone leaderboard as cards (default) or the old scrolling table: PROOFSOURCE_PHONE_LEADERBOARD=table
     init["phone_leaderboard"] = os.environ.get("PROOFSOURCE_PHONE_LEADERBOARD", "cards").strip().lower() != "table"
-    return render_template("index.html", initial=init, i18n=tables)
+    if not _PAGE:
+        _PAGE.append(app.jinja_env.from_string(_PAGE_SOURCE))
+    resp = Response(render_template(_PAGE[0], initial=init, i18n_langs=langs, i18n_version=TRANSLATIONS_VERSION,
+                                    ui_version=UI_VERSION), mimetype="text/html")
+    resp.headers["Cache-Control"] = "private, no-cache"     # it names the signed-in user and the current file versions
+    return resp
 
 
 def initial_route_data(lang=None, slug=None, hub_slug=None):
@@ -1721,13 +1855,7 @@ def oauth_logout():
 
 @app.route("/api/session", methods=["GET"])
 def api_session():
-    user = get_current_user()
-    return jsonify({
-        "logged_in": bool(user),
-        "current_user": user,
-        "is_super_admin": is_super_admin(user),
-        "csrf_token": security.csrf_token(),
-    })
+    return jsonify(session_info())
 
 
 @app.route("/api/wikis", methods=["GET"])
@@ -1809,6 +1937,9 @@ def api_list_contests():
             excl = len([p for p in parse_excluded_pages_spec(b_excl) if 1 <= p <= b_total])
             page_totals[b_cid] = page_totals.get(b_cid, 0) + max(0, b_total - excl)
 
+    if current_user:       # may they approve? asks each wiki once an hour or so: all wikis at the same time
+        _side_by_side([lambda d=d: is_user_wiki_admin(d, current_user) for d in
+                       {c.wiki_domain for c in contests if c.approval_status in ('rejected', 'pending')}])
     result = []
     for c in contests:
         is_adm = is_contest_admin(c, current_user)
@@ -4116,6 +4247,7 @@ def api_get_central(slug):
     combined, projects, daily = {}, [], {}
     totals = {"listed": 0, "accepted": 0, "books": 0, "pending": 0, "reviewed": 0}
     any_review = False
+    _warm_bot_flags(h.contests)
     for c in sorted(h.contests, key=lambda x: x.wiki_domain):
         board = compute_contest_leaderboard(c)
         bstats = book_stats_map(c.id)

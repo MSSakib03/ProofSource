@@ -54,7 +54,7 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 | ✅ **Review workflow** | Accept, Needs fix or Reject, with notes, quick feedback chips and optional bonus points. |
 | ⚖️ **Fair review distribution** | Open for all reviewers, or pages split equally among them in book order. |
 | 📝 **Three ways to submit** | Automatic, semi-automatic (participants enrol) or manual (participants pick and submit their pages). |
-| ↩️ **Nothing silently disappears** | A page set back to *Not proofread* stays on record as *Reverted* with 0 points. |
+| ↩️ **Nothing silently disappears** | A page set back to *Not proofread* stays on record as *Rejected* with 0 points. |
 | 📦 **Bulk review** | Select many pages (Shift+click) and accept or reject them at once. |
 | 🌐 **Central contests** | Several wikis under one control panel and a combined leaderboard. |
 | 📚 **Flexible books** | Per-book points, excluded pages (`1-5, 12`) and per-book time windows. |
@@ -137,11 +137,11 @@ If a reviewer or the proofreader reopened it and the next person only flips the 
 
 A revision without a quality tag (broken page markup) does not change the page's status.
 
-**Reverted pages.** Once a page is in the contest it is never silently removed. If it later stops qualifying — for example someone sets it back to *Not proofread* on the wiki — it stays on record as **Reverted** with **0 points**, it is not sent for review, and the change is written to the activity log. You can see reverted pages in the **Reverted pages** tab, on the leaderboard and on everyone's page list. If the page is proofread again, it returns to the review queue automatically.
+**Rejected pages.** Once a page is in the contest it is never silently removed. If it later stops qualifying — for example someone sets it back to *Not proofread* on the wiki — it stays on record as **Rejected** with **0 points** (in contests with review it is called **Rejected automatically**, so it is not mistaken for a reviewer's rejection), it is not sent for review, and the change is written to the activity log. You can see these pages in their own tab, on the leaderboard and on everyone's page list. If the page is proofread again, it returns to the review queue automatically.
 
 **Points:** in contests *with review*, points are added when a page is **accepted**. In contests *without review*, every eligible page counts directly. Validation earns points only if the contest gives validation points. Validation points are automatic: validated pages are never listed for review, and validating a page that was proofread *before* the contest still counts (the first Proofread → Validated change must happen inside the contest, by someone other than the proofreader). Example: 3 points per proofread and 1 per validation, 5 proofread + 3 validated = 18 points.
 
-**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Reverted** when any page was reverted). The CSV and wikitable exports use the same columns.
+**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). The CSV and wikitable exports use the same columns.
 
 ---
 
@@ -214,7 +214,7 @@ If you are an administrator of that Wikisource, the contest is active immediatel
 - **New contest:** the tabs are walked through with **Next**; only the last tab (**Books**) has **Save configuration**.
 - **Existing contest:** edits made on one tab are kept when you switch tabs or save a book; a dot marks tabs with unsaved edits, and the confirmation lists only what changed.
 - **Required fields** are marked with a red `*`: contest name, Wikisource project, start and end time (central: also at least one project).
-- **Once the contest has started** its start time, link slug and Wikisource project are fixed; the end time can still move, earlier or later, also into the past or after the contest has ended. Pages and points then follow the new dates at the next sync: pages proofread after a new, earlier end stop counting and are listed as *Reverted — outside the contest dates*; when the end moves later again, they come back with the review they had. Extending an ended contest counts the pages proofread since. Risky changes to a running contest (points, excluded users, review mode, submission mode) show a ⚠ explanation in the confirmation. A book's own dates must stay inside the contest's dates (if the contest end moves before a book's own end, the contest end applies).
+- **Once the contest has started** its start time, link slug and Wikisource project are fixed; the end time can still move, earlier or later, also into the past or after the contest has ended. Pages and points then follow the new dates at the next sync: pages proofread after a new, earlier end stop counting and are listed as *Rejected — outside the contest dates*; when the end moves later again, they come back with the review they had. Extending an ended contest counts the pages proofread since. Risky changes to a running contest (points, excluded users, review mode, submission mode) show a ⚠ explanation in the confirmation. A book's own dates must stay inside the contest's dates (if the contest end moves before a book's own end, the contest end applies).
 - Every setting can be changed later, and each change is recorded in the **Activity Log**.
 - The configuration page has tabs: **General**, **Rules & points**, **Review**, **Books** and **Backup**. The first three are saved together with **Save configuration**.
 - **Books:** every book is one row; **Edit** opens it to set custom points, excluded pages and a book-specific time window, then press **Save book**. Books are saved one at a time, not with **Save configuration**.
