@@ -18,7 +18,7 @@ APP_SOURCE = os.path.join(HERE, "app.py")
 REFERENCE = "en"
 
 # Keys the template builds at run time ("err_" + code, "act_" + action, ...): their prefixes.
-DYNAMIC_PREFIXES = ("err_", "act_", "mode_", "cfg_", "pol_", "pv_", "revert_", "warn_", "lvl")
+DYNAMIC_PREFIXES = ("err_", "lbd_", "act_", "mode_", "cfg_", "pol_", "pv_", "revert_", "warn_", "lvl")
 # Interface languages: code, name in the language itself, English name (for the alphabetical order), text direction.
 # English comes first, then Bangla, then the rest in the alphabetical order of their English names.
 _LANGS = [
