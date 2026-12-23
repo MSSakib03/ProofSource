@@ -234,7 +234,7 @@ class FrontendGuards(Base):
         i = self.tpl.index("toggleBook(b) {")
         self.assertIn("start_time: this.isoToLocalInput(b.start_iso)", self.tpl[i:i + 600])
         i = self.tpl.index("async saveBookSettings")
-        self.assertIn("const body = { ...this.bookEdit };", self.tpl[i:i + 400])
+        self.assertIn("Object.entries(this.bookEdit).filter(([k, v]) => v !== was[k])", self.tpl[i:i + 400])
 
     def test_the_sticky_header_keeps_a_scrolling_ancestor(self):
         head = self.tpl[:self.tpl.index("<header")]

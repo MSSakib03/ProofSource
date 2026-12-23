@@ -317,6 +317,7 @@
  "noChanges": "No hay cambios que guardar",
  "discardTitle": "¿Descartar los cambios?",
  "discardMsg": "Hay cambios sin guardar. Si sales ahora, se perderán.",
+ "bookRowUnsaved": "Primero guarda o cancela el libro que estás editando en la lista",
  "startedLockNote": "Este concurso ya ha empezado: el identificador del enlace y el proyecto de Wikisource ya no se pueden cambiar. Las horas de inicio y fin aún se pueden mover, tras aceptar una advertencia.",
  "requiredLegend": "obligatorio",
  "err_slug_locked": "El identificador del enlace no se puede cambiar una vez iniciado el concurso",

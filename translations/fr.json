@@ -317,6 +317,7 @@
  "noChanges": "Aucune modification à enregistrer",
  "discardTitle": "Abandonner vos modifications ?",
  "discardMsg": "Certaines modifications ne sont pas encore enregistrées. Si vous quittez maintenant, elles seront perdues.",
+ "bookRowUnsaved": "Enregistrez ou annulez d'abord le livre en cours de modification dans la liste",
  "startedLockNote": "Ce concours a commencé : la fin du lien et le projet Wikisource ne peuvent plus être modifiés. Les heures de début et de fin peuvent encore être déplacées, après confirmation d’un avertissement.",
  "requiredLegend": "obligatoire",
  "err_slug_locked": "La fin du lien ne peut plus être modifiée une fois le concours commencé",

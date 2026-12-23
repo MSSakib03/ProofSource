@@ -317,6 +317,7 @@
  "noChanges": "No changes to save",
  "discardTitle": "Discard your changes?",
  "discardMsg": "Some changes are not saved yet. Leaving now will throw them away.",
+ "bookRowUnsaved": "Save or cancel the book you are editing in the list first",
  "startedLockNote": "This contest has started: the link slug and the Wikisource project can no longer be changed. The start and end times can still be moved, after you accept a warning.",
  "requiredLegend": "required",
  "err_slug_locked": "The link slug cannot change once the contest has started",

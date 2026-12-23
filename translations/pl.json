@@ -317,6 +317,7 @@
  "noChanges": "Brak zmian do zapisania",
  "discardTitle": "Odrzucić zmiany?",
  "discardMsg": "Niektóre zmiany nie zostały jeszcze zapisane. Jeśli teraz wyjdziesz, przepadną.",
+ "bookRowUnsaved": "Najpierw zapisz lub anuluj zmiany w książce edytowanej na liście",
  "startedLockNote": "Ten konkurs już wystartował: końcówki linku i projektu Wikiźródeł nie można już zmienić. Czas rozpoczęcia i zakończenia nadal można przesunąć po zaakceptowaniu ostrzeżenia.",
  "requiredLegend": "wymagane",
  "err_slug_locked": "Po rozpoczęciu konkursu nie można zmienić końcówki linku",

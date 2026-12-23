@@ -317,6 +317,7 @@
  "noChanges": "没有需要保存的更改",
  "discardTitle": "放弃更改？",
  "discardMsg": "部分更改尚未保存，现在离开将丢失这些更改。",
+ "bookRowUnsaved": "请先保存或取消列表中正在编辑的书籍",
  "startedLockNote": "此竞赛已开始：链接后缀和维基文库项目不能再更改。确认警告后，仍可调整开始和结束时间。",
  "requiredLegend": "必填",
  "err_slug_locked": "竞赛开始后，链接后缀不能更改",

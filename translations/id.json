@@ -317,6 +317,7 @@
  "noChanges": "Tidak ada perubahan untuk disimpan",
  "discardTitle": "Buang perubahan Anda?",
  "discardMsg": "Beberapa perubahan belum disimpan. Jika keluar sekarang, perubahan itu akan hilang.",
+ "bookRowUnsaved": "Simpan atau batalkan dahulu buku yang sedang Anda sunting di daftar",
  "startedLockNote": "Kompetisi ini sudah dimulai: slug pranala dan proyek Wikisumber tidak dapat diubah lagi. Waktu mulai dan berakhir masih dapat digeser, setelah Anda menerima peringatan.",
  "requiredLegend": "wajib diisi",
  "err_slug_locked": "Slug pranala tidak dapat diubah setelah kompetisi dimulai",

@@ -205,12 +205,12 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 - **enroll:** only pages of enrolled participants (`enrollments`) do; `POST /enroll` also lists the participant's pages that were already waiting.
 - **manual:** pages wait as `eligible`; the proofreader lists them with `POST /submit` (only their own pages; open until 24 h after the end).
 - Changing the mode re-applies it to waiting pages (`apply_submission_mode`). A central contest can force the mode on all projects.
-- A listed page that stops qualifying becomes `reverted` (`_drop_page`): points 0, removed from review queues and locks, `page_reverted` audit entry by `ProofSource (sync)`. If it is proofread again it returns to `pending_review` (`page_restored`). Unsubmitted `eligible` pages that stop qualifying are simply reset.
+- A listed page that stops qualifying becomes `reverted` (`_drop_page`): points 0, removed from review queues and locks, `page_reverted` audit entry by `ProofSource (sync)`. If it is proofread again it returns to `pending_review` (`page_restored`). Unsubmitted `eligible` pages that stop qualifying are simply reset. A `rejected` page that is set back on the wiki stays rejected.
 
 ### 5.3 Points & leaderboard
 - Book points = custom points (if allowed) else the contest default.
 - Review mode: points count when `accepted`. Non-review mode: `pending_review` also counts.
-- Validation points only when `validate_points > 0` and the validation was made inside the contest's dates. A validation made through the tool (`validated_in_tool`) earns the reviewer points only if `jury_gets_points`.
+- Validation points only when `validate_points > 0` and the validation was made inside the contest's dates. A validation made through the tool (`validated_in_tool`) earns points only if `jury_gets_points`, whoever the reviewers are now: a result never changes because somebody leaves the list.
 - People equal in points, accepted and proofread pages share a place (1, 2, 2, 4): `rank_rows` sets `rank` for the contest and central boards, the CSV and the personal pages; the page shows that number, never the row's position.
 - Page numbers may be written in the wiki's own digits (`পাতা:Book.pdf/১২`): `page_number_of` reads every script, `page_title_for` writes the wiki's own.
 - A sync whose contest or book settings change while the wiki is being read stores nothing (`RulesChanged`) and is done again.
@@ -218,7 +218,7 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 
 ### 5.4 Review
 - Queue: excludes the reviewer's own pages (backend-enforced) and pages locked by another reviewer (10-minute lock).
-- Decisions: `accepted`, `needs_fix`, `rejected`, `pending_review`. Duplicate submissions are ignored.
+- Decisions: `accepted`, `needs_fix`, `rejected`, `pending_review`. Duplicate submissions are ignored, unless the wiki edit that belongs to the decision failed: then the same decision tries it again. Nothing is stored once the contest is closed, even by a request that began before.
 - `in_app_validate`: accepting also edits the page to Validated on Wikisource (Bearer token). `instant_revert`: rejecting sets the page back to Not Proofread.
 - **Equal distribution** (`review_assignment = equal`, `assign_pending`): target = ceil(total reviewable / reviewers). Already-reviewed pages count toward each reviewer's share. Pending pages are assigned in book/page order, keeping consecutive runs per reviewer. Runs after every sync and re-balances when the mode, reviewer list or review flag changes. Reviewers see only their pages; admins can switch to "All".
 - **Bulk review** (if enabled): select pages in the queue (Shift+click range); admins can select all pages matching a filter (e.g. one participant). Processed in chunks; each page commits separately, so partial failure keeps successes.

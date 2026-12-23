@@ -317,6 +317,7 @@
  "noChanges": "Kaydedilecek değişiklik yok",
  "discardTitle": "Değişikliklerden vazgeçilsin mi?",
  "discardMsg": "Bazı değişiklikler henüz kaydedilmedi. Şimdi ayrılırsanız kaybolacaklar.",
+ "bookRowUnsaved": "Önce listede düzenlediğiniz kitabı kaydedin veya iptal edin",
  "startedLockNote": "Bu yarışma başladı: bağlantı adı ve Vikikaynak projesi artık değiştirilemez. Başlangıç ve bitiş zamanları, bir uyarıyı kabul ettikten sonra yine de değiştirilebilir.",
  "requiredLegend": "zorunlu",
  "err_slug_locked": "Yarışma başladıktan sonra bağlantı adı değiştirilemez",

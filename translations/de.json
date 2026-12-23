@@ -317,6 +317,7 @@
  "noChanges": "Keine Änderungen zu speichern",
  "discardTitle": "Änderungen verwerfen?",
  "discardMsg": "Einige Änderungen sind noch nicht gespeichert. Wenn du jetzt gehst, gehen sie verloren.",
+ "bookRowUnsaved": "Speichern oder verwerfen Sie zuerst das Buch, das Sie in der Liste bearbeiten",
  "startedLockNote": "Dieser Wettbewerb hat begonnen: Link-Kurzname und Wikisource-Projekt lassen sich nicht mehr ändern. Beginn und Ende können weiterhin verschoben werden, nachdem du eine Warnung bestätigt hast.",
  "requiredLegend": "Pflichtfeld",
  "err_slug_locked": "Der Link-Kurzname kann nach Beginn des Wettbewerbs nicht mehr geändert werden",

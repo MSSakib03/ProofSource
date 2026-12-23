@@ -317,6 +317,7 @@
  "noChanges": "Não há alterações para guardar",
  "discardTitle": "Descartar as alterações?",
  "discardMsg": "Há alterações que ainda não foram guardadas. Se sair agora, perdê-las-á.",
+ "bookRowUnsaved": "Primeiro salve ou cancele o livro que está editando na lista",
  "startedLockNote": "Este concurso já começou: o nome curto da ligação e o projeto da Wikisource já não podem ser alterados. As horas de início e de fim ainda podem ser alteradas, depois de aceitar um aviso.",
  "requiredLegend": "obrigatório",
  "err_slug_locked": "O nome curto da ligação não pode ser alterado depois de o concurso começar",

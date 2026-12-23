@@ -521,7 +521,7 @@ def extract_base_book_name(wiki_domain: str, raw_title: str) -> str:
             break
     if ":" in title and title.split(":", 1)[0] in known:
         title = title.split(":", 1)[1].strip()
-    return title
+    return _title_key(title)        # one spelling per book, as the wiki has it (Foo_bar.pdf = foo bar.pdf = Foo bar.pdf)
 
 def normalize_index_title(wiki_domain: str, raw_title: str) -> str:
     prefixes = get_namespace_prefixes(wiki_domain)
@@ -949,7 +949,9 @@ def fetch_revision_history(api_url: str, page_title: str, max_revs: int = 500) -
 
 def verify_page_in_contest_window(api_url: str, page_title: str, start_time: datetime, end_time: datetime) -> dict:
     try:
-        return analyze_page_history(iter_revision_history(api_url, page_title), start_time, end_time)
+        res = analyze_page_history(iter_revision_history(api_url, page_title), start_time, end_time)
+        # no revision at all for a page that is listed: the wiki did not really answer
+        return res if "current_level" in res else {"eligible": False, "error": True}
     except Exception as e:
         if str(e) == "history_too_long":
             logging.getLogger("proofsource").warning("history of %s is longer than %s revisions; page skipped",

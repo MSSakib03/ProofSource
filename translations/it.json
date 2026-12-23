@@ -317,6 +317,7 @@
  "noChanges": "Nessuna modifica da salvare",
  "discardTitle": "Annullare le modifiche?",
  "discardMsg": "Alcune modifiche non sono ancora state salvate. Se esci ora andranno perse.",
+ "bookRowUnsaved": "Prima salva o annulla il libro che stai modificando nell'elenco",
  "startedLockNote": "Questo concorso è iniziato: lo slug del link e il progetto Wikisource non si possono più cambiare. L'inizio e la fine si possono ancora spostare, dopo aver accettato un avviso.",
  "requiredLegend": "obbligatorio",
  "err_slug_locked": "Lo slug del link non si può cambiare dopo l'inizio del concorso",

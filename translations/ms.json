@@ -317,6 +317,7 @@
  "noChanges": "Tiada perubahan untuk disimpan",
  "discardTitle": "Buang perubahan anda?",
  "discardMsg": "Sesetengah perubahan belum disimpan. Jika anda keluar sekarang, perubahan itu akan hilang.",
+ "bookRowUnsaved": "Simpan atau batalkan dahulu buku yang sedang anda sunting dalam senarai",
  "startedLockNote": "Pertandingan ini telah bermula: slug pautan dan projek Wikisumber tidak boleh diubah lagi. Masa mula dan tamat masih boleh dialihkan, selepas anda menerima amaran.",
  "requiredLegend": "wajib",
  "err_slug_locked": "Slug pautan tidak boleh diubah selepas pertandingan bermula",

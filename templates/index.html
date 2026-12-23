@@ -1548,7 +1548,7 @@
             <button type="button" @click="cform.projects.push({ wiki_domain: '', admins: '' })" class="ps-btn ps-btn-sm">+ {{ t('addProject') }}</button>
           </div>
           <p v-if="fieldErr.projects" class="text-xs text-rose-600 dark:text-rose-400 mt-1" role="alert">{{ t(fieldErr.projects) }}</p>
-          <div v-for="(p, i) in cform.projects" :key="i" class="flex flex-col sm:flex-row gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div v-for="(p, i) in cform.projects" :key="rowKey(p)" class="flex flex-col sm:flex-row gap-2 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
             <wiki-picker :label="t('wikisourceProject')" v-model="p.wiki_domain" :wikis="wikiProjects" allow-empty :empty-label="t('selectProject')" class="sm:w-64 shrink-0" :disabled="centralStarted && p.locked"
                          :other-label="t('otherWikisource')" :hint="t('wikiDomainHint')" :search-label="t('wikiSearchPh')" :back-label="t('wikiBackToList')" :use-label="t('wikiUseCode')"></wiki-picker>
             <input v-model="p.admins" type="text" :placeholder="t('projectAdminsPh')" class="ps-input flex-1 min-w-0 self-start" />
@@ -2205,6 +2205,7 @@ const WIKI_PROJECTS = [
   { domain: 'ar.wikisource.org', label: 'العربية ويكي مصدر' },
   { domain: 'wikisource.org', label: 'Multilingual Wikisource' }
 ];
+const ROW_KEYS = new WeakMap(); let ROW_NO = 0;
 const WIKI_DOMAIN_RE = /^(?:[a-z0-9-]{1,30}\.)?wikisource\.org$/;
 function loadCachedWikis() {
   try {
@@ -2684,6 +2685,7 @@ createApp({
       };
       const out = {};
       for (const [tab, keys] of Object.entries(groups)) out[tab] = keys.some(k => this.form[k] !== this.formBase[k]);
+      out.books = this.bookDirty || this.bookAdd.pending.length > 0;
       return out;
     },
     /* a contest that has begun keeps its start and project; only the end can move */
@@ -2889,9 +2891,9 @@ createApp({
     isSuperAdmin() { this.fitUserMenu(); },
     'active.leaderboard'() { this.fitLb(); }, 'central.leaderboard'() { this.fitLb(); },
     'cform.projects': { deep: true, handler() { this.fieldErr.projects = ''; } },
-    'form.wiki_domain'(now, old) {
+    'form.wiki_domain'(now) {
       this.fieldErr.wiki_domain = '';
-      if (this.view === 'create' && old) this.bookAdd.pending.forEach(pb => { pb.title = this.cleanBookTitle(pb.name); pb.typed = pb.title.toLowerCase(); this.checkBook(pb); });   // other wiki, other books
+      if (this.wikiDomainOk(now)) this.bookAdd.pending.forEach(pb => { pb.title = this.cleanBookTitle(pb.name); pb.typed = pb.title.toLowerCase(); this.checkBook(pb); });   // other wiki, other books
       const prefix = d => ((d || '').split('.')[0] === 'bn' ? 'নির্ঘণ্ট:' : 'Index:');
       const q = this.bookAdd.query.trim();
       if (!q || q === 'নির্ঘণ্ট:' || q === 'Index:') this.bookAdd.query = prefix(now);
@@ -3471,8 +3473,13 @@ createApp({
         if (this.upages && this.upages.username === s.user && this.upages.cid === s.cid) this.view = 'userpages'; else await this.openUserPages(s.user, false);
         return;
       }
-      if (s.v === 'jury' && s.cid) { if (await contest()) { if (this.view !== 'jury') await this.openJuryWorkspace(); } return; }
-      if (s.v === 'edit_config' && s.cid) { if (await contest()) this.startEditConfig(); return; }
+      if (s.v === 'jury' && s.cid) {
+        if (!(await contest())) return;
+        const c = this.active.contest;          // (rights or the review itself may have gone since: the contest page is shown then)
+        if (this.view !== 'jury' && (c.is_jury || c.is_admin) && c.review_enabled) await this.openJuryWorkspace();
+        return;
+      }
+      if (s.v === 'edit_config' && s.cid) { if (await contest() && this.active.contest.is_admin) this.startEditConfig(); return; }
       if (s.v === 'central' && s.hub) { await hub(() => { this.view = 'central'; this.centralTab = s.sub || 'leaderboard'; }); return; }
       if (s.v === 'central_form') { if (s.editing && s.hub) { if (await hub()) this.startCentralEdit(); } else this.openCreateCentral(); return; }
       if (s.v === 'create') { this.openCreateContest(); return; }
@@ -3567,7 +3574,8 @@ createApp({
     },
     wikiDomainOk(d) { return WIKI_DOMAIN_RE.test(d || ''); },
     countByStatus(st, project) {
-      return this.contests.filter(c => (st === 'all' || c.status === st) && (!project || c.wiki_domain === project)).length;
+      const hubs = Object.fromEntries(this.centrals.map(h => [h.slug, h.status]));      // the list shows a project under its central contest's status
+      return this.contests.filter(c => (st === 'all' || ((c.hub_slug && hubs[c.hub_slug]) || c.status) === st) && (!project || c.wiki_domain === project)).length;
     },
     /* The project filter lasts for this visit only, unless pinned: a pinned filter is remembered. */
     toggleHero() {
@@ -3650,9 +3658,21 @@ createApp({
     /* the central form on fresh data: what somebody else changed is taken over, what was typed here stays */
     renewCentralForm() {
       if (this.view !== 'central_form' || !this.cform.editing) return;
-      const typed = this.cformEdits();
+      const typed = this.cformEdits(), base = JSON.parse(this._cformSnap || '{}').projects || [];
       this.openCentralEdit();
+      if (typed.projects) {       // row by row: a project somebody else added or removed meanwhile is taken over
+        const mine = new Map(typed.projects.map(p => [p.wiki_domain, p])), was = new Map(base.map(p => [p.wiki_domain, p]));
+        const fresh = this.cform.projects, now = new Set(fresh.map(p => p.wiki_domain));
+        typed.projects = fresh.filter(p => mine.has(p.wiki_domain) || !was.has(p.wiki_domain))
+          .map(p => { const m = mine.get(p.wiki_domain), w = was.get(p.wiki_domain); return m && !(w && w.admins === m.admins) ? { ...p, admins: m.admins } : p; })
+          .concat(typed.projects.filter(p => !now.has(p.wiki_domain) && !(was.has(p.wiki_domain) && was.get(p.wiki_domain).admins === p.admins)));
+      }
       Object.assign(this.cform, typed);
+    },
+    /* a row keeps its own field contents when another row above it is removed */
+    rowKey(p) {
+      if (!ROW_KEYS.has(p)) ROW_KEYS.set(p, ++ROW_NO);
+      return ROW_KEYS.get(p);
     },
     /* the fields of the central form that differ from what was loaded */
     cformEdits() {
@@ -3699,7 +3719,8 @@ createApp({
           return;
         } else body.confirm_start_change = true;
       }
-      if (this.cform.editing) { const typed = this.cformEdits(); for (const k of Object.keys(body)) if (k in this.cform && !(k in typed)) delete body[k]; }      // only what was edited here
+      if (this.cform.editing) { const typed = this.cformEdits(); for (const k of Object.keys(body)) if (k in this.cform && !(k in typed)) delete body[k];      // only what was edited here
+        if (body.projects) body.projects_base = JSON.parse(this._cformSnap).projects.map(p => ({ wiki_domain: p.wiki_domain, admins: p.admins })); }
       this.busy = true;
       const url = this.cform.editing ? `/api/central/${this.cform.slug}/config` : '/api/central';
       const r = await this.api(url, { method: 'POST', json: body });
@@ -3837,6 +3858,9 @@ createApp({
       const first = Object.keys(e)[0];
       if (!first && (this.view === 'edit_config' || this.cfgTab !== 'general')) {
         if (![f.proofread_points, f.validate_points, f.max_bonus_points].every(this.pointsOk)) { this.cfgTab = 'rules'; this.notify(this.t('err_invalid_points'), 'error'); return false; }
+        const pts = this.bookAdd.points;
+        if (this.bookAdd.pending.length && pts !== null && pts !== '' && !this.pointsOk(pts)) { this.cfgTab = 'books'; this.notify(this.t('err_invalid_points'), 'error'); return false; }
+        if (this.bookDirty) { this.cfgTab = 'books'; this.notify(this.t('bookRowUnsaved'), 'error'); return false; }
       }
       if (!first) return true;
       this.cfgTab = 'general'; this.notify(this.t(e[first]), 'error');
@@ -4053,6 +4077,7 @@ createApp({
     enterContest(c) {
       if (this.onContest(c.id)) return;
       this.wikiTableCode = ''; this.audit.entries = []; this.audit.total = 0; this.audit.page = 1;
+      this.newBookPoints = c.proofread_points;
       this.showAllJuries = false; this.descOpen = false; this.leaderboardLimit = Number(this.look.rows);
       if (['held', 'reverted'].includes(this.contestSubTab) || (this.contestSubTab === 'audit' && !c.is_admin)) this.contestSubTab = 'leaderboard';      // it may have no such tab
     },
@@ -4135,7 +4160,7 @@ createApp({
       if (!(keepDraft && this.view === 'edit_config')) this.fieldErr = {};
       const c = this.active.contest;
       const keep = keepDraft && this.view === 'edit_config' && this.formDirty;   // book actions must not throw away unsaved edits
-      const draft = keep ? Object.fromEntries(Object.entries(this.form).filter(([k, v]) => v !== this.formBase[k])) : null;    // only what was edited: another admin may have changed the rest
+      const draft = keep ? Object.fromEntries(Object.entries(this.form).filter(([k, v]) => v !== this.formBase[k] && !this.isLocked(k))) : null;    // only what was edited: another admin may have changed the rest
       this.form = {
         slug: c.slug, title: c.title, description: c.description, wiki_domain: c.wiki_domain,
         start_time: c.start_time, end_time: c.end_time, proofread_points: c.proofread_points, validate_points: c.validate_points,
@@ -4148,6 +4173,7 @@ createApp({
       };
       this.formBase = JSON.parse(JSON.stringify(this.form));
       if (draft) Object.assign(this.form, draft);
+      if (c.closed) this.bookOpen = this.bookEdit = null;        // its books cannot be changed any more
       this.restore = { checked: false, problems: [], counts: null, exported_at: null, text: '' };
       this.view = 'edit_config';
     },
@@ -4173,9 +4199,10 @@ createApp({
       this.confirmBox = { open: true, title: this.t('discardTitle'), message: this.t('discardMsg'), danger: true, onYes: open };
     },
     async saveBookSettings(b) {
-      const body = { ...this.bookEdit };
+      const was = JSON.parse(this.bookBase);
+      const body = Object.fromEntries(Object.entries(this.bookEdit).filter(([k, v]) => v !== was[k]));      // only what was edited here
       if (!this.active.contest.allow_custom_points) delete body.points;       // shown but not in force: the book keeps its own for later
-      else if (!this.pointsOk(body.points)) { this.notify(this.t('err_invalid_points'), 'error'); return; }
+      else if ('points' in body && !this.pointsOk(body.points)) { this.notify(this.t('err_invalid_points'), 'error'); return; }
       this.busy = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${b.id}/update`, { method: 'POST', json: body });
       this.busy = false;
@@ -4200,6 +4227,7 @@ createApp({
       const currentView = this.view;
       this.removingBook = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${this.bookToRemove.id}/remove`, { method: 'POST', json: { mode } });
+      if (r.ok && this.bookToRemove && this.bookOpen === this.bookToRemove.id) this.bookOpen = this.bookEdit = null;
       this.removingBook = false;
       this.bookToRemove = null;
       await this.refreshContest();
@@ -4359,9 +4387,10 @@ createApp({
     noticeUrl() { return `/api/contests/${this.active.contest.id}/user/${encodeURIComponent(this.upages.username)}/notice`; },
     async loadNotice() {
       this.notice_ = { open: false, count: 0, subject: '', text: '', page_ids: [], waiting: 0 };
+      const no = this._noticeNo = (this._noticeNo || 0) + 1;
       if (!this.canNotifyUser) return false;
       const u = this.upages, r = await this.api(this.noticeUrl());
-      if (this.upages !== u || this.view !== 'userpages') return false;             // another person or screen meanwhile
+      if (no !== this._noticeNo || this.upages !== u || this.view !== 'userpages') return false;             // another person or screen meanwhile
       if (r.ok) this.notice_ = { open: false, count: r.data.count, subject: r.data.subject, text: r.data.text, page_ids: r.data.page_ids, waiting: r.data.waiting || 0 };
       else this.notify(this.errText(r.data), 'error');
       return r.ok;
@@ -4586,10 +4615,9 @@ createApp({
     async refreshPreviewHtml() {
       const p = this.juryPage;
       if (!p) return;
-      const text = this.pageText(p);
+      const text = this.pageText(p), req = p.previewReq = (p.previewReq || 0) + 1;       // (an answer still on its way is out of date now)
       if (p.rendered_html && p.previewOf === text) { p.preview = ''; return; }
       if (![p.header, p.body, p.footer].some(x => (x || '').trim())) { p.rendered_html = ''; p.previewOf = null; p.preview = 'empty'; return; }
-      const req = p.previewReq = (p.previewReq || 0) + 1;
       p.preview = 'loading';
       const r = await this.api(`/api/contests/${this.active.contest.id}/jury/preview`, {
         method: 'POST', json: { page_title: p.page_title, wiki_level: p.wiki_level, header: p.header, body: p.body, footer: p.footer }
@@ -4607,11 +4635,12 @@ createApp({
       const c = this.active.contest, saved = () => this.view === 'jury' && this.onContest(c.id);      // the reviewer may leave while it is being saved
       this.busy = true;
       // Optimistic UI: jump to the prefetched page immediately, roll back if the server refuses.
-      const jumped = this.showPrefetched(true);
+      const jumped = this.showPrefetched(true), seq = this._jurySeq;
+      const moved = () => seq !== this._jurySeq;        // the reviewer opened another page meanwhile: it stays, with what was typed in it
       const r = await this.api(`/api/contests/${c.id}/jury/submit`, { method: 'POST', json: payload });
       this.busy = false;
       if (!r.ok) {
-        if (jumped && saved()) {
+        if (jumped && saved() && !moved()) {
           this._jurySeq = (this._jurySeq || 0) + 1; this.juryLoading = false;       // back to the page: a list still on its way must not replace it
           this.juryPage = snapshot.page; this.juryNote = snapshot.note; this.juryBonus = snapshot.bonus; this.juryQueue = snapshot.queue; this.prefetchNext(); }
         this.notify(this.errText(r.data), 'error');
@@ -4627,7 +4656,7 @@ createApp({
         this.notify(wr.error ? this.t('rejectedWikiNotice').replace('{n}', this.digits(page.page_number)).replace('{e}', () => wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
       else this.notify(this.t('pageUpdated').replace('{n}', this.digits(page.page_number)).replace('{s}', this.statusLabel(decision)), 'success');
       if (!saved()) return;
-      if (!jumped) await this.loadNextJuryPage(page.page_number, page.book_id);
+      if (!jumped && !moved()) await this.loadNextJuryPage(page.page_number, page.book_id);
       else if (this.juryPage && this.juryPage.id !== page.id) this.prefetchNext();
     },
 
@@ -4659,8 +4688,8 @@ createApp({
         this.bulk.progress = Math.round(((i + chunk.length) / ids.length) * 100);
       }
       } finally { this.bulk.running = false; }
-      this.bulk.result = total;
       if (!this.onContest(cid) || this.view !== 'jury') return;
+      this.bulk.result = total;
       this.selectedIds = [];
       await this.loadNextJuryPage(0);
       this.refreshContest();
