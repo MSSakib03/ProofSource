@@ -1223,7 +1223,7 @@
             <span class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ t('dailyActivityChart') }}</span>
             <span class="text-[0.6875rem] text-slate-400">{{ active.contest.last_synced_iso ? t('lastSynced') + ': ' + formatDateTime(active.contest.last_synced_iso) : '' }}</span>
           </div>
-          <div v-newest-first class="overflow-x-auto w-full pb-1">
+          <div v-newest-first :key="lang" class="overflow-x-auto w-full pb-1">
             <div class="flex items-end gap-1 w-max min-w-full pt-1">
               <div v-for="d in active.daily_activity" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center group">
                 <span class="text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
@@ -1455,9 +1455,9 @@
         <div class="ps-card p-4 sm:p-5">
           <div class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-3">{{ t('dailyActivityChart') }}</div>
           <div v-if="central.stats.daily.length === 0" class="text-xs text-slate-500 py-6 text-center">{{ t('noSubmissionsYet') }}</div>
-          <div v-else v-newest-first class="overflow-x-auto"><div class="flex items-end gap-1 w-max min-w-full pt-1">
+          <div v-else v-newest-first :key="lang" class="overflow-x-auto"><div class="flex items-end gap-1 w-max min-w-full pt-1">
             <div v-for="d in central.stats.daily" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center">
-              <span class="text-[0.6875rem] font-semibold text-ws-cerulean mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
+              <span class="text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
               <div class="h-[76px] w-full flex items-end justify-center border-b border-slate-200 dark:border-slate-700"><div class="w-full max-w-[32px] bg-ws-nature/80 rounded-t" :style="{ height: Math.max(8, Math.round((d.proofread / Math.max(1, ...central.stats.daily.map(x => x.proofread))) * 70)) + 'px' }"></div></div>
               <span class="text-[0.6875rem] text-slate-500 mt-1.5 whitespace-nowrap">{{ formatDayMonth(d.date) }}</span>
             </div>
@@ -1609,7 +1609,7 @@
         <div class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ t('byBook') }}</div>
         <div v-for="(n, title) in upages.by_book" :key="title" class="flex items-center gap-3 text-xs">
           <span class="truncate flex-1 min-w-0" :title="title">{{ title }}</span>
-          <div class="w-32 sm:w-56 h-[.55rem] bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden shrink-0"><div class="h-full bg-ws-cerulean" :style="{ width: Math.round(n * 100 / Math.max(1, upages.summary.proofread)) + '%' }"></div></div>
+          <div class="w-32 sm:w-56 h-[.55rem] bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden shrink-0"><div class="h-full bg-ws-cerulean dark:bg-ws-nature" :style="{ width: Math.round(n * 100 / Math.max(1, upages.summary.proofread)) + '%' }"></div></div>
           <span class="tabular-nums w-10 text-end shrink-0">{{ fmtNum(n) }}</span>
         </div>
       </div>
@@ -1708,7 +1708,7 @@
           <div v-if="bulk.running" class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded overflow-hidden"><div class="h-full bg-ws-nature transition-all" :style="{ width: bulk.progress + '%' }"></div></div>
           <div v-if="bulk.result" class="w-full">
             {{ t('bulkDone') }}: {{ fmtNum(bulk.result.done) }} · {{ t('bulkSkippedOwn') }}: {{ fmtNum(bulk.result.skipped_own) }} · {{ t('bulkUnchanged') }}: {{ fmtNum(bulk.result.unchanged) }} · {{ t('bulkFailed') }}: {{ fmtNum(bulk.result.failed.length) }}
-            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 text-[0.6875rem] break-words"><bdi>{{ f.page_title || '#' + f.id }}</bdi> — {{ errText(f) }}<template v-if="f.error_code === 'wiki_edit_failed' && f.error"> ({{ f.error }})</template></div>
+            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 dark:text-rose-400 text-[0.6875rem] break-words"><bdi>{{ f.page_title || '#' + f.id }}</bdi> — {{ errText(f) }}<template v-if="f.error_code === 'wiki_edit_failed' && f.error"> ({{ f.error }})</template></div>
           </div>
         </div>
 
