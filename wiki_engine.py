@@ -826,8 +826,10 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
     for c in claims:
         if c.get("opened_by") and _same(c["opened_by"], c["proofreader"]):
             if effective:
-                effective[-1] = {**effective[-1], "reopened_by": c["reopened_by"],
-                                 "self_reclaim": c["proofreader"], "self_reclaim_claim": c}
+                effective[-1] = {**effective[-1], "reopened_by": c["reopened_by"]}
+                # (the credited person doing the same afterwards does not settle what somebody else's reopening left open)
+                if not (effective[-1].get("self_reclaim") and _same(c["proofreader"], effective[-1]["proofreader"])):
+                    effective[-1].update(self_reclaim=c["proofreader"], self_reclaim_claim=c)
             continue
         effective.append(c)
     claims = effective
@@ -844,12 +846,26 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
         # the last claim made during the contest was reopened later (after the contest) and the page
         # was proofread again only after the end: nobody earns it
         return {"eligible": False, "reason": "reverted"}
+
+    def disputed(c):
+        """Somebody else reopened this claim's page inside the contest and proofread it again themself:
+        the admins decide who earns it."""
+        again = c.get("self_reclaim_claim")
+        if not again or not again["in_window"] or _same(again["proofreader"], c["proofreader"]):
+            return None
+        return {**_claim_credit(c), "eligible": True, "credit_note": "self_reclaimed",
+                "prev_proofreader": again["proofreader"], "reopened_by": again["proofreader"],
+                "needs_decision": True, "dispute": {"first": _claim_ref(c), "second": _claim_ref(again)}}
+
     i, note = last, ""
     if not claims[i]["content_changed"]:
         # a status-only claim: after an outside reopening the credit goes back to the earlier text
         while i > 0 and not claims[i]["content_changed"] and outside(claims[i - 1]):
             i -= 1
         if not claims[i]["content_changed"]:
+            again = claims[last].get("self_reclaim_claim")
+            if current_level >= 3 and again and again["content_changed"] and not claims[last].get("hidden") and disputed(claims[last]):
+                return disputed(claims[last])       # the first only flipped the status, the one who reopened it did the work
             return {"eligible": False, "reason": "status_only_edit"}
         note = "restored"
     if current_level < 3:
@@ -858,15 +874,10 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
     if credited.get("hidden"):
         return {"eligible": False, "reason": "hidden_user"}
     prev = None
+    if disputed(credited):
+        return disputed(credited)
     if not note and credited.get("self_reclaim") and not _same(credited["self_reclaim"], credited["proofreader"]):
-        # someone reopened this page and proofread it again themself: it stays with this proofreader,
-        # unless that happened inside the contest: then the admins decide who earns it
-        again = credited.get("self_reclaim_claim")
-        if again and again["in_window"]:
-            return {**_claim_credit(credited), "eligible": True, "credit_note": "self_reclaimed",
-                    "prev_proofreader": credited["self_reclaim"], "reopened_by": credited["self_reclaim"],
-                    "needs_decision": True,
-                    "dispute": {"first": _claim_ref(credited), "second": _claim_ref(again)}}
+        # someone reopened this page and proofread it again themself after the contest: it stays with this proofreader
         return {
             "eligible": True, "proofreader": credited["proofreader"],
             "proofread_time": credited["proofread_time"] if isinstance(credited["proofread_time"], datetime)

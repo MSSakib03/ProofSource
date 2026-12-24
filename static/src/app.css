@@ -672,7 +672,7 @@ select:not(.ps-input):focus-visible, textarea:not(.ps-input):focus-visible { out
 [role=button]:focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: 2px; }
 @media (pointer: coarse), (max-width: 639px) {
   #ps-main .ps-card a.font-semibold:not([class*="py-"]):not(.ps-btn), #ps-main .ps-card a.font-bold:not([class*="py-"]) { display: inline-block; padding-block: .4rem; }
-  #ps-main td a, #ps-main td.ps-c-title a { display: inline-block; padding-block: .45rem; }
+  #ps-main td a, #ps-main td.ps-c-title a { display: inline-block; max-width: 100%; padding-block: .45rem; }
   #ps-main a.ps-chip { min-height: 2rem; }
   .ps-footer a { padding-block: .45rem; }
   button, [role=tab], select, .ps-nav-link { min-height: 2.25rem; }

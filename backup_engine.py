@@ -24,6 +24,8 @@ import sqlite3
 from datetime import datetime, date, timezone
 from decimal import Decimal
 
+from models import UserRename, db
+
 BACKUP_SCHEMA_VERSION = 1
 SNAPSHOT_KEEP = int(os.environ.get("PROOFSOURCE_SNAPSHOT_KEEP", "21"))
 SNAPSHOT_INTERVAL_HOURS = float(os.environ.get("PROOFSOURCE_SNAPSHOT_HOURS", "12"))
@@ -130,7 +132,9 @@ def export_contest(contest, ContestPage, AuditLog, page_chunk: int = 2000, secre
 
     enrollments = [{"username": e.username, "created_at": _dt(e.created_at)}
                    for e in getattr(contest, "enrollments", None) or []]
-    data = {"contest": c, "books": books, "pages": pages, "audit": audit, "enrollments": enrollments}
+    data = {"contest": c, "books": books, "pages": pages, "audit": audit, "enrollments": enrollments,
+            "last_rename": db.session.query(db.func.max(UserRename.id)).filter(
+                UserRename.wiki_domain == contest.wiki_domain).scalar() or 0}      # renames already in these names
     checksum = _checksum(data)
     out = {
         "format": "proofsource-backup",

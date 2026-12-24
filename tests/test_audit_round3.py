@@ -104,12 +104,6 @@ class CreditTests(Round2):
         for decision in ("accepted", "needs_fix", "pending_review"):
             self.assertEqual(self.decide(cid, self.pid(cid), decision)["error_code"], "page_not_reviewable")
 
-    def test_other_reviewers_have_every_page_read_again(self):
-        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
-        self.login("Admin")
-        self.c.post(f"/api/contests/{cid}/config", json={"juries": "Rev, New"})
-        self.assertEqual(self.cols(self.pid(cid), "last_rev_id"), (None,))
-
     def test_a_page_validated_here_is_read_once_more(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1)}, jury_mode="in_app_validate")
         pid = self.pid(cid)

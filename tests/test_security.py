@@ -153,6 +153,10 @@ class RestoreTests(Base):
         payload.pop("signature")
         boss = A.app.test_client(); self.login("MS Sakib", boss)   # tool admin may restore unsigned files
         r = boss.post(f"/api/contests/{cid}/restore", data=json.dumps(payload), content_type="application/json")
+        self.assertEqual(r.json["problems"], ["different_wiki"])   # refused as a whole
+        payload["data"]["contest"]["wiki_domain"] = "bn.wikisource.org"
+        payload["checksum"] = backup_engine._checksum(payload["data"])
+        r = boss.post(f"/api/contests/{cid}/restore", data=json.dumps(payload), content_type="application/json")
         self.assertTrue(r.json["success"], r.json)
         with A.app.app_context():
             c = db.session.get(Contest, cid)

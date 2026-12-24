@@ -700,7 +700,7 @@ NO_CREDIT = "no_credit"             # revert reason: the admins decided that nob
 # differently: on its next sync every open contest then checks all its pages again (pages that did
 # not change on the wiki are otherwise never looked at again and would keep the old decision).
 #   1: re-proofread pages go to the last proofreader; self-reopened pages are held for a decision
-RULES_VERSION = 1
+RULES_VERSION = 2
 SUBMISSION_MODES = ('auto', 'enroll', 'manual')
 SYNC_ACTOR = "ProofSource (sync)"
 SYNC_LOCK_SECONDS = 600              # a sync that died keeps its lock no longer than this
@@ -962,8 +962,9 @@ def renamed_name(wiki_domain: str, name: str) -> str:
         if at is None:
             r = q.order_by(UserRename.renamed_at.desc(), UserRename.id.desc()).first()
             if r and db.session.query(ContestPage.id).join(Contest, Contest.id == ContestPage.contest_id).filter(
-                    Contest.wiki_domain == wiki_domain, ContestPage.proofreader == cur,
-                    ContestPage.proofread_time > r.renamed_at).first():
+                    Contest.wiki_domain == wiki_domain, or_(        # (the rename moved every older validation)
+                        ContestPage.validator == cur,
+                        and_(ContestPage.proofreader == cur, ContestPage.proofread_time > r.renamed_at))).first():
                 break                  # somebody else uses the old name now: the link means them
         else:                          # only what happened to this person afterwards, not an earlier owner of the name
             r = q.filter(UserRename.renamed_at >= at).order_by(UserRename.renamed_at, UserRename.id).first()
@@ -1009,6 +1010,15 @@ def forget_page_revs(contest_id: int = None, book_id: int = None):
         pq, bq = pq.filter(ContestPage.contest_id == contest_id), bq.filter(IndexBook.contest_id == contest_id)
     pq.update({"last_rev_id": None}, synchronize_session=False)
     bq.update({"skipped_revs": None}, synchronize_session=False)
+
+
+def forget_reopened_revs(contest_id: int):
+    """The same for the pages whose credit depends on who the reviewers and admins are: those that were reopened
+    (they carry a note) or that earn nothing. Every other page is decided the same whoever they are."""
+    ContestPage.query.filter(ContestPage.contest_id == contest_id, or_(
+        ContestPage.credit_note.isnot(None), ContestPage.credit_dispute.isnot(None),
+        ContestPage.review_status.in_(('reverted', 'unproofread', HELD)))).update({"last_rev_id": None}, synchronize_session=False)
+    IndexBook.query.filter(IndexBook.contest_id == contest_id).update({"skipped_revs": None}, synchronize_session=False)
 
 
 def _load_skipped_revs(book: IndexBook) -> dict:
@@ -1105,6 +1115,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         return True
     book.title = normalize_index_title(contest.wiki_domain, book.base_name)
     rules = _rules_of(contest, book)
+    renames = UserRename.query.filter_by(wiki_domain=contest.wiki_domain).count()
     start_t, end_t = rules[0]
     skipped = {} if full else _load_skipped_revs(book)
     known_revs = {} if full else {n: r for n, r in db.session.query(ContestPage.page_number, ContestPage.last_rev_id)
@@ -1131,7 +1142,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
             book.total_pages = cnt
 
     # renamed accounts first, so a page whose proofreader was only renamed is not taken for a new proofreader
-    _detect_renames_in_listing(contest, book, live_map)
+    renames += _detect_renames_in_listing(contest, book, live_map)
 
     excluded_page_nums = parse_excluded_pages_spec(book.excluded_pages)
     excluded_usernames = excluded_user_keys(contest)
@@ -1143,6 +1154,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         if lp.get("claims") is not None and not lp.get("unchanged"):
             _apply_claims(lp, trusted)
     candidate_users = [lp["proofreader"] for lp in live_map.values() if lp.get("eligible") and lp.get("proofreader")]
+    candidate_users += [lp["dispute"]["second"]["user"] for lp in live_map.values() if lp.get("needs_decision")]
     try:
         bot_usernames, bots_unknown = identify_bot_users(contest.wiki_domain, candidate_users, strict=True), False
     except BotCheckFailed:
@@ -1150,7 +1162,9 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
         # bot's pages (they would keep their revision id and never be looked at again).
         bot_usernames, bots_unknown, complete = set(), True, False
     db.session.commit()          # what follows sees everything saved while the wiki was answering
-    if _rules_of(contest, book) != rules:
+    # (a rename another request applied meanwhile: what was read still carries the old name)
+    if _rules_of(contest, book) != rules or \
+            UserRename.query.filter_by(wiki_domain=contest.wiki_domain).count() != renames:
         raise RulesChanged()
     blocked_users = excluded_usernames.union(bot_usernames)
     book_pts = get_book_points(contest, book)
@@ -1171,14 +1185,19 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
             continue
         if lp.get("unchanged"):
             # nothing changed on the wiki; only re-apply exclusions that admins may have edited
+            people = {(p_obj.proofreader or "").lower()} if p_obj else set()
+            if p_obj and p_obj.review_status == HELD and _dispute_of(p_obj):      # held as long as one of the two may earn it
+                people.add(str(_dispute_of(p_obj)["second"].get("user")).lower())
             if p_obj and p_obj.review_status not in ('unproofread', 'reverted') and (
-                    page_num in excluded_page_nums or (p_obj.proofreader or "").lower() in excluded_usernames):
+                    page_num in excluded_page_nums or people <= excluded_usernames):
                 _drop_page(contest, p_obj, "excluded")
             if p_obj and p_obj.validator and page_num in excluded_page_nums:
                 _set_validator(p_obj, None)     # excluded pages earn no validation points either
             continue
 
         is_excluded = page_num in excluded_page_nums or (lp.get("proofreader") or "").strip().lower() in blocked_users
+        if lp.get("needs_decision") and lp["dispute"]["second"]["user"].lower() not in blocked_users:
+            is_excluded = page_num in excluded_page_nums        # the first may not earn it, the second still may
         if lp.get("needs_decision") and lp.get("eligible") and not is_excluded and lp["level"] in (3, 4):
             p_obj, held = _apply_dispute(contest, book, p_obj, lp, book_pts)
             if held:
@@ -1285,7 +1304,8 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 # nothing left to decide on this page (a decision is kept while only the dates moved away)
                 p_obj.credit_dispute = p_obj.credit_decision = None
             if p_obj:
-                reason = ("excluded" if is_excluded else "not_proofread" if level < 3
+                gone = is_excluded or (p_obj.proofreader or "").lower() in excluded_usernames     # (no proofreader is read below level 3)
+                reason = ("excluded" if gone else "not_proofread" if level < 3
                           else NO_CREDIT if lp.get("reason") == NO_CREDIT
                           else OUTSIDE_WINDOW if lp.get("reason") == "first_proofread_outside_window" else "ineligible")
                 _drop_page(contest, p_obj, reason, level)
@@ -2840,9 +2860,13 @@ def api_update_contest_config(cid):
     # A new window or a changed exclusion list must re-check every page: pages excluded before keep
     # their last_rev_id and would otherwise stay dropped after the exclusion is lifted. Who the reviewers and
     # admins are decides what a reopening means (wiki_engine.resolve_claims).
-    if window_changed or {"excluded_users", "juries", "admins"} & set(changes):
+    if window_changed or "excluded_users" in changes:
         forget_page_revs(contest_id=c.id)
         c.last_synced_at = None
+    elif {"juries", "admins"} & set(changes):
+        forget_reopened_revs(c.id)
+        if not c.closed_at:             # (reopening does it for a closed one)
+            c.last_synced_at = None
     db.session.commit()
 
     if "submission_mode" in changes and apply_submission_mode(c):
@@ -3859,7 +3883,8 @@ def api_jury_submit(cid):
     if page.review_status == decision and same_user(page.reviewed_by, reviewer) \
             and bonus == (page.bonus_points or 0) \
             and clip(data.get("jury_note"), LEN_NOTE) == (page.jury_note or "") \
-            and not _wiki_edit_due(c, page, decision):
+            and not _wiki_edit_due(c, page, decision) \
+            and not (data.get("text_changed") and decision == "accepted" and c.jury_mode == "in_app_validate"):
         return jsonify({"success": True, "duplicate": True, "book_id": page.book_id,
                         "page_number": page.page_number, "wiki_result": {"saved_on_wiki": False}})
 
@@ -4098,8 +4123,11 @@ def _read_backup_upload():
 def _backup_problems(payload, c: Contest, user: str) -> list:
     """Backups are signed with the server secret: a contest admin cannot hand-craft one (e.g. to
     give pages points nobody earned). Only the tool admin may restore unsigned/legacy files."""
-    return backup_engine.validate_backup(payload, expected_contest_id=c.id, secret=app.secret_key,
-                                         allow_unsigned=is_super_admin(user))
+    problems = backup_engine.validate_backup(payload, expected_contest_id=c.id, secret=app.secret_key,
+                                             allow_unsigned=is_super_admin(user))
+    if not problems and payload["data"]["contest"].get("wiki_domain") != c.wiki_domain:
+        problems = ["different_wiki"]           # made before the contest moved to another wiki: other books and pages
+    return problems
 
 
 @app.route("/api/contests/<int:cid>/restore/validate", methods=["POST"])
@@ -4150,16 +4178,17 @@ def api_restore(cid):
         log.exception("restore failed for contest %s", c.id)
         return err("restore_failed", 500)
     try:
-        _after_restore(c)
+        _after_restore(c, to_int(payload["data"].get("last_rename"), 0, 0, MAX_ID))
     except Exception:
         db.session.rollback()
         log.exception("re-applying rules after the restore of contest %s failed", c.id)
     return jsonify({"success": True, **res})
 
 
-def _after_restore(c: Contest):
+def _after_restore(c: Contest, last_rename: int = 0):
     """A backup may be older than the central contest's current rules or than some account
-    renames: the central rules win again, and every rename known for the wiki is applied again."""
+    renames: the central rules win again, and every rename the backup does not contain yet is applied
+    again (never an older one: somebody else may have taken the old name since)."""
     db.session.refresh(c)
     if c.hub_id:
         apply_central_rules(c)
@@ -4168,7 +4197,7 @@ def _after_restore(c: Contest):
     if not allows_bonus(c):
         ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.bonus_points != 0) \
             .update({"bonus_points": 0}, synchronize_session=False)
-    for r in (UserRename.query.filter(UserRename.wiki_domain == c.wiki_domain)
+    for r in (UserRename.query.filter(UserRename.wiki_domain == c.wiki_domain, UserRename.id > last_rename)
               .order_by(UserRename.renamed_at, UserRename.id).all()):
         apply_user_rename(c.wiki_domain, r.old_name, r.new_name, r.renamed_at, only=c)
     c.rules_version = None      # the backup may have been decided by older rules: check all pages again
@@ -4577,8 +4606,9 @@ def sync_children(h: Hub, projects: list, actor: str):
         elif split_users(c.admins) != split_users(admins):
             log_action(c.id, "config_change", "admins", old=c.admins, new=admins, username=actor)
             c.admins = admins
-            forget_page_revs(contest_id=c.id)
-            c.last_synced_at = None
+            forget_reopened_revs(c.id)
+            if not c.closed_at:
+                c.last_synced_at = None
         c.hub = h
         if is_new:
             apply_central_rules(c)      # the others: propagate_central, which also brings their pages in line

@@ -677,9 +677,9 @@
         </div>
         <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('backupDesc') }}</p>
         <div class="flex flex-wrap gap-2">
-          <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="ps-btn ps-btn-primary no-underline max-w-full !whitespace-normal">{{ t('downloadJsonBackup') }}</a>
-          <a :href="'/api/contests/' + active.contest.id + '/backup-pages.csv'" class="ps-btn no-underline">{{ t('downloadPagesCsv') }}</a>
-          <a :href="'/api/contests/' + active.contest.id + '/export-csv'" class="ps-btn no-underline">{{ t('downloadCsv') }}</a>
+          <a :href="'/api/contests/' + active.contest.id + '/backup.json'" download @click="markBackupSoon" class="ps-btn ps-btn-primary no-underline max-w-full !whitespace-normal">{{ t('downloadJsonBackup') }}</a>
+          <a :href="'/api/contests/' + active.contest.id + '/backup-pages.csv'" download class="ps-btn no-underline">{{ t('downloadPagesCsv') }}</a>
+          <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline">{{ t('downloadCsv') }}</a>
         </div>
         <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
           <label class="ps-label">{{ t('restoreTitle') }}</label>
@@ -879,7 +879,7 @@
       <div v-if="active.contest.backup_reminder && !backupSnoozed(active.contest.id)" class="ps-callout flex flex-col sm:flex-row sm:items-center justify-between gap-2"
            :class="active.contest.backup_reminder.level === 'month' ? 'is-danger' : 'is-warn'">
         <span>{{ active.contest.backup_reminder.level === 'month' ? t('backupReminderMonth') : t('backupReminderWeek') }} ({{ fmtNum(active.contest.backup_reminder.days) }} {{ t('days') }})</span>
-        <a :href="'/api/contests/' + active.contest.id + '/backup.json'" @click="markBackupSoon" class="font-semibold underline shrink-0">{{ t('downloadJsonBackup') }}</a>
+        <a :href="'/api/contests/' + active.contest.id + '/backup.json'" download @click="markBackupSoon" class="font-semibold underline shrink-0">{{ t('downloadJsonBackup') }}</a>
         <button type="button" @click="snoozeBackup(active.contest.id)" class="font-semibold underline shrink-0 sm:ms-3">{{ t('dismissReminder') }}</button>
       </div>
 
@@ -1204,7 +1204,7 @@
             <button @click="generateResultsWikiTables" class="ps-btn ps-btn-primary no-underline transition max-w-full !whitespace-normal">
               {{ t('exportWikiTable') }}
             </button>
-            <a :href="'/api/contests/' + active.contest.id + '/export-csv'" class="ps-btn no-underline">
+            <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline">
               {{ t('downloadCsv') }}
             </a>
             <button v-if="active.contest.is_admin && !active.contest.closed && active.stats.rejected_hold_count > 0" @click="triggerBatchRevert"
@@ -1651,13 +1651,13 @@
     <div v-if="view === 'jury' && active" class="space-y-4 min-w-0 ps-view">
       <div class="ps-card p-3.5 space-y-3 min-w-0">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 min-w-0">
-          <button @click="openContest(active.contest.id, false)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature shrink-0">
-            <span><span class="inline-block rtl:-scale-x-100" aria-hidden="true">←</span> {{ active.contest.title }}</span>
+          <button @click="openContest(active.contest.id, false)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature min-w-0">
+            <span class="min-w-0 break-words"><span class="inline-block rtl:-scale-x-100" aria-hidden="true">←</span> {{ active.contest.title }}</span>
           </button>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto min-w-0">
+          <div class="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-row items-stretch lg:items-center gap-2 w-full lg:w-auto min-w-0 lg:shrink-0">
             <select v-model="juryBookId" @change="loadNextJuryPage(0)"
-                    class="ps-input ps-input-sm w-full lg:w-72 max-w-full truncate font-medium">
+                    class="ps-input ps-input-sm w-full lg:w-52 xl:w-72 max-w-full truncate font-medium">
               <option :value="null">{{ t('anyBook') }}</option>
               <option v-for="b in active.books" :key="b.id" :value="b.id" :title="b.title">
                 {{ shorten(b.title, 48) }} ({{ fmtNum(b.pending) }})
@@ -1722,7 +1722,7 @@
                     (!selectMode && juryPage && juryPage.id === q.id ? 'ring-2 ring-ws-cerulean font-bold ' : '') + (
                     q.review_status === 'accepted' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' :
                     q.review_status === 'rejected' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' :
-                    q.review_status === 'needs_fix' ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300' :
+                    q.review_status === 'needs_fix' ? 'bg-orange-500/15 text-orange-800 dark:text-orange-300' :
                     'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300')
                   ]"
                   class="px-2.5 py-1 rounded-md text-xs tabular-nums transition shrink-0 select-none">
@@ -1809,17 +1809,17 @@
             <div v-else-if="juryPaneTab === 'edit'" class="p-3.5 sm:p-4 space-y-3 flex-1">
               <div>
                 <label class="ps-label !text-xs">{{ t('header') }}</label>
-                <input v-model="juryPage.header" type="text"
+                <input v-model="juryPage.header" :readonly="active.contest.jury_mode !== 'in_app_validate'" type="text"
                        class="ps-input ps-input-sm font-mono" />
               </div>
               <div>
                 <label class="ps-label !text-xs">{{ t('body') }}</label>
-                <textarea v-model="juryPage.body" rows="13"
+                <textarea v-model="juryPage.body" :readonly="active.contest.jury_mode !== 'in_app_validate'" rows="13"
                           class="ps-input leading-relaxed"></textarea>
               </div>
               <div>
                 <label class="ps-label !text-xs">{{ t('footer') }}</label>
-                <input v-model="juryPage.footer" type="text"
+                <input v-model="juryPage.footer" :readonly="active.contest.jury_mode !== 'in_app_validate'" type="text"
                        class="ps-input ps-input-sm font-mono" />
               </div>
             </div>
@@ -3197,7 +3197,7 @@ createApp({
     safeUrl(u) { return safeUrl(u); },
     reviewStatusClass(st) {
       return { accepted: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300', pending_review: 'border-amber-500/30 text-amber-700 dark:text-amber-300',
-               needs_fix: 'border-orange-500/30 text-orange-700 dark:text-orange-300', rejected: 'border-rose-500/30 text-rose-700 dark:text-rose-300',
+               needs_fix: 'border-orange-500/30 text-orange-800 dark:text-orange-300', rejected: 'border-rose-500/30 text-rose-700 dark:text-rose-300',
                reverted: 'border-slate-400/60 text-slate-600 dark:text-slate-400 line-through decoration-slate-400/60',
                validated: 'border-violet-500/30 text-violet-700 dark:text-violet-300', held: 'border-ws-dark/40 text-ws-dark dark:text-ws-nature' }[st] || 'border-slate-300';
     },
@@ -3610,6 +3610,7 @@ createApp({
       try {   // cached contest data may include admin-only fields of the previous user
         Object.keys(localStorage).filter(k => k.startsWith('ps_contest_') || k.startsWith('ps_central_') || k === 'ps_cache_idx').forEach(k => localStorage.removeItem(k));
       } catch (e) { /* storage unavailable */ }
+      this.juryPage = null; Object.keys(JURY_DRAFTS).forEach(k => delete JURY_DRAFTS[k]);
       await this.loadSession(); this.goHome();
     },
     async loadContests() {
@@ -3815,8 +3816,9 @@ createApp({
       catch (e) { this.notify(this.t('err_generic'), 'error'); }
     },
     async approveCentral(decision) {
-      const r = await this.api(`/api/central/${this.central.central.slug}/approve`, { method: 'POST', json: { decision } });
-      if (r.ok) { this.notify(decision === 'approved' ? this.t('contestApproved') : this.t('contestRejected'), 'success'); await this.openCentral(this.central.central.slug, false); this.loadContests(); }
+      const slug = this.central.central.slug;
+      const r = await this.api(`/api/central/${slug}/approve`, { method: 'POST', json: { decision } });
+      if (r.ok) { this.notify(decision === 'approved' ? this.t('contestApproved') : this.t('contestRejected'), 'success'); if (this.central && this.central.central.slug === slug) await this.openCentral(slug, false); this.loadContests(); }
       else this.notify(this.errText(r.data), 'error');
     },
 
@@ -4208,7 +4210,7 @@ createApp({
       this.busy = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${b.id}/update`, { method: 'POST', json: body });
       this.busy = false;
-      if (r.ok) { this.bookOpen = this.bookEdit = null; await this.refreshContest(); if (this.active) this.backToConfig(this.active.contest.id); this.notify(this.t('bookUpdated'), 'success'); }
+      if (r.ok) { if (this.bookOpen === b.id) this.bookOpen = this.bookEdit = null; await this.refreshContest(); if (this.active) this.backToConfig(this.active.contest.id); this.notify(this.t('bookUpdated'), 'success'); }
       else this.notify(this.errText(r.data), 'error');
     },
     async addBookToContest() {
@@ -4554,8 +4556,10 @@ createApp({
       if (this.juryBookId) p.set('book_id', this.juryBookId);
       if (this.juryContributor) p.set('contributor', this.juryContributor);
       if (this.juryScope) p.set('scope', this.juryScope);
-      const r = await this.api(`/api/contests/${this.active.contest.id}/bulk/candidates?${p.toString()}`);
-      if (this.view !== 'jury') return;
+      const cid = this.active.contest.id;
+      const r = await this.api(`/api/contests/${cid}/bulk/candidates?${p.toString()}`);
+      const now = { status: this.juryStatusFilter === 'all' ? 'pending_review' : this.juryStatusFilter, book_id: String(this.juryBookId || ''), contributor: this.juryContributor || '', scope: this.juryScope || '' };
+      if (this.view !== 'jury' || !this.onContest(cid) || Object.keys(now).some(k => now[k] !== (p.get(k) || ''))) return;    // another filter by now
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       this.selectedIds = r.data.pages.map(x => x.id);
     },
@@ -4564,7 +4568,7 @@ createApp({
     /* corrections and a note typed on a page wait for the reviewer when they look at another one first */
     juryDirty() {
       const p = this.juryPage;
-      return !!(p && p.loaded && (this.pageText(p) !== p.loaded || (this.juryNote || '') !== (p.jury_note || '')));
+      return !!(p && p.loaded && (this.pageText(p) !== p.loaded || (this.juryNote || '') !== (p.jury_note || '') || (this.juryBonus || 0) !== (p.bonus_points || 0)));
     },
     keepDraft() {
       const p = this.juryPage;
@@ -4614,8 +4618,9 @@ createApp({
     },
     /* a page fetched in advance is shown at once and claimed now: somebody else may have taken or decided it meanwhile */
     async holdPage(p) {
+      const seq = this._jurySeq;
       const r = await this.api(`/api/contests/${this.active.contest.id}/jury/lock`, { method: 'POST', json: { page_id: p.id } });
-      if (this.view !== 'jury' || !this.juryPage || this.juryPage.id !== p.id) return;
+      if (this.view !== 'jury' || !this.juryPage || this.juryPage.id !== p.id || seq !== this._jurySeq) return;     // (the reviewer has asked for another page)
       const decided = r.ok && r.data.review_status !== p.review_status;
       if (r.ok && !decided) return;
       if (!r.ok && !(r.status >= 400 && r.status < 500 && r.status !== 429)) return;              // no connection: the decision itself will tell
@@ -4655,11 +4660,17 @@ createApp({
       else p.preview = r.ok ? 'empty' : 'failed';
     },
     pageText(p) { return JSON.stringify([p.header, p.body, p.footer]); },
-    async submitJuryDecision(decision) {
+    async submitJuryDecision(decision, withoutText = false) {
       if (!this.juryPage || this.busy) return;
+      const text_changed = !!this.juryPage.loaded && this.pageText(this.juryPage) !== this.juryPage.loaded;
+      if (text_changed && decision !== 'accepted' && !withoutText) {          // only accepting saves the text on the wiki
+        const id = this.juryPage.id;
+        this.ask(this.t('unsavedTextTitle'), this.t('unsavedTextConfirm'), () => { if (this.juryPage && this.juryPage.id === id) this.submitJuryDecision(decision, true); });
+        return;
+      }
       const page = this.juryPage, snapshot = { page, note: this.juryNote, bonus: this.juryBonus, queue: this.juryQueue };
       const payload = { page_id: page.id, decision, bonus_points: this.juryBonus, jury_note: this.juryNote,
-                        header: page.header, body: page.body, footer: page.footer, rev_id: page.rev_id || null };
+                        header: page.header, body: page.body, footer: page.footer, rev_id: page.rev_id || null, text_changed };
       const c = this.active.contest, saved = () => this.view === 'jury' && this.onContest(c.id);      // the reviewer may leave while it is being saved
       this.busy = true;
       // Optimistic UI: jump to the prefetched page immediately, roll back if the server refuses.
@@ -4669,6 +4680,7 @@ createApp({
       this.busy = false;
       if (!r.ok) {
         if (jumped && saved() && !moved()) {
+          this.keepDraft();                             // what was typed on the next page meanwhile
           this._jurySeq = (this._jurySeq || 0) + 1; this.juryLoading = false;       // back to the page: a list still on its way must not replace it
           this.juryPage = snapshot.page; this.juryNote = snapshot.note; this.juryBonus = snapshot.bonus; this.juryQueue = snapshot.queue; this.prefetchNext(); }
         this.notify(this.errText(r.data), 'error');
@@ -4676,8 +4688,8 @@ createApp({
       }
       const q = this.juryQueue.find(x => x.id === page.id); if (q) q.review_status = decision;
       const wr = r.data.wiki_result || {};
-      if (wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
-      else if (wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', this.digits(page.page_number)), 'success');
+      if (decision === 'accepted' && wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
+      else if (decision === 'accepted' && wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', this.digits(page.page_number)), 'success');
       else if (!wr.saved_on_wiki && (wr.error || wr.skipped) && decision === 'accepted' && c.jury_mode === 'in_app_validate')
         this.notify(wr.error ? this.t('acceptedWikiNotice').replace('{e}', () => wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
       else if (!wr.saved_on_wiki && (wr.error || wr.skipped) && decision === 'rejected' && c.reject_action === 'instant_revert')
