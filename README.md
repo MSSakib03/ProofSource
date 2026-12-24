@@ -51,7 +51,7 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 | | |
 |---|---|
 | 🔍 **Automatic tracking** | Pages proofread inside the contest window are detected from the wiki history. |
-| ✅ **Review workflow** | Accept, Needs fix or Reject, with notes, quick feedback chips and optional bonus points. |
+| ✅ **Review workflow** | Accept, Needs Fix or Reject, with notes, quick feedback chips and optional bonus points. |
 | ⚖️ **Fair review distribution** | Open for all reviewers, or pages split equally among them in book order. |
 | 📝 **Three ways to submit** | Automatic, semi-automatic (participants enrol) or manual (participants pick and submit their pages). |
 | ↩️ **Nothing silently disappears** | A page set back to *Not proofread* stays on record as *Rejected* with 0 points. |
@@ -68,22 +68,24 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 ## Getting started
 
 1. Open **https://proofsource.toolforge.org**.
-2. Click **MediaWiki Login** (top right) and press **Allow** on Meta-Wiki. The tool never sees your password.
-3. Use the globe button in the top bar to pick the language (English is the default; the menu lists English, Bangla, then the rest in alphabetical order). The **AA** button opens **Appearance**: theme (light, dark or the same as your device), text size, digits, spacing, and how leaderboards look: the design, the podium, the points race (each row fills with its share of the first place's points), your own rank at the top, the icon key and how many rows are shown first. Phones and computers are set separately: pick the device at the top of the panel. Your choices are kept in your browser; *Back to defaults* clears them. On computers the moon button switches the theme directly. **Log out** is in the menu under your name.
+2. Click **MediaWiki Login** (top right) and press **Allow** on Meta-Wiki. The tool never sees your password. If you logged in from the page of a contest or a central contest, you come back to that page, not to the home page.
+3. Use the 文A button in the top bar to pick the language (the menu lists English, Bangla, then the rest in alphabetical order). On your first visit the interface follows your browser's language when the tool has it, otherwise it is in English; a language you pick is remembered. The **AA** button opens **Appearance**: theme (light, dark or the same as your device), text size, digits, spacing, and how leaderboards look: the design, the podium, the points race (each row fills with its share of the first place's points), your own rank at the top, the icon key and how many rows are shown first. Phones and computers are set separately: pick the device at the top of the panel. Your choices are kept in your browser; *Back to defaults* clears them. On computers the moon button switches the theme directly. **Logout** is in the menu under your name.
 
-All dates and times are shown in **UTC**.
+All dates and times are shown in **UTC**. The browser tab shows the name of the contest that is open.
 
-On the home page, contests are grouped into **Active, Upcoming, Ended and Pending Approval**. Use the search box and the **language / project** filter to find yours. Central contests appear as a folder: expanded while running, folded otherwise. Click the arrow to toggle.
+On the home page, contests are grouped into **Active, Upcoming, Ended and Pending Approval**, with **All** beside them. Use the search box (it finds a contest by its name or by its project) and the **All languages / projects** filter to find yours; when nothing matches on the open tab, a button leads to the matches under **All**. Central contests appear as a folder: expanded while running, folded otherwise. Click the arrow to toggle. On computers, **How it works** opens this guide (the Bangla guide when the interface is in Bangla).
 
 ---
 
 ## For participants
 
 ### Taking part
-1. Open the contest from the home page, or use the direct link from the organizers (for example `/contest/bn/wcnov26`).
+1. Open the contest from the home page, or use the direct link from the organizers (for example `/contest/bn/wcnov26`). If the link is wrong or the contest was removed, the tool says so and shows the home page.
 2. The **Index Books** tab lists the books in the contest, their points per page and any book-specific time window.
 3. Click **Proofread Any Page** (you need to be logged in) to open a random unproofread page on Wikisource. You can pick a book first. The page is reserved for you for 20 minutes.
 4. Proofread it on Wikisource as usual and save it as **Proofread**. The tool picks it up automatically. Press **Sync** (↻) to refresh immediately.
+
+Under the reviewers, the contest page lists the **Contest admins**; each name opens that person's talk page on the wiki, so you know whom to ask.
 
 ### How your pages enter the contest
 The organizers choose one of three submission modes; the contest page shows which one is used.
@@ -92,18 +94,20 @@ The organizers choose one of three submission modes; the contest page shows whic
 |---|---|
 | **Automatic submission** | Nothing. Every page of yours that meets the rules is listed automatically. |
 | **Semi-automatic (enrol)** | Press **Enrol** once (next to *My Pages*). From then on your qualifying pages are listed automatically — including the ones you proofread in this contest before enrolling. Pages of people who did not enrol are not listed. |
-| **Manual submission** | Press **Submit pages**. A list of your qualifying pages that are not submitted yet appears; tick the ones you want (or **Select all**) and press **Submit**. Use **Check the wiki again** if a page you just proofread is missing. Submissions stay open until 24 hours after the contest ends. |
+| **Manual submission** | Press **Submit pages**. A list of your qualifying pages that are not submitted yet appears; tick the ones you want (or **Select all**) and press **Submit n page(s)**. Use **Check the wiki again** if a page you just proofread is missing. Submitting starts when the contest starts and stays open until 24 hours after it ends; after the end the contest page shows until when. |
 
 ### My Pages
 **My Pages** opens your own page (`…/me`) with:
-- your rank, proofread, accepted and pending counts and total points; *Needs fix* and *Rejected* appear when you have such pages
-- a breakdown by book
-- every page with its status and the reviewer's note (on phones: page names are shortened, status and points share one line, and the note appears only when there is one)
+- your rank, proofread, accepted and pending counts and total points; *Needs Fix* and *Rejected* appear when you have such pages
+- a breakdown by book, the book with the most pages first; the first five are shown and **Show more** opens the rest
+- every page with its status and the reviewer's note, with the reviewer's name before it; a page that is waiting for review again shows no earlier verdict (on phones: page names are shortened, status and points share one line, and the note appears only when there is one)
+- under a page that was put aside, the reason (for example *Status set back on the wiki* or *Outside the contest dates*); under your own *Needs Fix* pages, an **Edit on Wiki** link
+- a **Sync Now** button when the list is empty
 
 Click any name on the leaderboard to see that participant's pages in the same way.
 
-### When a page "Needs fix"
-Pages a reviewer sends back appear at the top of the contest page under **Pages Requiring Your Revision**, with the note. Click **Edit on Wiki**, fix the page, and it goes back to the review queue.
+### When a page "Needs Fix"
+Pages a reviewer sends back appear at the top of the contest page under **Pages Requiring Your Revision**, with the note. The first three are listed; **Show more** opens the rest. Click **Edit on Wiki**, fix the page and save it as *Proofread* again: after the next sync it goes back to the reviewers.
 
 ---
 
@@ -135,27 +139,29 @@ If a reviewer or the proofreader reopened it and the next person only flips the 
 - If it happens only after the contest, the page stays with its earlier proofreader (marked *Kept*).
 - For a page proofread before the contest, nobody earns it.
 
+**After the contest has ended.** If someone sets a page back to *Not proofread* and it is marked *Proofread* again without new text, or by its own proofreader, the page stays with the person who earned it in the contest. If somebody else proofreads it again with new text after the end, nobody earns it.
+
 A revision without a quality tag (broken page markup) does not change the page's status.
 
 **Rejected pages.** Once a page is in the contest it is never silently removed. If it later stops qualifying — for example someone sets it back to *Not proofread* on the wiki — it stays on record as **Rejected** with **0 points** (in contests with review it is called **Rejected automatically**, so it is not mistaken for a reviewer's rejection), it is not sent for review, and the change is written to the activity log. You can see these pages in their own tab, on the leaderboard and on everyone's page list. If the page is proofread again, it returns to the review queue automatically.
 
-**Points:** in contests *with review*, points are added when a page is **accepted**. In contests *without review*, every eligible page counts directly. Validation earns points only if the contest gives validation points. Validation points are automatic: validated pages are never listed for review, and validating a page that was proofread *before* the contest still counts (the first Proofread → Validated change must happen inside the contest, by someone other than the proofreader). Example: 3 points per proofread and 1 per validation, 5 proofread + 3 validated = 18 points.
+**Points:** in contests *with review*, points are added when a page is **accepted**. In contests *without review*, every eligible page counts directly. Validation earns points only if the contest gives validation points. Validation points are automatic: validated pages are never listed for review, and validating a page that was proofread *before* the contest still counts (the first Proofread → Validated change must happen inside the contest, by someone other than the proofreader). Example: 3 points per proofread and 1 per validation, 5 proofread + 3 validated = 18 points. After the contest has ended, the contest page says that the results are not final yet as long as pages are still waiting for review.
 
-**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). In contests with review the CSV and wikitable exports show the bonus as well; the wikitable leaves out Pending, Needs fix and Rejected. Automatically rejected pages are in neither.
+**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs Fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). In contests with review the CSV and wikitable exports show the bonus as well; the wikitable leaves out Pending, Needs Fix and Rejected. Automatically rejected pages are in neither.
 
 ---
 
 ## For reviewers (juries)
 
-If you are a reviewer, the contest page shows a **Review (n)** button.
+If you are a reviewer, the contest page shows a **Review (n)** button. The number is the number of pages the panel opens with: the pages waiting for review, never your own; in *Equal share*, the pages waiting in your own share (also for an admin who is one of the reviewers).
 
 ### The review panel
 - **Filters:** book, participant and status (pending / accepted / needs fix / rejected / all).
 - **Page chips:** all pages in the filter are listed at the top; click one to open it.
-- **Views:** rendered text, wikitext editor, and a diff of the first vs. latest revision. The scanned page is on the right, with zoom.
-- **Quick feedback:** one-click notes such as "Spelling errors", or write your own.
+- **Views:** **Rendered View**, **Wikitext** and **Diff (1st vs Latest)** (the first revision against the latest). **Wikitext** is for reading: its fields are greyed, and **Edit on Wiki** opens the page for editing on the wiki. Only in a contest that validates directly on Wikisource is this tab the **Wikitext Editor**; what you change there is saved on Wikisource when you accept the page. The scanned page is on the right, with zoom.
+- **Quick Feedback:** one-click notes such as "Spelling errors", or write your own. When a page comes back after a fix, the note it got last time is shown next to the field as **Earlier note**; it is not filled in again.
 - **Bonus:** if the contest allows it, add bonus points when accepting.
-- **Decisions:** Accept, Needs fix or Reject. The next page loads immediately.
+- **Decisions:** Accept, Needs Fix or Reject. The next page loads immediately.
 
 If the contest uses **"Validate directly on Wikisource"**, accepting also sets the page to *Validated* on Wikisource under your name. With **"Immediately revert"**, rejecting sets it back to *Not proofread*.
 
@@ -165,9 +171,9 @@ They work with any keyboard layout, including Bangla/Avro, and never fire while 
 | Shortcut | Action |
 |---|---|
 | <kbd>Alt</kbd> + <kbd>A</kbd> | Accept (and next) |
-| <kbd>Alt</kbd> + <kbd>F</kbd> | Needs fix |
+| <kbd>Alt</kbd> + <kbd>F</kbd> | Needs Fix |
 | <kbd>Alt</kbd> + <kbd>R</kbd> | Reject |
-| <kbd>Alt</kbd> + <kbd>N</kbd> | Next page |
+| <kbd>Alt</kbd> + <kbd>N</kbd> | Next Page |
 
 ### Rules
 - **You can never review your own pages.** They do not appear in your queue.
@@ -192,13 +198,13 @@ Click **Create Contest** on the home page and fill in:
 
 | Field | Notes |
 |---|---|
-| Name, project, description | The project list holds every Wikisource and updates itself when a new one is created. Open it and scroll, or type a language code (`bn`, `as`) or a name and press Enter. For a wiki that is not listed yet choose **Other Wikisource** and type only its language code; `.wikisource.org` is already there. The project cannot be changed once pages are recorded. |
+| Name, project, description | The project list holds every Wikisource and updates itself when a new one is created. Open it and scroll, or type a language code (`bn`, `as`) or a name and press Enter. For a wiki that is not listed yet choose **Other Wikisource (not in the list)…** and type only its language code; `.wikisource.org` is already there. The project cannot be changed once pages are recorded. |
 | Link slug | e.g. `wcnov26` → `/contest/bn/wcnov26`. Leave empty for a random one. |
 | Start / end (UTC) | |
 | Points | Default points per page; validation points (0 = validation is not counted or shown); max bonus. |
 | Admins, reviewers | Comma-separated Wikimedia usernames. |
 | Excluded users | Bots are excluded automatically. |
-| Review | *With review*, or *Without review* (like a Proofread Week). |
+| Review | *With Review*, or *Without Review* (like a Proofread Week). |
 | Review distribution | *Open for all* or *Equal share*. |
 | Review mode | Accept/reject in the tool only, or validate directly on Wikisource. |
 | Submission | *Automatic*, *Semi-automatic (enrol)* or *Manual submission* (see [How your pages enter the contest](#how-your-pages-enter-the-contest)). Switching to automatic lists every page that is waiting; switching to semi-automatic lists the waiting pages of enrolled participants. |
@@ -210,38 +216,42 @@ Press **Save Configuration**: a short summary of the settings appears. Check it 
 
 If you are an administrator of that Wikisource, the contest is active immediately. Otherwise it waits until a local administrator or the tool admin approves it.
 
+If the contest is rejected, its page says so to its organisers: only its admins and those who can approve it still see it (under **All** on the home page), and a tool admin or a Wikisource administrator can still approve it later. Until a contest is approved, its page has no **Sync** and no **Review** button. A contest without books says so on its page, and its admins get an **Add Book** button there, which opens the **Books** tab.
+
 ### Configuration (⚙)
-- **New contest:** the tabs are walked through with **Next**; only the last tab (**Books**) has **Save configuration**.
+- **New contest:** the tabs are walked through with **Next**; only the last tab (**Books**) has **Save Configuration**.
 - **Existing contest:** edits made on one tab are kept when you switch tabs or save a book; a dot marks tabs with unsaved edits, and the confirmation lists only what changed.
 - **Required fields** are marked with a red `*`: contest name, Wikisource project, start and end time (central: also at least one project).
 - **Once the contest has started** its link slug and Wikisource project are fixed. The start time can still be moved after confirming a warning, because it changes which pages count. The end time can move too, earlier or later, also into the past or after the contest has ended. Pages and points then follow the new dates at the next sync: pages proofread after a new, earlier end stop counting and are listed as *Rejected — outside the contest dates*; when the end moves later again, they come back with the review they had. Extending an ended contest counts the pages proofread since. Risky changes to a running contest (points, excluded users, review mode, submission mode) show a ⚠ explanation in the confirmation. A book's own dates must stay inside the contest's dates (if the contest end moves before a book's own end, the contest end applies).
+- **Excluded by mistake:** when a user, or pages of a book, are excluded and then included again, the pages return at the next sync with the reviewers' decisions, bonus and notes, as they do after a date change. Only a page that was set back on the wiki in the meantime is reviewed again.
 - Every setting can be changed later, and each change is recorded in the **Activity Log**.
-- The configuration page has tabs: **General**, **Rules & points**, **Review**, **Books** and **Backup**. The first three are saved together with **Save configuration**.
-- **Books:** every book is one row; **Edit** opens it to set custom points, excluded pages and a book-specific time window, then press **Save book**. Books are saved one at a time, not with **Save configuration**.
+- The configuration page has tabs: **General**, **Rules & points**, **Review**, **Books**, **Close** and **Backup**. The first three are saved together with **Save Configuration**.
+- **Books:** every book is one row; **Edit** opens it to set custom points, excluded pages and a book-specific time window, then press **Save book**. Books are saved one at a time, not with **Save Configuration**.
   - Excluded pages: `1-5, 12` excludes pages 1 to 5 and page 12. Invalid input is rejected with a message.
   - An empty book window means the contest window applies. A book window must lie inside the contest dates.
-- **Removing a book:** *Retain pages & points* stops tracking but keeps earned points; *Delete book* removes its pages and points.
+- **Removing a book:** *Retain Proofread Pages & Points* stops tracking but keeps earned points; *Delete Book & Deduct Points* removes its pages and points.
 - **Changing the slug** keeps old links working; they redirect to the new one.
-- **Notice board:** shown on the dashboard when filled in, completely hidden when empty. Supports `[[Page|text]]`, `[https://link text]` and `'''bold'''`.
+- **Notice Board:** shown on the dashboard when filled in, completely hidden when empty. Supports `[[Page|text]]`, `[https://link text]` and `'''bold'''`.
 
 ### Equal share reviewing
 With **Equal share**, pending pages are divided equally among reviewers, keeping consecutive pages of the same book together.
 - Turned on **before** the contest, new pages are shared out as they arrive.
 - Turned on **midway**, pages already reviewed count toward each reviewer's share. Example: 1000 pages and 5 reviewers means 200 each, so a reviewer who already did 20 gets 180 more.
 - Changing the reviewer list re-balances the pages.
+- Each reviewer's **Review (n)** button counts the pages waiting in their own share, and **Reviewer Statistics** gets a **Pending** column: the pages waiting with each reviewer.
 - As an admin, switch between **Mine / All** in the review panel.
 
 ### Results & statistics
-- **Generate WikiTable result code:** the leaderboard and reviewer statistics as wiki tables, ready to paste on-wiki.
-- **Download leaderboard CSV**
+- **Generate WikiTable Result Code:** the leaderboard and reviewer statistics as wiki tables, ready to paste on-wiki; the **Copy** button next to it copies the code.
+- **Download Leaderboard CSV**
 - A daily proofreading chart.
-- **Revert rejected pages:** with the batch rule, set rejected pages back to *Not proofread* after the contest (one click works through all of them).
+- **Revert Rejected to Not Proofread:** with the batch rule, set rejected pages back to *Not proofread* after the contest (one click works through all of them).
 
 ### Messages to participants
 On a participant's page, reviewers and admins see **Message about pages** when that person has pages that *need a fix* or were *not accepted*. A message is prefilled (with the reviewer's reasons), freely editable wikitext, and is posted on the participant's talk page on the wiki with your account. A page already mentioned is not offered again until it gets a new decision.
 
 ### Closing a contest
-In **⚙ Configuration → Close**, a contest admin or a tool admin can **close** a contest once its results are final. A closed contest no longer reads Wikisource, accepts no reviews, submissions, enrolments, book changes or backup restores, and its result-changing settings (dates, points, reviewers, books…) are locked; title, description, link, announcements and admins stay editable. The contest page shows *Closed — results are final*. It can be **reopened** at any time from the same tab; reopening catches up with the wiki. Both actions are written to the activity log. `manage.py rescan` skips closed contests.
+In **⚙ Configuration → Close**, a contest admin or a tool admin can **close** a contest once its results are final. A closed contest no longer reads Wikisource, accepts no reviews, submissions, enrolments, book changes or backup restores, and its result-changing settings (dates, points, reviewers, books…) are locked; title, description, link, announcements and admins stay editable. The contest page shows *Closed — results are final*; it has no **Review** button any more and no longer asks participants for corrections (no **Pages Requiring Your Revision**, no edit links). It can be **reopened** at any time from the same tab; reopening catches up with the wiki. Both actions are written to the activity log. Only an approved contest can be closed, and a closed contest has to be reopened before it can be approved. `manage.py rescan` skips closed contests.
 
 ### Deleting a contest (tool admin)
 Deleting moves a contest to the **Trash** (visible to tool admins only). It is restorable for 7 days, after which it is removed for good; the trash can also be emptied at any time.
@@ -253,11 +263,11 @@ Visible to admins only. It records who changed what and when, with old and new v
 In the **Backup** tab of the configuration page:
 - **Download full backup (JSON):** the complete contest, restorable. A copy is also kept on the server.
 - **Download all pages (CSV):** for spreadsheets.
-- **Restore:** choose a JSON backup. It is verified first, then press **Restore this backup**. A safety copy of the current data is saved automatically. Only an intact backup of this same contest is accepted. Every backup is signed by the server; backups made elsewhere (or old, unsigned ones) can only be restored by the tool admin. A restore never changes the contest's approval, creator, wiki or link.
+- **Restore:** choose a JSON backup. It is verified first, then press **Restore this backup**. A safety copy of the current data is saved automatically. Only an intact backup of this same contest is accepted. Every backup is signed by the server; backups made elsewhere (or old, unsigned ones) can only be restored by the tool admin. The contest's name, settings, admins and reviewers go back to those in the file too (the confirmation says so). A restore never changes the contest's approval, creator, wiki or link.
 - **Reminders:** you are reminded on the dashboard if no backup was taken for 7 days.
 
 ### Deleting a contest
-Admins cannot delete a contest themselves. In the **Danger zone** of the configuration page (its **Backup** tab), click **Request deletion** and give a reason. The tool admin reviews the request and deletes the contest, saving a full backup on the server first. You can **cancel the request** at any time before that.
+Admins cannot delete a contest themselves. In the **Danger zone** of the configuration page (its **Backup** tab), click **Request deletion**; a dialog asks for the reason, which the tool admin will see. The tool admin reviews the request and deletes the contest, saving a full backup on the server first. **Cancel request** withdraws it at any time before that.
 
 ---
 
@@ -284,9 +294,9 @@ Created by the tool admin or by an administrator of any included Wikisource, the
 - Dates, points per page, validation points and the centrally fixed rules are locked (greyed out). Rules marked *Project decides* are yours to choose.
 
 ### The central contest page
-- **Global leaderboard:** points from all projects combined. The same username on different wikis counts as one person, with a per-project breakdown.
+- **Global Leaderboard:** points from all projects combined. The same username on different wikis counts as one person, with a per-project breakdown.
 - **Included projects:** each project's admins, books, participants and points.
-- **Results & statistics:** a combined WikiTable result generator (with a copy button), a daily chart and a project comparison.
+- **Results & Statistics:** a combined WikiTable result generator (with a copy button), a daily chart and a project comparison.
 
 ---
 
@@ -294,8 +304,8 @@ Created by the tool admin or by an administrator of any included Wikisource, the
 
 If you are an administrator (sysop) of a Wikisource:
 - Contests you create on your wiki are active immediately.
-- Contests created by others on your wiki show **Approve & Activate** and **Reject** at the top.
-- You can also approve central contests that include your wiki.
+- Contests created by others on your wiki show **Approve & Activate** and **Reject** at the top. **Reject** asks you to confirm; a rejected contest can still be approved later, from its own page, by anyone who may approve it.
+- You can also approve central contests that include your wiki. A central contest that has a closed project cannot be rejected.
 
 The **Pending Approval** tab on the home page lists everything waiting.
 
@@ -303,12 +313,12 @@ The **Pending Approval** tab on the home page lists everything waiting.
 
 ## For tool admins
 
-Tool admins can approve any contest, delete contests when their admins ask for it and take database snapshots. Open **Tool settings** in the top menu to see the list:
+Tool admins can approve any contest, delete contests when their admins ask for it and manage the list of tool admins. Open **Tool settings** in the top menu to see the list:
 - **Permanent** tool admins come from the server configuration (`PROOFSOURCE_SUPER_ADMINS`; by default *MS Sakib*) and cannot be removed from the page.
 - Any tool admin can **add** another tool admin by Wikimedia username, or **remove** one that was added there. Every change is recorded.
 
 **Leaderboard design.** Tool admins choose how leaderboards look, separately for phones and for computers:
-- For the whole tool: **Tool settings → Default appearance**. The other defaults (theme, text size, podium, rank…) are there too, and so is the list of **designs open to everyone**: visitors can pick one of those for themselves. With none ticked, everyone sees the default.
+- For the whole tool: **Tool settings → Default appearance**. The other defaults (theme, text size, podium, rank…) are there too, and so is the list **Designs open to everyone**: visitors can pick one of those for themselves. With none ticked, everyone sees the default.
 - For one contest: **Configuration → Appearance** (only tool admins see this tab). *Default* there means the contest follows the tool-wide choice.
 
 The designs are *Classic* (the default), *Progress bar*, *Icons*, *Compact* (tap a row for its counts), *Small table*, *Podium* and *Points race*. A central contest's combined leaderboard always keeps its own table. The podium, *Your rank* and the points race can be used with any of them, and with a central contest's table. A visitor's own choice comes first, then the contest's design, then the tool's.
@@ -353,7 +363,7 @@ The contest probably uses *Equal share*, so you see only the pages assigned to y
 <details>
 <summary><b>Login does not work.</b></summary>
 
-Reload the page (<kbd>Ctrl</kbd>+<kbd>F5</kbd>) and click **MediaWiki Login** again. If it still fails, contact the tool maintainer.
+A failed or cancelled login shows a small page with a **Back to ProofSource** link (a wrong address and a server error show the same kind of page). Go back, reload the page (<kbd>Ctrl</kbd>+<kbd>F5</kbd>) and click **MediaWiki Login** again. If it still fails, contact the tool maintainer.
 </details>
 
 <details>
