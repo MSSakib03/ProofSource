@@ -406,6 +406,7 @@
  "revertRemaining": "Em falta: {n} — execute de novo",
  "batchRevertConfirm": "Repor as páginas rejeitadas como «Não revista» na Wikisource?",
  "networkError": "Erro de rede — tente novamente",
+ "createdBefore": "Já tinha sido criado na primeira tentativa. As alterações posteriores não foram aplicadas; adicione-as nas definições.",
  "err_generic": "Ocorreu um erro",
  "err_auth_required": "Inicie sessão primeiro",
  "err_unauthorized": "Não tem permissão para fazer isto",

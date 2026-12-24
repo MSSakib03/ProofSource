@@ -406,6 +406,7 @@
  "revertRemaining": "Quedan {n}: ejecútalo de nuevo",
  "batchRevertConfirm": "¿Revertir en Wikisource las páginas rechazadas a «No corregida»?",
  "networkError": "Error de red: inténtalo de nuevo",
+ "createdBefore": "Ya se creó en el primer intento. Los cambios posteriores no se aplicaron; añádalos en la configuración.",
  "err_generic": "Algo salió mal",
  "err_auth_required": "Accede primero",
  "err_unauthorized": "No tienes permiso para hacer esto",

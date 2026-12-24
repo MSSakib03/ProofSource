@@ -406,6 +406,7 @@
  "revertRemaining": "Pozostało: {n} — uruchom ponownie",
  "batchRevertConfirm": "Cofnąć odrzucone strony do „przepisanej” na Wikiźródłach?",
  "networkError": "Błąd sieci — spróbuj ponownie",
+ "createdBefore": "Utworzono już przy pierwszej próbie. Późniejsze zmiany nie zostały zastosowane; dodaj je w ustawieniach.",
  "err_generic": "Coś poszło nie tak",
  "err_auth_required": "Najpierw się zaloguj",
  "err_unauthorized": "Nie masz uprawnień do tej czynności",

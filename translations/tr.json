@@ -406,6 +406,7 @@
  "revertRemaining": "{n} kaldı — yeniden çalıştırın",
  "batchRevertConfirm": "Reddedilen sayfalar Vikikaynak'ta «İstinsah edilmemiş» durumuna döndürülsün mü?",
  "networkError": "Ağ hatası — lütfen yeniden deneyin",
+ "createdBefore": "İlk denemenizde zaten oluşturulmuştu. Sonraki değişiklikler uygulanmadı; bunları ayarlardan ekleyin.",
  "err_generic": "Bir şeyler ters gitti",
  "err_auth_required": "Lütfen önce oturum açın",
  "err_unauthorized": "Bunun için yetkiniz yok",

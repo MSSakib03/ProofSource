@@ -406,6 +406,7 @@
  "revertRemaining": "Noch {n} offen – starte erneut",
  "batchRevertConfirm": "Abgelehnte Seiten auf Wikisource auf „Nicht korrekturgelesen“ zurücksetzen?",
  "networkError": "Netzwerkfehler – bitte versuche es erneut",
+ "createdBefore": "Bereits beim ersten Versuch erstellt. Spätere Änderungen wurden nicht übernommen; tragen Sie sie in den Einstellungen nach.",
  "err_generic": "Etwas ist schiefgelaufen",
  "err_auth_required": "Bitte melde dich zuerst an",
  "err_unauthorized": "Dazu fehlt dir die Berechtigung",

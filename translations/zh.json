@@ -406,6 +406,7 @@
  "revertRemaining": "还剩{n}个——请再次运行",
  "batchRevertConfirm": "将已驳回的页面在维基文库上改回“未校对”？",
  "networkError": "网络错误，请重试",
+ "createdBefore": "您的首次尝试已经创建成功。之后的修改未生效，请在设置中补充。",
  "err_generic": "出了点问题",
  "err_auth_required": "请先登录",
  "err_unauthorized": "您没有执行此操作的权限",

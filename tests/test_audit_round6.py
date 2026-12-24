@@ -3,11 +3,13 @@ import os
 import sys
 import unittest
 from datetime import timedelta
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_app import A  # noqa: E402
 from test_audit_round2 import Round2  # noqa: E402
 from test_wiki_edit_safety import FakeWiki, edit  # noqa: E402
+import wiki_engine  # noqa: E402
 from models import Contest, ContestPage, db, utcnow  # noqa: E402
 
 
@@ -34,6 +36,43 @@ class SetBackPageTests(Round2):
         self.assertEqual(self.board(cid).get("Alice"), 0)
         r = self.c.post(f"/api/contests/{cid}/bulk/review", json={"decision": "accepted", "page_ids": [self.pid(cid, 2)]}).json
         self.assertEqual((r["done"], r["failed"][0]["error_code"]), ([], "page_not_reviewable"))
+
+
+class WikiWriteTests(Round2):
+    """Found by the seventh round."""
+
+    def test_rejecting_never_saves_the_text_typed_in_the_panel(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)}, reject_action="instant_revert")
+        sent = []
+        A.edit_wikisource_live = lambda **k: sent.append(k) or {"saved_on_wiki": True, "level": 1, "revid": 5}
+        self.login("Rev")
+        self.c.post(f"/api/contests/{cid}/jury/submit", json={"page_id": self.pid(cid), "decision": "rejected", "body": "HALF TYPED"})
+        self.assertEqual((sent[0]["body"], sent[0]["level"], sent[0]["fetch_existing_if_empty"]), ("", 1, True))
+
+    def test_rejecting_leaves_other_statuses_alone(self):
+        for level in (0, 1, 2):
+            fake = FakeWiki(revid=5, level=level, text="x")
+            self.assertEqual((edit(fake, level=1, body="")["current_level"], fake.posts), (level, []))
+
+    def test_a_message_whose_answer_was_lost_is_not_a_failure(self):
+        now = utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        for stored in (True, False):
+            wiki = mock.MagicMock()
+            wiki.post.side_effect = wiki_engine.requests.ReadTimeout()
+            token = {"query": {"tokens": {"csrftoken": "T"}}}
+            revs = [{"revid": 7, "timestamp": now, "comment": "/* Hi */ via ProofSource"}] if stored else []
+            wiki.get.return_value.json.side_effect = [token, {"query": {"pages": {"1": {"revisions": revs}}}}]
+            with mock.patch.object(wiki_engine.requests, "Session", lambda: wiki), mock.patch.object(wiki_engine.time, "sleep"):
+                r = wiki_engine.post_talk_message("bn.wikisource.org", "Alice", "Hi", "text", {"access_token": "t"})
+            self.assertEqual((r["saved_on_wiki"], wiki.post.call_count), (stored, 1))
+
+    def test_nobody_is_not_decided_anew_outside_the_dates(self):
+        with A.app.app_context():
+            p = ContestPage(review_status="reverted", revert_reason=A.NO_CREDIT, wiki_level=3)
+            A._drop_page(None, p, A.OUTSIDE_WINDOW, 3)
+            self.assertEqual(p.revert_reason, A.OUTSIDE_WINDOW)
+            A._drop_page(None, p, A.NO_CREDIT, 3)
+            self.assertEqual(p.revert_reason, A.NO_CREDIT)
 
 
 class ProofreadAnewTests(Round2):

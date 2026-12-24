@@ -794,7 +794,8 @@ def _drop_page(contest: Contest, p_obj, reason: str, level=None):
     elif p_obj.review_status == 'reverted':
         if level is not None:
             p_obj.wiki_level = level
-        if reason == 'excluded':
+        # ("nobody earns it" can be decided anew only while the page itself could earn: not outside the dates)
+        if reason in ('excluded', NO_CREDIT) or p_obj.revert_reason == NO_CREDIT:
             p_obj.revert_reason = reason
     elif p_obj.review_status == 'eligible':
         _reset_page(p_obj, level if level is not None else (p_obj.wiki_level or 1))
@@ -3756,7 +3757,9 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
         if accept_edit:
             edit.update(level=4, summary=f"Validated via ProofSource ({c.title})", fetch_existing_if_empty=not body)
         else:
-            edit.update(level=1, summary=f"Reverted to unproofread via ProofSource ({c.title})", fetch_existing_if_empty=True)
+            # only the status changes: what the reviewer typed in the panel is not saved (they were told so)
+            edit.update(level=1, summary=f"Reverted to unproofread via ProofSource ({c.title})", fetch_existing_if_empty=True,
+                        header="", body="", footer="")
         pid, title = page.id, page.page_title
         db.session.commit()
         wiki_result = edit_wikisource_live(**edit)
@@ -3788,6 +3791,8 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
             page.last_rev_id = wiki_result.get("revid") or page.last_rev_id
         # else: somebody edited the page since the last sync (perhaps proofread it anew). The old revision
         # stays noted, so the next sync reads the page and sees that.
+    elif reject_edit and "current_level" in wiki_result:
+        page.wiki_level = wiki_result["current_level"]          # it was set back on the wiki already
     old_status = page.review_status
     page.review_status = decision
     page.reviewed_by = reviewer

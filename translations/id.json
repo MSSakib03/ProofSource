@@ -406,6 +406,7 @@
  "revertRemaining": "Sisa {n} — jalankan lagi",
  "batchRevertConfirm": "Kembalikan halaman yang ditolak ke “Belum diuji baca” di Wikisumber?",
  "networkError": "Galat jaringan — silakan coba lagi",
+ "createdBefore": "Sudah dibuat pada percobaan pertama Anda. Perubahan setelahnya tidak diterapkan; tambahkan di pengaturan.",
  "err_generic": "Terjadi kesalahan",
  "err_auth_required": "Silakan masuk log terlebih dahulu",
  "err_unauthorized": "Anda tidak memiliki izin untuk ini",

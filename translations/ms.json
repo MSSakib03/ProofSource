@@ -406,6 +406,7 @@
  "revertRemaining": "{n} lagi — jalankan sekali lagi",
  "batchRevertConfirm": "Kembalikan laman ditolak kepada “Belum dibaca pruf” di Wikisumber?",
  "networkError": "Ralat rangkaian — sila cuba lagi",
+ "createdBefore": "Ia sudah dicipta pada cubaan pertama anda. Perubahan kemudian tidak digunakan; tambahkannya dalam tetapan.",
  "err_generic": "Berlaku masalah",
  "err_auth_required": "Sila log masuk dahulu",
  "err_unauthorized": "Anda tiada kebenaran untuk ini",

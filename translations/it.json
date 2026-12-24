@@ -406,6 +406,7 @@
  "revertRemaining": "Ne restano {n}: esegui di nuovo",
  "batchRevertConfirm": "Riportare le pagine rifiutate a «Da trascrivere» su Wikisource?",
  "networkError": "Errore di rete: riprova",
+ "createdBefore": "Era già stato creato al primo tentativo. Le modifiche successive non sono state applicate; aggiungile nelle impostazioni.",
  "err_generic": "Qualcosa è andato storto",
  "err_auth_required": "Effettua prima l'accesso",
  "err_unauthorized": "Non hai i permessi per farlo",

@@ -406,6 +406,7 @@
  "revertRemaining": "Restantes : {n} — relancez l’opération",
  "batchRevertConfirm": "Repasser les pages refusées en « Non corrigée » sur Wikisource ?",
  "networkError": "Erreur réseau — veuillez réessayer",
+ "createdBefore": "Votre premier essai l’avait déjà créé. Les modifications suivantes n’ont pas été appliquées ; ajoutez-les dans les paramètres.",
  "err_generic": "Une erreur s’est produite",
  "err_auth_required": "Veuillez d’abord vous connecter",
  "err_unauthorized": "Vous n’avez pas l’autorisation d’effectuer cette action",

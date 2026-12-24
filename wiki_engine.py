@@ -4,7 +4,7 @@ import re
 import time
 import difflib
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import requests
 
 USER_AGENT = "ProofSource/5.0 (https://proofsource.toolforge.org; User:MS_Sakib)"
@@ -1301,6 +1301,9 @@ def edit_wikisource_live(
             # reviewer's name would take the page from its proofreader
             return {"saved_on_wiki": False, "skipped": True, "not_proofread": True, "current_level": curr_parsed["level"],
                     "error": "The page is no longer proofread on the wiki."}
+        if level == 1 and curr_parsed["level"] < 3:
+            # not proofread any more: there is nothing to undo, and "Without text" or "Problematic" is somebody's work
+            return {"saved_on_wiki": False, "current_level": curr_parsed["level"]}
         moved_on = bool(base_revid and int(base_revid) != int(current_revid))
         if (fetch_existing_if_empty and not body) or moved_on:
             # someone edited the page after the reviewer opened it: keep what is on the wiki now
@@ -1367,10 +1370,21 @@ def post_talk_message(wiki_domain: str, target_user: str, subject: str, text: st
         token = r.get("query", {}).get("tokens", {}).get("csrftoken")
         if not token or token == "+\\":
             return {"saved_on_wiki": False, "error": "Could not obtain MediaWiki edit token. Please log in again."}
-        res = s.post(api_url, data={
-            "action": "edit", "title": "User talk:" + target_user.strip().replace("_", " "),
-            "section": "new", "sectiontitle": subject, "text": text,
-            "summary": "/* " + subject + " */ via ProofSource", "token": token, "format": "json"}, timeout=15).json()
+        title, summary = "User talk:" + target_user.strip().replace("_", " "), "/* " + subject + " */ via ProofSource"
+        began = datetime.now(timezone.utc).replace(tzinfo=None)
+        try:
+            res = s.post(api_url, data={
+                "action": "edit", "title": title, "section": "new", "sectiontitle": subject, "text": text,
+                "summary": summary, "token": token, "format": "json"}, timeout=15).json()
+        except (requests.RequestException, ValueError):
+            # the answer was lost, but the message may be there: a second try would post it twice
+            time.sleep(2)
+            r = s.get(api_url, params={"action": "query", "prop": "revisions", "titles": title, "rvlimit": 10,
+                                       "rvprop": "ids|timestamp|comment", "format": "json"}, timeout=10).json()
+            for rev in next(iter(r["query"]["pages"].values())).get("revisions", []):
+                if rev.get("comment") == summary and parse_wiki_timestamp(rev.get("timestamp")) >= began - timedelta(seconds=30):
+                    return {"saved_on_wiki": True, "revid": rev.get("revid")}
+            raise
         if res.get("edit", {}).get("result") == "Success":
             return {"saved_on_wiki": True, "revid": res["edit"].get("newrevid")}
         return {"saved_on_wiki": False, "error": res.get("error", {}).get("info") or str(res.get("error") or res)}

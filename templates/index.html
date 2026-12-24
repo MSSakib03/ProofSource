@@ -652,7 +652,7 @@
           <!-- new contest: walk through the tabs with Next; the last tab saves. Existing contest: save from any tab. -->
           <button v-if="view === 'create' && cfgTabIndex > 0" type="button" @click="cfgStep(-1)" class="ps-btn ps-btn-quiet">{{ t('cfgBack') }}</button>
           <button v-if="view === 'create' && !cfgIsLast" type="button" @click="cfgStep(1)" class="ps-btn ps-btn-primary">{{ t('cfgNext') }}</button>
-          <button v-else @click="openConfigPreview" :disabled="busy" class="ps-btn ps-btn-primary">
+          <button v-else @click="openConfigPreview" :disabled="busy" data-save class="ps-btn ps-btn-primary">
             {{ busy ? t('saving') : t('saveConfiguration') }}
           </button>
         </div>
@@ -1567,7 +1567,7 @@
         </div>
 
         <div class="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
-          <button @click="submitCentral" :disabled="busy" class="ps-btn ps-btn-primary">{{ busy ? t('saving') : t('saveConfiguration') }}</button>
+          <button @click="submitCentral" :disabled="busy" data-save class="ps-btn ps-btn-primary">{{ busy ? t('saving') : t('saveConfiguration') }}</button>
         </div>
       </div>
     </div>
@@ -3693,6 +3693,7 @@ createApp({
     openCreateCentral() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
       NAV_SEQ++;
+      this._lost = null;
       this.cform = this.blankCentral(); this._cformSnap = JSON.stringify(this.cform); this.fieldErr = {}; this.view = 'central_form';
     },
     startCentralEdit() { NAV_SEQ++; this.openCentralEdit(); },
@@ -3726,11 +3727,13 @@ createApp({
         if (body.projects) body.projects_base = JSON.parse(this._cformSnap).projects.map(p => ({ wiki_domain: p.wiki_domain, admins: p.admins })); }
       this.busy = true;
       const url = this.cform.editing ? `/api/central/${this.cform.slug}/config` : '/api/central';
-      this.saving = true;
+      return this.whileSaving(() => this.sendCentral(url, body));
+    },
+    async sendCentral(url, body) {
       const r = this.cform.editing ? await this.api(url, { method: 'POST', json: body }) : await this.createOnce('centrals', url, body);
-      this.busy = this.saving = false;
+      this.busy = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
-      this.notify(this.t('centralSaved'), 'success');
+      this.notify(this.t(r.data.changed ? 'createdBefore' : 'centralSaved'), r.data.changed ? 'info' : 'success', r.data.changed ? 10000 : undefined);
       this.loadContests();
       if (this.view !== 'central_form') return;                     // the user has gone elsewhere
       this._cformSnap = JSON.stringify(this.cform);                 // saved: nothing here is unsaved any more
@@ -3839,6 +3842,7 @@ createApp({
     openCreateContest() {
       if (!this.loggedIn) { window.location.href = '/login'; return; }
       NAV_SEQ++;
+      this._lost = null;
       this.form = this.blankForm(); this.formBase = JSON.parse(JSON.stringify(this.form)); this.fieldErr = {}; this.resetConfigUi(); this.view = 'create';
     },
     resetConfigUi() {
@@ -4039,25 +4043,39 @@ createApp({
     /* Creates a contest. When the answer was lost, it may exist all the same: it is looked for before anything is sent
        again, so a second Save does not make a second one. */
     async createOnce(list, url, body) {
-      const title = String(body.title || '').trim(), key = list + ':' + title;
+      const title = String(body.title || '').trim(), key = list + ':' + title, sent = JSON.stringify(body);
       const mine = () => this[list].filter(x => x.title === title && (!x.created_by || x.created_by === this.currentUser)).map(x => x.slug);
       const again = this._lost && this._lost.key === key, before = again ? this._lost.before : mine();
       const send = () => this.api(url, { method: 'POST', json: body });
       let r = again ? null : await send();
-      if (r && r.status !== 0) return r;
-      this._lost = { key, before };
+      if (r && ![0, 502, 503, 504].includes(r.status)) return r;        // (a proxy's answer says nothing about the tool's)
+      this._lost = { key, before, sent: again ? this._lost.sent : sent };
       await this.loadContests();
       if (this.contestsError) return { ok: false, status: 0, data: { error: this.t('networkError') } };
+      const changed = this._lost.sent !== sent;
       this._lost = null;
       const slug = mine().find(x => !before.includes(x));
-      if (slug) return { ok: true, status: 200, data: { slug, contest_id: this[list].find(x => x.slug === slug).id } };
+      if (slug) return { ok: true, status: 200, data: { slug, contest_id: this[list].find(x => x.slug === slug).id, changed } };
       return r || send();
     },
-    async submitNewContest() {
+    /* The form is frozen until everything a save does is done: what would be typed meanwhile is not part of it. */
+    async whileSaving(work) {
+      this.saving = true;
+      try { return await work.call(this); } finally {
+        this.saving = false;
+        await this.$nextTick();             // refused: the keyboard goes on from the Save button
+        const b = document.querySelector('[data-save]');
+        if (b && b.offsetParent && (!document.activeElement || document.activeElement === document.body)) b.focus({ preventScroll: true });
+      }
+    },
+    submitNewContest() {
       if (!this.form.title) { this.notify(this.t('err_title_required'), 'error'); return; }
-      this.busy = this.saving = true;
+      return this.whileSaving(this.createContest);
+    },
+    async createContest() {
+      this.busy = true;
       const r = await this.createOnce('contests', '/api/contests', this.formPayload());
-      this.busy = this.saving = false;
+      this.busy = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       const wanted = this.bookAdd.pending.length;
       const added = await this.addPendingBooks(r.data.contest_id);
@@ -4068,6 +4086,7 @@ createApp({
         this.openEditConfig(); this.cfgTab = 'books';
         this.notify(this.t('booksAddedN').replace('{n}', this.fmtNum(added)), 'error');
       } else this.resetConfigUi();
+      if (r.data.changed) this.notify(this.t('createdBefore'), 'info', 10000);
     },
     async approveContest(decision) {
       if (!this.active) return;
@@ -4200,11 +4219,12 @@ createApp({
       this.restore = { checked: false, problems: [], counts: null, exported_at: null, text: '' };
       this.view = 'edit_config';
     },
-    async submitUpdateConfig() {
-      this.busy = this.saving = true;       // (what would be typed until the answer comes would not be part of it)
+    submitUpdateConfig() { return this.whileSaving(this.updateConfig); },
+    async updateConfig() {
+      this.busy = true;
       const cid = this.active.contest.id;
       const r = await this.api(`/api/contests/${cid}/config`, { method: 'POST', json: this.formPayload() });
-      this.busy = this.saving = false;
+      this.busy = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       if (this.view !== 'edit_config' || !this.onContest(cid)) return;         // the user has gone elsewhere
       this.formBase = JSON.parse(JSON.stringify(this.form));                   // saved
