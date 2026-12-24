@@ -2561,7 +2561,7 @@ def contest_payload(c: Contest, current_user):
     now = utcnow()
     is_adm = is_contest_admin(c, current_user)
     is_jry = is_reviewer(c, current_user)
-    can_app = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user and not c.hub_id else False
+    can_app = can_approve_contest(c, current_user) if c.approval_status in ('pending', 'rejected') and current_user and not c.hub_id else False
 
     bstats = book_stats_map(c.id)
     books_data = []
@@ -3393,6 +3393,7 @@ def api_contest_user_pages(cid, username):
             "total_points": ((p.base_points + p.bonus_points) if acc else 0) if is_proof else c.validate_points,
             "reviewed_by": p.reviewed_by if c.is_review_enabled else None,
             "jury_note": p.jury_note if c.is_review_enabled else None,
+            "revert_reason": (p.revert_reason or "ineligible") if p.review_status == 'reverted' and is_proof else None,
         }
 
     return jsonify({"username": username, "wiki_domain": c.wiki_domain, "total": total, "page": page_no, "per": per,
@@ -4849,6 +4850,8 @@ def api_update_central(slug):
             projects = _parse_projects(data["projects"])
             if isinstance(data.get("projects_base"), list):
                 projects = _merge_projects(h, projects, _parse_projects(data["projects_base"]))
+            if not projects:
+                raise ValueError("projects_required")   # as when it was created: a central contest has a project
             if began and \
                     {c.wiki_domain for c in h.contests} - {p["wiki_domain"] for p in projects}:
                 raise ValueError("project_locked")    # projects can be added, not taken away, once begun
@@ -4953,7 +4956,7 @@ def api_get_central(slug):
             "end_time": h.end_time.strftime(DT_FMT_IN) if h.end_time else "",
             "admins": h.admins or "", "admins_list": split_users(h.admins), "created_by": h.created_by,
             "is_admin": is_adm,
-            "can_approve": can_approve_central(h, user) if h.approval_status == 'pending' and user else False,
+            "can_approve": can_approve_central(h, user) if h.approval_status in ('pending', 'rejected') and user else False,
             "delete_request": delete_request_info(h) if is_adm else None,   # the reason is for the admins only
             "can_request_delete": is_listed_admin(h, user), "can_delete": can_delete(h, user),
         },
