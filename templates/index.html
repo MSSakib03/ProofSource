@@ -1223,7 +1223,7 @@
             <span class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ t('dailyActivityChart') }}</span>
             <span class="text-[0.6875rem] text-slate-400">{{ active.contest.last_synced_iso ? t('lastSynced') + ': ' + formatDateTime(active.contest.last_synced_iso) : '' }}</span>
           </div>
-          <div class="overflow-x-auto w-full pb-1">
+          <div v-newest-first class="overflow-x-auto w-full pb-1">
             <div class="flex items-end gap-1 w-max min-w-full pt-1">
               <div v-for="d in active.daily_activity" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center group">
                 <span class="text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
@@ -1455,7 +1455,7 @@
         <div class="ps-card p-4 sm:p-5">
           <div class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-3">{{ t('dailyActivityChart') }}</div>
           <div v-if="central.stats.daily.length === 0" class="text-xs text-slate-500 py-6 text-center">{{ t('noSubmissionsYet') }}</div>
-          <div v-else class="overflow-x-auto"><div class="flex items-end gap-1 w-max min-w-full pt-1">
+          <div v-else v-newest-first class="overflow-x-auto"><div class="flex items-end gap-1 w-max min-w-full pt-1">
             <div v-for="d in central.stats.daily" :key="d.date" class="flex-1 min-w-[2.5rem] flex flex-col items-center">
               <span class="text-[0.6875rem] font-semibold text-ws-cerulean mb-1 tabular-nums">{{ fmtNum(d.proofread) }}</span>
               <div class="h-[76px] w-full flex items-end justify-center border-b border-slate-200 dark:border-slate-700"><div class="w-full max-w-[32px] bg-ws-nature/80 rounded-t" :style="{ height: Math.max(8, Math.round((d.proofread / Math.max(1, ...central.stats.daily.map(x => x.proofread))) * 70)) + 'px' }"></div></div>
@@ -4877,7 +4877,10 @@ createApp({
     }
   }
 }).component('PsPart', PsPart).component('LookForm', LookForm).component('WikiPicker', WikiPicker)      // global: the parts use them too
-  .directive('dialogFocus', DIALOG_FOCUS).mount('#app');
+  .directive('dialogFocus', DIALOG_FOCUS)
+  // a long chart opens at its newest day (its end, also from right to left)
+  .directive('newestFirst', { mounted: el => { el.scrollLeft = getComputedStyle(el).direction === 'rtl' ? -el.scrollWidth : el.scrollWidth; } })
+  .mount('#app');
 </script>
 {% endraw %}
 </body>

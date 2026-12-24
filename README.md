@@ -141,7 +141,7 @@ A revision without a quality tag (broken page markup) does not change the page's
 
 **Points:** in contests *with review*, points are added when a page is **accepted**. In contests *without review*, every eligible page counts directly. Validation earns points only if the contest gives validation points. Validation points are automatic: validated pages are never listed for review, and validating a page that was proofread *before* the contest still counts (the first Proofread → Validated change must happen inside the contest, by someone other than the proofreader). Example: 3 points per proofread and 1 per validation, 5 proofread + 3 validated = 18 points.
 
-**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). The CSV and wikitable exports use the same columns.
+**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). In contests with review the CSV and wikitable exports show the bonus as well; the wikitable leaves out Pending, Needs fix and Rejected. Automatically rejected pages are in neither.
 
 ---
 
@@ -214,12 +214,12 @@ If you are an administrator of that Wikisource, the contest is active immediatel
 - **New contest:** the tabs are walked through with **Next**; only the last tab (**Books**) has **Save configuration**.
 - **Existing contest:** edits made on one tab are kept when you switch tabs or save a book; a dot marks tabs with unsaved edits, and the confirmation lists only what changed.
 - **Required fields** are marked with a red `*`: contest name, Wikisource project, start and end time (central: also at least one project).
-- **Once the contest has started** its start time, link slug and Wikisource project are fixed; the end time can still move, earlier or later, also into the past or after the contest has ended. Pages and points then follow the new dates at the next sync: pages proofread after a new, earlier end stop counting and are listed as *Rejected — outside the contest dates*; when the end moves later again, they come back with the review they had. Extending an ended contest counts the pages proofread since. Risky changes to a running contest (points, excluded users, review mode, submission mode) show a ⚠ explanation in the confirmation. A book's own dates must stay inside the contest's dates (if the contest end moves before a book's own end, the contest end applies).
+- **Once the contest has started** its link slug and Wikisource project are fixed. The start time can still be moved after confirming a warning, because it changes which pages count. The end time can move too, earlier or later, also into the past or after the contest has ended. Pages and points then follow the new dates at the next sync: pages proofread after a new, earlier end stop counting and are listed as *Rejected — outside the contest dates*; when the end moves later again, they come back with the review they had. Extending an ended contest counts the pages proofread since. Risky changes to a running contest (points, excluded users, review mode, submission mode) show a ⚠ explanation in the confirmation. A book's own dates must stay inside the contest's dates (if the contest end moves before a book's own end, the contest end applies).
 - Every setting can be changed later, and each change is recorded in the **Activity Log**.
 - The configuration page has tabs: **General**, **Rules & points**, **Review**, **Books** and **Backup**. The first three are saved together with **Save configuration**.
 - **Books:** every book is one row; **Edit** opens it to set custom points, excluded pages and a book-specific time window, then press **Save book**. Books are saved one at a time, not with **Save configuration**.
   - Excluded pages: `1-5, 12` excludes pages 1 to 5 and page 12. Invalid input is rejected with a message.
-  - An empty book window means the contest window applies. A book window may extend outside the contest dates.
+  - An empty book window means the contest window applies. A book window must lie inside the contest dates.
 - **Removing a book:** *Retain pages & points* stops tracking but keeps earned points; *Delete book* removes its pages and points.
 - **Changing the slug** keeps old links working; they redirect to the new one.
 - **Notice board:** shown on the dashboard when filled in, completely hidden when empty. Supports `[[Page|text]]`, `[https://link text]` and `'''bold'''`.
@@ -235,7 +235,7 @@ With **Equal share**, pending pages are divided equally among reviewers, keeping
 - **Generate WikiTable result code:** the leaderboard and reviewer statistics as wiki tables, ready to paste on-wiki.
 - **Download leaderboard CSV**
 - A daily proofreading chart.
-- **Revert rejected pages:** with the batch rule, set rejected pages back to *Not proofread* after the contest (up to 50 per click; press again if more remain).
+- **Revert rejected pages:** with the batch rule, set rejected pages back to *Not proofread* after the contest (one click works through all of them).
 
 ### Messages to participants
 On a participant's page, reviewers and admins see **Message about pages** when that person has pages that *need a fix* or were *not accepted*. A message is prefilled (with the reviewer's reasons), freely editable wikitext, and is posted on the participant's talk page on the wiki with your account. A page already mentioned is not offered again until it gets a new decision.
@@ -250,7 +250,7 @@ Deleting moves a contest to the **Trash** (visible to tool admins only). It is r
 Visible to admins only. It records who changed what and when, with old and new values: configuration, books, points, review decisions, bulk reviews, backups and more. Nobody can edit or delete it.
 
 ### Backup & restore
-At the bottom of the configuration page:
+In the **Backup** tab of the configuration page:
 - **Download full backup (JSON):** the complete contest, restorable. A copy is also kept on the server.
 - **Download all pages (CSV):** for spreadsheets.
 - **Restore:** choose a JSON backup. It is verified first, then press **Restore this backup**. A safety copy of the current data is saved automatically. Only an intact backup of this same contest is accepted. Every backup is signed by the server; backups made elsewhere (or old, unsigned ones) can only be restored by the tool admin. A restore never changes the contest's approval, creator, wiki or link.
