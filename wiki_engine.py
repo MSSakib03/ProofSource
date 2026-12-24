@@ -753,13 +753,13 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         proofread_before_start = any(c["proofread_time"] < start_time for c in claims)
         if text_changed and (rev_dt >= start_time or not proofread_before_start):
             text_editors.add(actor.strip().lower())
-        if prev_level < 3 and lvl >= 3 and claims and not _same(actor, claims[-1]["proofreader"]) \
-                and str(rev.get("comment") or "").startswith(ACCEPT_SUMMARY):
+        comment = str(rev.get("comment") or "")
+        if prev_level < 3 and lvl >= 3 and claims and comment.startswith(ACCEPT_SUMMARY):
             # The tool once raised a page that had been set back when a reviewer accepted it: that was the review
-            # of the last claim, not a proofread of the reviewer's own.
+            # of the last claim, not a proofread of the reviewer's own (nobody reviews their own pages).
             claims[-1]["reopened_by"] = last_reopener = None
             if lvl == 4 and first_validation is None:
-                first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden}
+                first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden, "summary": comment}
         elif prev_level < 3 and lvl >= 3:
             claims.append({
                 "proofreader": actor,
@@ -773,9 +773,9 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
             })
             last_reopener = None
             if lvl == 4 and first_validation is None:
-                first_validation = {"user": actor, "time": rev_dt, "proofreader": actor, "hidden": hidden}
+                first_validation = {"user": actor, "time": rev_dt, "proofreader": actor, "hidden": hidden, "summary": comment}
         elif claims and first_validation is None and prev_level == 3 and lvl == 4:
-            first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden}
+            first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden, "summary": comment}
         prev_level = lvl
         prev_key = key
 
@@ -799,6 +799,7 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         claims = [c for c in claims if c["proofread_time"] >= start_time]
         out = resolve_claims(claims, current_level, trusted)
     out.update({"current_level": current_level, "validator": validator, "validation_time": validation_time,
+                "validation_summary": first_validation["summary"] if validator else "",      # tells work in the tool
                 "claims": [{**c, "proofread_time": c["proofread_time"].isoformat() if c["proofread_time"] else None}
                            for c in claims]})
     return out
@@ -1096,6 +1097,7 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                 "eligible": True,
                 "proofreader": check["proofreader"],
                 "validator": check.get("validator"),
+                "validation_summary": check.get("validation_summary"),
                 "rev_id": check["rev_id"],
                 "proofread_time": check["proofread_time"],
                 "credit_note": check.get("credit_note", ""),
@@ -1112,6 +1114,7 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
                 "eligible": False,
                 "reason": check.get("reason"),
                 "validator": check.get("validator"),
+                "validation_summary": check.get("validation_summary"),
                 "validation_time": check.get("validation_time"),
                 "claims": check.get("claims")
             }

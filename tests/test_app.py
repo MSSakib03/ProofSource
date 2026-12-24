@@ -390,6 +390,21 @@ class CountingRuleTests(unittest.TestCase):
             self.assertEqual((r["eligible"], r["proofreader"], r["rev_id"], r.get("needs_decision")), (True, "Ann", 2, None), (who, text))
         r = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 1, "x", 13, 3), rev("Bob", 3, "x y", 14, 4)])
         self.assertEqual(r["proofreader"], "Bob")          # anybody else's proofread counts as ever
+        for who, text in (("Rev", "x"), ("Rev2", "x"), ("Rev", "x y")):         # Rev had once put a stranger's change right
+            r = self.a([rev("Ann", 3, "x", 12, 2), rev("Cat", 1, "x", 13, 3), rev("Rev", 3, "x", 14, 4), rev(who, 1, "x", 15, 5),
+                        {**rev("Rev", 3, text, 16, 6), "comment": "Validated via ProofSource (Contest)"}])
+            self.assertEqual((r["eligible"], r["proofreader"], r.get("needs_decision")), (True, "Ann", None), (who, text))
+
+    def test_the_edit_summary_tells_a_validation_made_in_the_tool(self):
+        r = self.a([rev("Ann", 3, "x", 12, 2), {**rev("Rev", 4, "x", 13, 3), "comment": "Validated via ProofSource (My  contest)"}])
+        c = Contest(title="My contest")
+        self.assertEqual((r["validator"], A._validated_by_tool(c, r)), ("Rev", True))
+        self.assertFalse(A._validated_by_tool(Contest(title="Another"), r))       # there it is their own work on the wiki
+        p = ContestPage(wiki_level=4, validator="Rev2", reviewed_by="Rev2")       # a row of an earlier version
+        A._set_validator(p, r["validator"], in_tool=A._validated_by_tool(c, r))
+        self.assertTrue(p.validated_in_tool)
+        r = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 4, "x", 13, 3)])
+        self.assertFalse(A._validated_by_tool(c, r))
 
     def a(self, revs):
         return wiki_engine.analyze_page_history(revs, self.S, self.E)

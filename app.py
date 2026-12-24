@@ -542,6 +542,12 @@ def _settle_validation(p_obj):
         p_obj.validated_in_tool = same_user(p_obj.validator, p_obj.reviewed_by)
 
 
+def _validated_by_tool(c: Contest, lp: dict) -> bool:
+    """The page was validated by accepting it in this contest: its edit summary says so. (Rows of earlier versions
+    remember only the last reviewer, not who made the first validation.)"""
+    return " ".join((lp.get("validation_summary") or "").split()).startswith(" ".join(f"{ACCEPT_SUMMARY}{c.title})".split()))
+
+
 def _set_validator(p_obj, name, in_tool: bool = False):
     """Who validated the page (None = nobody). A validator that stays the same keeps how it was recorded, and so
     does one who comes back (the dates moved away and back, a page excluded for a while): a reviewer's work in
@@ -1101,7 +1107,7 @@ def _apply_dispute(contest: Contest, book: IndexBook, p_obj, lp: dict, book_pts:
     p_obj.proofreader = (lp.get("proofreader") or "").strip()
     p_obj.proofread_rev_id, p_obj.proofread_time = lp.get("rev_id"), when
     p_obj.base_points = book_pts
-    _set_validator(p_obj, lp.get("validator"))
+    _set_validator(p_obj, lp.get("validator"), in_tool=_validated_by_tool(contest, lp))
     p_obj.credit_note = lp.get("credit_note") or None
     p_obj.prev_proofreader = lp.get("prev_proofreader")
     p_obj.reopened_by = lp.get("reopened_by")
@@ -1229,7 +1235,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     proofread_rev_id=lp.get("rev_id"), proofread_time=when,
                     review_status='pending_review' if auto_listed(proofreader_name) else 'eligible',
                     base_points=book_pts if auto_listed(proofreader_name) else 0)
-                _set_validator(p_obj, lp.get("validator"))
+                _set_validator(p_obj, lp.get("validator"), in_tool=_validated_by_tool(contest, lp))
                 db.session.add(p_obj)
             else:
                 old_rev_id = p_obj.proofread_rev_id
@@ -1256,7 +1262,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.proofreader = proofreader_name
                 # the page history decides: a validation that no longer counts (e.g. after a window
                 # change) must not keep its points
-                _set_validator(p_obj, lp.get("validator"))
+                _set_validator(p_obj, lp.get("validator"), in_tool=_validated_by_tool(contest, lp))
                 if p_obj.review_status in ('unproofread', 'eligible'):
                     p_obj.proofread_time = when
                     if auto_listed(proofreader_name):
@@ -1345,7 +1351,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     db.session.add(p_obj)
                 p_obj.page_title = lp["page_title"]
                 p_obj.wiki_level = 4
-                _set_validator(p_obj, validator)
+                _set_validator(p_obj, validator, in_tool=_validated_by_tool(contest, lp))
             elif p_obj:
                 _set_validator(p_obj, None)
             if p_obj:
