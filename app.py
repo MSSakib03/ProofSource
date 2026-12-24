@@ -3569,6 +3569,8 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
                   .order_by(ContestPage.book_id, ContestPage.page_number).all())
     if not unassigned:
         return {"assigned": 0}
+    # reviewers' own pages first: only others can take them, and later nobody would have room left to balance it
+    unassigned.sort(key=lambda p: key(p.proofreader or "") not in load)
     total = sum(load.values()) + len(unassigned)
     target = -(-total // len(load))   # ceil
     last_owner = {}

@@ -530,6 +530,16 @@ class CentralTests(Base):
 
 
 class AssignmentTests(Base):
+    def test_shares_stay_equal_when_a_reviewer_also_proofreads(self):
+        entries = {n: ("J1" if n > 20 else "P1", 3, n) for n in range(1, 41)}       # J1's own pages come last in the book
+        cid = self.make_contest(entries=entries, juries="J1, J2")
+        self.c.post(f"/api/contests/{cid}/config", json={"review_assignment": "equal"})
+        with A.app.app_context():
+            rows = ContestPage.query.filter_by(contest_id=cid).all()
+            self.assertEqual(sum(p.assigned_to == "J1" for p in rows), 20)
+            self.assertEqual(sum(p.assigned_to == "J2" for p in rows), 20)
+            self.assertFalse([p for p in rows if p.assigned_to == p.proofreader])
+
     def test_pages_of_a_single_book_sync_are_assigned_at_once(self):
         cid = self.make_contest(entries={n: ("P1", 3, n) for n in range(1, 7)}, juries="J1, J2")
         self.c.post(f"/api/contests/{cid}/config", json={"review_assignment": "equal"})
