@@ -1300,13 +1300,15 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.credit_dispute = p_obj.credit_decision = None
         else:
             level = lp.get("level", 1)
-            if p_obj and not lp.get("decided") and lp.get("reason") != "first_proofread_outside_window":
-                # nothing left to decide on this page (a decision is kept while only the dates moved away)
+            if p_obj and not lp.get("decided") and level >= 3 and lp.get("reason") != "first_proofread_outside_window":
+                # nothing left to decide on this page (a decision is kept while only the dates moved away, and
+                # while the page is below Proofread: it may come back to the same question)
                 p_obj.credit_dispute = p_obj.credit_decision = None
             if p_obj:
                 gone = is_excluded or (p_obj.proofreader or "").lower() in excluded_usernames     # (no proofreader is read below level 3)
-                reason = ("excluded" if gone else "not_proofread" if level < 3
-                          else NO_CREDIT if lp.get("reason") == NO_CREDIT
+                # ("nobody earns it" can be decided again for the other person, also when the first one is excluded)
+                reason = (NO_CREDIT if lp.get("reason") == NO_CREDIT
+                          else "excluded" if gone else "not_proofread" if level < 3
                           else OUTSIDE_WINDOW if lp.get("reason") == "first_proofread_outside_window" else "ineligible")
                 _drop_page(contest, p_obj, reason, level)
             # Validation-only credit: no proofread credit in this contest (e.g. the page was proofread
@@ -3823,7 +3825,7 @@ def api_credit_decision(cid, pid):
         return err("contest_awaiting_approval")
     d = _dispute_of(page)
     if not d or not (page.review_status == HELD or page.credit_decision) \
-            or (page.review_status == 'reverted' and page.revert_reason != NO_CREDIT):
+            or (page.wiki_level or 0) < 3 or (page.review_status == 'reverted' and page.revert_reason != NO_CREDIT):
         # (a page that left the contest for another reason, e.g. it is no longer proofread, cannot be given to anyone)
         return err("no_dispute")
     choice = json_body().get("choice")

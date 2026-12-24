@@ -813,94 +813,62 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
     Returns eligible/reason, plus proofreader, proofread_time, rev_id, credit_note
     ('' | 'reopened' | 'takeover' | 'restored' | 'self_reclaimed'), prev_proofreader and reopened_by."""
     trusted = {t.strip().lower() for t in (trusted or ())}
+    holder = None       # the claim whose text the page carries: its proofreader earns the page
+    flipper = None      # no such claim: the last one that only changed the status
+    second = None       # somebody else reopened the page inside the contest and proofread it again themself
+    late = None         # the same after the end
+    note, prev, by = "", None, None
 
-    def outside(c):
-        # reopened by someone other than its own proofreader or a contest reviewer/admin
-        r = c["reopened_by"]
-        return bool(r) and not _same(r, c["proofreader"]) and r.strip().lower() not in trusted
-
-    # Rule 7: reopening a page and proofreading it again yourself is not a new claim. The reopening is
-    # undone: the earlier claim stands (and inherits whatever happened to the page afterwards).
-    had_claims = bool(claims)
-    effective = []
-    for c in claims:
+    for n, c in enumerate(claims):              # oldest first
+        opener = (claims[n - 1]["reopened_by"] if n else None) or c.get("opened_by")
+        standing = holder or flipper
         if c.get("opened_by") and _same(c["opened_by"], c["proofreader"]):
-            if effective:
-                effective[-1] = {**effective[-1], "reopened_by": c["reopened_by"]}
-                # (the credited person doing the same afterwards does not settle what somebody else's reopening left open)
-                if not (effective[-1].get("self_reclaim") and _same(c["proofreader"], effective[-1]["proofreader"])):
-                    effective[-1].update(self_reclaim=c["proofreader"], self_reclaim_claim=c)
-            continue
-        effective.append(c)
-    claims = effective
+            # Rule 7: reopening a page and proofreading it again yourself is not a new claim. The reopening is undone:
+            # the earlier claim stands. When it is somebody else's, the admins decide who earns the page (inside the
+            # contest only). Whoever does it again later, that question stays as it was asked first.
+            if not standing or _same(c["proofreader"], standing["proofreader"]) or c.get("hidden"):
+                continue
+            if not c["in_window"]:
+                late = c
+            elif holder or c["content_changed"]:
+                holder = standing
+                if not second or not _same(second["proofreader"], c["proofreader"]):
+                    second = c
+        elif not c["in_window"]:
+            # proofread again by somebody else only after the end: nobody earns it
+            return {"eligible": False, "reason": "reverted" if standing else "first_proofread_outside_window"}
+        else:
+            # reopened by someone other than the standing proofreader or a contest reviewer/admin
+            outside = bool(standing and opener) and not _same(opener, standing["proofreader"]) \
+                and opener.strip().lower() not in trusted
+            if c["content_changed"]:
+                moved = standing and not _same(standing["proofreader"], c["proofreader"])
+                note, prev, by = ("takeover" if outside else "reopened", standing, opener) if moved else ("", None, None)
+                holder, flipper, second = c, None, None
+            elif holder and outside:
+                # a status-only claim after an outside reopening: the page stays with the person whose text it is
+                note, prev, by = "restored", c, opener
+            else:
+                holder, flipper, second, note, prev, by = None, c, None, "", None, None
 
-    if not claims:
+    if not holder and not flipper:
         # e.g. a page proofread before the contest, reopened and proofread again by the same person:
         # nothing done in the contest to earn
-        return {"eligible": False, "reason": "self_reopened" if had_claims else "never_proofread"}
-    if not claims[0]["in_window"]:
-        return {"eligible": False, "reason": "first_proofread_outside_window"}
-    in_window = [i for i, c in enumerate(claims) if c["in_window"]]
-    last = in_window[-1]
-    if claims[last]["reopened_by"]:
-        # the last claim made during the contest was reopened later (after the contest) and the page
-        # was proofread again only after the end: nobody earns it
-        return {"eligible": False, "reason": "reverted"}
-
-    def disputed(c):
-        """Somebody else reopened this claim's page inside the contest and proofread it again themself:
-        the admins decide who earns it."""
-        again = c.get("self_reclaim_claim")
-        if not again or not again["in_window"] or _same(again["proofreader"], c["proofreader"]):
-            return None
-        return {**_claim_credit(c), "eligible": True, "credit_note": "self_reclaimed",
-                "prev_proofreader": again["proofreader"], "reopened_by": again["proofreader"],
-                "needs_decision": True, "dispute": {"first": _claim_ref(c), "second": _claim_ref(again)}}
-
-    i, note = last, ""
-    if not claims[i]["content_changed"]:
-        # a status-only claim: after an outside reopening the credit goes back to the earlier text
-        while i > 0 and not claims[i]["content_changed"] and outside(claims[i - 1]):
-            i -= 1
-        if not claims[i]["content_changed"]:
-            again = claims[last].get("self_reclaim_claim")
-            if current_level >= 3 and again and again["content_changed"] and not claims[last].get("hidden") and disputed(claims[last]):
-                return disputed(claims[last])       # the first only flipped the status, the one who reopened it did the work
-            return {"eligible": False, "reason": "status_only_edit"}
-        note = "restored"
+        return {"eligible": False, "reason": "self_reopened" if claims else "never_proofread"}
+    if not holder:
+        return {"eligible": False, "reason": "status_only_edit"}
     if current_level < 3:
         return {"eligible": False, "reason": "reverted"}
-    credited = claims[i]
-    if credited.get("hidden"):
+    if holder.get("hidden"):
         return {"eligible": False, "reason": "hidden_user"}
-    prev = None
-    if disputed(credited):
-        return disputed(credited)
-    if not note and credited.get("self_reclaim") and not _same(credited["self_reclaim"], credited["proofreader"]):
-        # someone reopened this page and proofread it again themself after the contest: it stays with this proofreader
-        return {
-            "eligible": True, "proofreader": credited["proofreader"],
-            "proofread_time": credited["proofread_time"] if isinstance(credited["proofread_time"], datetime)
-            else (datetime.fromisoformat(credited["proofread_time"]) if credited["proofread_time"] else None),
-            "rev_id": credited["rev_id"], "credit_note": "self_reclaimed",
-            "prev_proofreader": credited["self_reclaim"], "reopened_by": credited["self_reclaim"],
-        }
-    if not note and i > 0 and not _same(claims[i - 1]["proofreader"], credited["proofreader"]):
-        prev = claims[i - 1]
-        note = "takeover" if outside(prev) else "reopened"
-    elif note == "restored":
-        prev = claims[last]
-    return {
-        "eligible": True,
-        "proofreader": credited["proofreader"],
-        "proofread_time": credited["proofread_time"] if isinstance(credited["proofread_time"], datetime)
-        else (datetime.fromisoformat(credited["proofread_time"]) if credited["proofread_time"] else None),
-        "rev_id": credited["rev_id"],
-        "credit_note": note,
-        "prev_proofreader": (prev["proofreader"] if prev else None),
-        "reopened_by": (claims[i - 1]["reopened_by"] if note in ("reopened", "takeover")
-                        else claims[i]["reopened_by"] if note == "restored" else None),
-    }
+    out = {**_claim_credit(holder), "eligible": True, "credit_note": note,
+           "prev_proofreader": prev["proofreader"] if prev else None, "reopened_by": by}
+    again = second or (late if note != "restored" else None)
+    if again:
+        out.update(credit_note="self_reclaimed", prev_proofreader=again["proofreader"], reopened_by=again["proofreader"])
+    if second:
+        out.update(needs_decision=True, dispute={"first": _claim_ref(holder), "second": _claim_ref(second)})
+    return out
 
 
 MAX_HISTORY_REVISIONS = 5000

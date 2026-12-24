@@ -39,6 +39,59 @@ class DisputeTests(Round2):
         self.assertIsNone(self.dispute(("Alice", False, None, "Bob"), ("Bob", False, "Bob", None)))
         self.assertIsNone(self.dispute(("Alice", False, None, "Bob"), ("Bob", True, "Bob", "X"), level=1))
 
+    def test_one_question_stays_the_same_question(self):
+        two = [("Alice", True, None, "Bob"), ("Bob", True, "Bob", "Bob")]
+        self.assertEqual(self.dispute(*two, ("Bob", False, "Bob", None)), (1, 2))
+        after = self.claims(*two, ("Bob", True, "Bob", None))
+        after[2]["in_window"] = False           # the same again after the end
+        self.assertEqual(W.resolve_claims(after, 3)["dispute"]["second"]["rev"], 2)
+
+    def test_status_flips_beside_a_dispute(self):
+        self.assertEqual(self.dispute(("Alice", True, None, "Dan"), ("Cat", False, "Dan", "Bob"), ("Bob", True, "Bob", None)), (1, 3))
+        self.assertEqual(self.dispute(("Alice", False, None, "Bob"), ("Bob", True, "Bob", "Cat"), ("Dan", False, "Cat", None)), (1, 2))
+
+    def test_the_owner_of_the_text_is_who_counts(self):
+        r = W.resolve_claims(self.claims(("Alice", True, None, "Dan"), ("Bob", False, "Dan", "Bob"), ("Cat", False, "Bob", None)), 3)
+        self.assertEqual((r["proofreader"], r["credit_note"]), ("Alice", "restored"))
+        r = W.resolve_claims(self.claims(("Alice", True, None, "Dan"), ("Bob", False, "Dan", "Alice"), ("Cat", False, "Alice", None)), 3)
+        self.assertEqual(r["reason"], "status_only_edit")       # she reopened it herself
+
+    def test_a_decision_survives_a_moment_below_proofread(self):
+        cid = self.make_contest(entries={})
+        self.sync(cid, "")
+        self.login("Admin")
+        pid = self.pid(cid)
+        url = f"/api/contests/{cid}/pages/{pid}/credit-decision"
+        self.assertTrue(self.c.post(url, json={"choice": "second"}).json["success"])
+        held = A.fetch_live_book_pages_from_wiki
+
+        def low(*a, **k):
+            return {1: {"page_number": 1, "page_title": "Page:Book.pdf/1", "level": 1, "eligible": False,
+                        "reason": "reverted", "rev_latest": 3}}, True
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            A.fetch_live_book_pages_from_wiki = low
+            A.sync_contest_books(c)
+        self.assertEqual(self.c.post(url, json={"choice": "first"}).json["error_code"], "no_dispute")
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            A.fetch_live_book_pages_from_wiki = held
+            A.sync_contest_books(c)
+        self.assertEqual(self.cols(pid, "proofreader", "credit_decision", "review_status"), ("Bob", "second", "pending_review"))
+
+    def test_nobody_can_be_decided_again_when_the_first_is_excluded(self):
+        cid = self.make_contest(entries={})
+        self.sync(cid, "Alice")
+        self.login("Admin")
+        pid = self.pid(cid)
+        url = f"/api/contests/{cid}/pages/{pid}/credit-decision"
+        self.c.post(url, json={"choice": "none"})
+        with A.app.app_context():
+            A.forget_page_revs(contest_id=cid)
+            db.session.commit()
+            A.sync_contest_books(db.session.get(Contest, cid))
+        self.assertTrue(self.c.post(url, json={"choice": "second"}).json["success"])
+
     def sync(self, cid, excluded):
         t = utcnow() - timedelta(hours=5)
         d = {"first": {"user": "Alice", "rev": 1, "time": t.isoformat()}, "second": {"user": "Bob", "rev": 2, "time": t.isoformat()}}

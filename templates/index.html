@@ -130,7 +130,7 @@
               <button @click="userMenuOpen = false; guardLeave(openTrash)" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800 border-b border-slate-200 dark:border-slate-800" :class="[navFold ? '' : 'md:hidden', view === 'trash' ? 'font-bold text-ws-dark dark:text-ws-nature' : '']">{{ t('trash') }}</button>
             </template>
             <button @click="openLook" class="w-full text-start px-3 py-2 hover:bg-slate-100 dark:hover:bg-slate-800">{{ t('appearance') }}</button>
-            <button @click="userMenuOpen = false; guardLeave(logoutOAuth)" class="w-full text-start px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
+            <button @click="userMenuOpen = false; guardLeave(logoutOAuth, true)" class="w-full text-start px-3 py-2 flex items-center gap-2 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 font-semibold">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
               {{ t('logout') }}
             </button>
@@ -3281,8 +3281,8 @@ createApp({
       return false;
     },
     /* header links and buttons that leave a form: ask first when it holds changes that were not saved */
-    guardLeave(fn) {
-      if (!this.hasUnsavedForm()) { fn.call(this); return; }
+    guardLeave(fn, loggingOut = false) {       // (review texts wait for the reviewer everywhere else)
+      if (!this.hasUnsavedForm() && !(loggingOut && (this.juryDirty() || Object.keys(JURY_DRAFTS).length))) { fn.call(this); return; }
       this.confirmBox = { open: true, title: this.t('discardTitle'), message: this.t('discardMsg'), danger: true, onYes: () => fn.call(this) };
     },
     ask(title, message, onYes, danger = false) { this.confirmBox = { open: true, title, message, onYes, danger }; },
@@ -4695,7 +4695,9 @@ createApp({
       else if (!wr.saved_on_wiki && (wr.error || wr.skipped) && decision === 'rejected' && c.reject_action === 'instant_revert')
         this.notify(wr.error ? this.t('rejectedWikiNotice').replace('{n}', this.digits(page.page_number)).replace('{e}', () => wr.error) : this.t('wikiSkippedNotice').replace('{n}', this.digits(page.page_number)), 'error', 10000);
       else this.notify(this.t('pageUpdated').replace('{n}', this.digits(page.page_number)).replace('{s}', this.statusLabel(decision)), 'success');
-      this.dropDraft(page);
+      // the page is accepted here but its text did not reach the wiki: the correction waits for another try
+      const unsaved = text_changed && decision === 'accepted' && c.jury_mode === 'in_app_validate' && !wr.saved_on_wiki;
+      if (!unsaved) this.dropDraft(page);
       this._decided = { id: page.id, seq: this._jurySeq };
       if (!saved()) { if (this.onContest(c.id)) this.refreshContest(); return; }
       if (this._juryShown !== this._jurySeq && moved()) return;       // another page or filter is on its way
