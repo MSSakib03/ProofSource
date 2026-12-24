@@ -204,6 +204,7 @@
                  font-family: theme('fontFamily.serif'); line-height: 1; cursor: pointer; }
   .ps-size-opt:hover { border-color: var(--ps-progressive); color: var(--ps-progressive); }
   .ps-size-opt.is-active { border-color: var(--ps-progressive); background: var(--ps-progressive); color: #fff; }
+  .dark .ps-size-opt.is-active, .dark .ps-size-opt.is-active:hover { color: #0d1420; }       /* the dark theme's blue is light: white on it cannot be read */
   header { --ps-logo-ring: #2f4f8c; } .dark header { --ps-logo-ring: #13213a; }
 
   /* forms — Codex TextInput / Select */
