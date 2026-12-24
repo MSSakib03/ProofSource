@@ -2694,7 +2694,8 @@ def contest_payload(c: Contest, current_user):
             "backup_reminder": backup_reminder(c, now) if is_adm else None,
             "needs_sync": stale and c.approval_status == "approved" and not c.closed_at and (is_adm or not sync_admin_only(c)),
             # (before the start there is nothing to read for a visitor; an admin may still check the books)
-            "can_sync": not c.closed_at and (is_adm or (not sync_admin_only(c) and now >= c.start_time)),
+            # (Sync answers "not approved" until the contest is approved: no button that can only refuse)
+            "can_sync": c.approval_status == "approved" and not c.closed_at and (is_adm or (not sync_admin_only(c) and now >= c.start_time)),
             "closed": bool(c.closed_at), "closed_iso": iso(c.closed_at), "closed_by": c.closed_by or "",
             "submission_mode": mode,
             "submission_choice": (c.hub.submission_policy or "project") if c.hub else "project",

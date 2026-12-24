@@ -301,6 +301,17 @@ class SecondPassTests(Base):
         d = self.c.get(f"/api/contests/{cid}").json["contest"]
         self.assertEqual((d["can_submit"], d["can_sync"]), (False, False))
 
+    def test_no_sync_button_until_the_contest_is_approved(self):
+        cid = self.make_contest(entries={})
+        self.assertTrue(self.c.get(f"/api/contests/{cid}").json["contest"]["can_sync"])
+        for state in ("pending", "rejected"):
+            with A.app.app_context():
+                db.session.get(Contest, cid).approval_status = state
+                db.session.commit()
+            d = self.c.get(f"/api/contests/{cid}").json["contest"]
+            self.assertFalse(d["can_sync"], state)                  # Sync would only answer "not approved"
+            self.assertTrue(self.c.post(f"/api/contests/{cid}/sync", json={"force": True}).json.get("skipped"))
+
     def test_the_day_of_grace_after_the_end_is_told(self):
         cid = self.make_contest(entries={}, submission_mode="manual")
         with A.app.app_context():
@@ -349,7 +360,7 @@ class SecondPassTests(Base):
     def test_the_page_follows_the_review(self):
         with open(os.path.join(HERE, "..", "templates", "index.html"), encoding="utf-8") as f:
             html = f.read()
-        self.assertIn("active.contest.review_enabled && !active.contest.closed\" @click=\"openJuryWorkspace(null)\"", html)   # no Review on a closed contest
+        self.assertIn("active.contest.review_enabled && !active.contest.closed && active.contest.approval_status === 'approved'\" @click=\"openJuryWorkspace(null)\"", html)   # no Review on a closed or unapproved contest
         self.assertIn("active.needs_fix_alerts.length > 0 && !active.contest.closed", html)       # nor a request to fix pages
         self.assertIn("max-sm:top-16 sm:bottom-4", html)             # phones: messages never over the buttons at the bottom
         self.assertIn("dlg.failed = this.errText(r.data)", html)     # a list that did not load is not "nothing to submit"
