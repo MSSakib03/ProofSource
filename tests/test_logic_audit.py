@@ -5,11 +5,11 @@ from test_app import A, Base, db, Contest, ContestPage, utcnow  # noqa: F401 (se
 from models import IndexBook  # noqa: E402
 
 
-def live(rev, latest=None, user="Alice"):
+def live(rev, latest=None, user="Alice", when=-timedelta(days=1)):
     def f(domain, base, start, end, known_revs=None, deadline=None):
         return {1: {"page_number": 1, "page_title": f"Page:{base}/1", "level": 3, "eligible": True,
                     "proofreader": user, "validator": None, "rev_id": rev,
-                    "proofread_time": utcnow() - timedelta(days=1), "rev_latest": latest or rev,
+                    "proofread_time": utcnow() + when, "rev_latest": latest or rev,
                     "latest_time": utcnow() + timedelta(minutes=5) if latest else utcnow() - timedelta(days=1)}}, True
     return f
 
@@ -51,7 +51,7 @@ class CorrectedPagesReturnToReview(Base):
             db.session.commit()
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         self.assertEqual(self._status(pid), "rejected")
-        A.fetch_live_book_pages_from_wiki = live(15)
+        A.fetch_live_book_pages_from_wiki = live(15, when=timedelta(minutes=5))
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         self.assertEqual(self._status(pid), "pending_review")
 

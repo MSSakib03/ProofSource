@@ -24,6 +24,8 @@ import sqlite3
 from datetime import datetime, date, timezone
 from decimal import Decimal
 
+from models import UserRename, db
+
 BACKUP_SCHEMA_VERSION = 1
 SNAPSHOT_KEEP = int(os.environ.get("PROOFSOURCE_SNAPSHOT_KEEP", "21"))
 SNAPSHOT_INTERVAL_HOURS = float(os.environ.get("PROOFSOURCE_SNAPSHOT_HOURS", "12"))
@@ -69,6 +71,7 @@ CONTEST_FIELDS = [
     "max_bonus_points", "jury_mode", "jury_gets_points", "reject_action", "created_by", "admins",
     "juries", "excluded_users", "approval_status", "approved_by", "review_enabled",
     "bulk_review_enabled", "announcement_en", "announcement_bn", "submission_mode", "link", "closed_by",
+    "review_assignment", "allow_custom_points",
 ]
 CONTEST_DT_FIELDS = ["start_time", "end_time", "last_synced_at", "created_at", "last_backup_at", "closed_at"]
 
@@ -79,7 +82,7 @@ PAGE_FIELDS = [
     "page_number", "page_title", "wiki_level", "proofreader", "validator", "proofread_rev_id",
     "review_status", "reviewed_by", "base_points", "bonus_points", "jury_note", "last_rev_id",
     "reverted_from", "revert_reason", "credit_note", "prev_proofreader", "reopened_by",
-    "credit_dispute", "credit_decision",
+    "credit_dispute", "credit_decision", "validated_in_tool", "tool_validator",
 ]
 PAGE_DT_FIELDS = ["proofread_time", "reviewed_at", "reverted_at", "notified_at"]
 
@@ -129,7 +132,9 @@ def export_contest(contest, ContestPage, AuditLog, page_chunk: int = 2000, secre
 
     enrollments = [{"username": e.username, "created_at": _dt(e.created_at)}
                    for e in getattr(contest, "enrollments", None) or []]
-    data = {"contest": c, "books": books, "pages": pages, "audit": audit, "enrollments": enrollments}
+    data = {"contest": c, "books": books, "pages": pages, "audit": audit, "enrollments": enrollments,
+            "last_rename": db.session.query(db.func.max(UserRename.id)).filter(
+                UserRename.wiki_domain == contest.wiki_domain).scalar() or 0}      # renames already in these names
     checksum = _checksum(data)
     out = {
         "format": "proofsource-backup",
@@ -288,7 +293,10 @@ def restore_contest(db, contest, payload, models, username: str) -> dict:
             if f == "start_time" and start_kept:
                 continue
             if c.get(f):
-                setattr(contest, f, _parse_dt(c[f]))
+                value = _parse_dt(c[f])
+                if f == "end_time" and value <= contest.start_time:
+                    continue            # it ended before the start that stays in force
+                setattr(contest, f, value)
         # hub membership is never changed by a restore (a file could otherwise attach the
         # contest to someone else's central contest)
 

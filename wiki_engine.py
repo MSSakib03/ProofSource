@@ -4,15 +4,41 @@ import re
 import time
 import difflib
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import requests
 
 USER_AGENT = "ProofSource/5.0 (https://proofsource.toolforge.org; User:MS_Sakib)"
 
 
+def ascii_digits(s) -> str:
+    """The same text with every script's decimal digits as 0-9 ("১২" -> "12"). Superscripts and the like stay
+    as they are: they are not decimal digits."""
+    return "".join(str(unicodedata.decimal(ch)) if ch.isdecimal() else ch for ch in str(s or ""))
+
+
 def _ascii_int(s) -> bool:
-    """Only plain 0-9: str.isdigit() also accepts superscripts and other scripts' digits that int() rejects or reads as another page."""
+    """Only plain 0-9 (str.isdigit() also accepts superscripts, which int() rejects)."""
     return bool(s) and s.isascii() and s.isdigit()
+
+
+def _title_key(name: str) -> str:
+    n = re.sub(r"[\s_]+", " ", unicodedata.normalize("NFC", str(name or ""))).strip()
+    return n[:1].upper() + n[1:]
+
+
+def page_number_of(title: str, base_name: str):
+    """Page number of a page of this book, or None for anything else below the same name (Book.pdf/12/notes,
+    Book.pdf/012). Many wikis write the number in their own digits: পাতা:Book.pdf/১২ on bn.wikisource."""
+    head, slash, tail = str(title or "").rpartition("/")
+    if not slash or not tail.isdecimal() or not (tail.isascii() or not any(ch.isascii() for ch in tail)):
+        return None
+    number = ascii_digits(tail)
+    if number.startswith("0") or len(number) > 6:
+        return None
+    base = _title_key(base_name)
+    if _title_key(head) != base and _title_key(head.partition(":")[2]) != base:
+        return None
+    return int(number)
 
 
 _BIDI_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u202a\u202b\u202c\u202d\u202e"))
@@ -24,7 +50,12 @@ def canonical_username(name) -> str:
     upper-case. Usernames are case-sensitive after the first letter, so 'MS Sakib' != 'Ms sakib'."""
     n = unicodedata.normalize("NFC", str(name or "")).translate(_BIDI_MARKS)
     n = re.sub(r"[\s_]+", " ", n).strip()
-    return (n[:1].upper() + n[1:]) if n else ""
+    if not n:
+        return ""
+    first = n[0].upper()
+    if len(first) != 1 or "\u10d0" <= n[0] <= "\u10ff":      # like MediaWiki: "ß" and Georgian letters stay as they are
+        first = n[0]
+    return first + n[1:]
 
 
 def _load_super_admins() -> frozenset:
@@ -223,7 +254,7 @@ def parse_excluded_pages_spec(spec: str) -> set:
     result = set()
     if not spec:
         return result
-    cleaned = spec.replace(";", ",").replace("\n", ",").replace("\u2013", "-").replace("\u2014", "-")
+    cleaned = ascii_digits(spec).replace(";", ",").replace("\n", ",").replace("\u2013", "-").replace("\u2014", "-")
     for token in cleaned.split(","):
         part = token.strip()
         if not part:
@@ -246,7 +277,7 @@ def parse_excluded_pages_strict(spec: str, max_page: int = 0):
     pages, errors = set(), []
     if not spec or not spec.strip():
         return pages, errors
-    for token in re.split(r'[,;\n]+', spec):
+    for token in re.split(r'[,;\n]+', ascii_digits(spec)):
         part = token.strip().replace("\u2013", "-").replace("\u2014", "-")
         if not part:
             continue
@@ -308,11 +339,18 @@ class BotCheckFailed(Exception):
 
 
 BOT_RETRY_SECONDS = 60
+BOT_CACHE_TTL = 6 * 3600     # an account can get or lose the bot flag while the tool keeps running
 _BOT_FAILED_AT = {}     # wiki -> when its last bot check failed (display only; a sync always asks)
 
 
+def _cached_bot_flag(wiki_domain: str, username: str):
+    """True/False when known and recent, else None."""
+    hit = BOT_CACHE.get(f"{wiki_domain}:{username.lower()}")
+    return hit[0] if hit and time.monotonic() - hit[1] < BOT_CACHE_TTL else None
+
+
 def bot_flags_missing(wiki_domain: str, usernames) -> bool:
-    return any(u and f"{wiki_domain}:{u.lower()}" not in BOT_CACHE for u in usernames)
+    return any(u and _cached_bot_flag(wiki_domain, u) is None for u in usernames)
 
 
 def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) -> set:
@@ -323,12 +361,11 @@ def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) 
     for u in set(usernames):
         if not u:
             continue
-        ck = f"{wiki_domain}:{u.lower()}"
-        if ck in BOT_CACHE:
-            if BOT_CACHE[ck]:
-                bots.add(u.lower())
-        else:
+        flag = _cached_bot_flag(wiki_domain, u)
+        if flag is None:
             to_check.append(u)
+        elif flag:
+            bots.add(u.lower())
 
     if to_check and not strict and time.monotonic() - _BOT_FAILED_AT.get(wiki_domain, -1e9) < BOT_RETRY_SECONDS:
         return bots     # the wiki just failed to answer: do not make every page view wait for it again
@@ -344,17 +381,22 @@ def identify_bot_users(wiki_domain: str, usernames: list, strict: bool = False) 
                 "usprop": "groups",
                 "format": "json"
             }, headers={"User-Agent": USER_AGENT}, timeout=10).json()
-            for u_obj in res.get("query", {}).get("users", []):
+            if "query" not in res:      # an error answer (rate limit, maintenance) says nothing about anybody
+                raise RuntimeError(str((res.get("error") or {}).get("code") or "no answer"))
+            now = time.monotonic()
+            answered = set()
+            for u_obj in res["query"].get("users", []):
                 name = u_obj.get("name", "")
                 groups = set(u_obj.get("groups", []))
                 is_bot = "bot" in groups
-                BOT_CACHE[f"{wiki_domain}:{name.lower()}"] = is_bot
+                BOT_CACHE[f"{wiki_domain}:{name.lower()}"] = (is_bot, now)
+                answered.add(name.lower())
                 if is_bot:
                     bots.add(name.lower())
-            if "query" in res:      # answered: names the wiki spells differently are not asked again on every view
-                for u in batch:
-                    BOT_CACHE.setdefault(f"{wiki_domain}:{u.lower()}", False)
-                _BOT_FAILED_AT.pop(wiki_domain, None)
+            for u in batch:             # names the wiki spells differently are not asked again on every view
+                if u.lower() not in answered:
+                    BOT_CACHE[f"{wiki_domain}:{u.lower()}"] = (False, now)
+            _BOT_FAILED_AT.pop(wiki_domain, None)
         except Exception:
             if strict:
                 raise BotCheckFailed(wiki_domain)
@@ -479,7 +521,7 @@ def extract_base_book_name(wiki_domain: str, raw_title: str) -> str:
             break
     if ":" in title and title.split(":", 1)[0] in known:
         title = title.split(":", 1)[1].strip()
-    return title
+    return _title_key(title)        # one spelling per book, as the wiki has it (Foo_bar.pdf = foo bar.pdf = Foo bar.pdf)
 
 def normalize_index_title(wiki_domain: str, raw_title: str) -> str:
     prefixes = get_namespace_prefixes(wiki_domain)
@@ -623,6 +665,16 @@ def _same(a, b) -> bool:
     return canonical_username(a).lower() == canonical_username(b).lower()
 
 
+def last_moment(end_time):
+    """End times are entered to the minute: "23:59" means up to 23:59:59, not 23:59:00."""
+    if end_time is not None and end_time.second == 0 and end_time.microsecond == 0:
+        return end_time + timedelta(seconds=59)
+    return end_time
+
+
+ACCEPT_SUMMARY = "Validated via ProofSource ("       # how the edit summary of every accepted page begins
+
+
 def analyze_page_history(revisions: list, start_time: datetime, end_time: datetime, trusted=None) -> dict:
     """
     Contest eligibility rules (revisions must be oldest -> newest):
@@ -655,11 +707,11 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
          reopened it, or nobody. Otherwise the page stays with the earlier proofreader
          ("self_reclaimed"), or nobody earns it (e.g. reopening a page proofread before the contest).
       8. A revision without a <pagequality> tag (broken page markup) does not change the level.
+      9. A page raised by the tool itself when a reviewer accepted it (older versions did, after a
+         rejection had set it back) is no claim of the reviewer: the last claim stands.
     The result also carries `claims` so the caller can re-decide rule 4 with its own reviewer list.
     """
-    if end_time is not None and end_time.second == 0 and end_time.microsecond == 0:
-        # end times are entered to the minute: "23:59" means up to 23:59:59, not 23:59:00
-        end_time = end_time + timedelta(seconds=59)
+    end_time = last_moment(end_time)
     seen_any = False
     prev_level = 1
     prev_key = None
@@ -685,6 +737,7 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         rev_dt = parse_wiki_timestamp(rev.get("timestamp"))
         # a hidden user name is never taken from the page text: that attribute is free for anyone to write
         actor = rev.get("user") or "Unknown"
+        hidden = not rev.get("user")
         # Comparing the stored text itself (not its length): a same-size substitution is a change.
         text_changed = prev_key is None or key != prev_key
         if rev_dt < start_time:
@@ -700,7 +753,14 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         proofread_before_start = any(c["proofread_time"] < start_time for c in claims)
         if text_changed and (rev_dt >= start_time or not proofread_before_start):
             text_editors.add(actor.strip().lower())
-        if prev_level < 3 and lvl >= 3:
+        comment = str(rev.get("comment") or "")
+        if prev_level < 3 and lvl >= 3 and claims and comment.startswith(ACCEPT_SUMMARY):
+            # The tool once raised a page that had been set back when a reviewer accepted it: that was the review
+            # of the last claim, not a proofread of the reviewer's own (nobody reviews their own pages).
+            claims[-1]["reopened_by"] = last_reopener = None
+            if lvl == 4 and first_validation is None:
+                first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden, "summary": comment}
+        elif prev_level < 3 and lvl >= 3:
             claims.append({
                 "proofreader": actor,
                 "proofread_time": rev_dt,
@@ -709,12 +769,13 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
                 "content_changed": actor.strip().lower() in text_editors,
                 "reopened_by": None,
                 "opened_by": last_reopener,      # who set it below Proofread before this claim
+                "hidden": hidden,                # the user name was hidden on the wiki: nobody can be credited
             })
             last_reopener = None
             if lvl == 4 and first_validation is None:
-                first_validation = {"user": actor, "time": rev_dt, "proofreader": actor}
+                first_validation = {"user": actor, "time": rev_dt, "proofreader": actor, "hidden": hidden, "summary": comment}
         elif claims and first_validation is None and prev_level == 3 and lvl == 4:
-            first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"]}
+            first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden, "summary": comment}
         prev_level = lvl
         prev_key = key
 
@@ -724,7 +785,7 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
     validator = None
     validation_time = None
     # (callers also check that the page is still level 4; nobody validates their own proofread)
-    if (first_validation and start_time <= first_validation["time"] <= end_time
+    if (first_validation and not first_validation["hidden"] and start_time <= first_validation["time"] <= end_time
             and not _same(first_validation["user"], first_validation["proofreader"])):
         validator = first_validation["user"]
         validation_time = first_validation["time"]
@@ -738,6 +799,7 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         claims = [c for c in claims if c["proofread_time"] >= start_time]
         out = resolve_claims(claims, current_level, trusted)
     out.update({"current_level": current_level, "validator": validator, "validation_time": validation_time,
+                "validation_summary": first_validation["summary"] if validator else "",      # tells work in the tool
                 "claims": [{**c, "proofread_time": c["proofread_time"].isoformat() if c["proofread_time"] else None}
                            for c in claims]})
     return out
@@ -764,81 +826,62 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
     Returns eligible/reason, plus proofreader, proofread_time, rev_id, credit_note
     ('' | 'reopened' | 'takeover' | 'restored' | 'self_reclaimed'), prev_proofreader and reopened_by."""
     trusted = {t.strip().lower() for t in (trusted or ())}
+    holder = None       # the claim whose text the page carries: its proofreader earns the page
+    flipper = None      # no such claim: the last one that only changed the status
+    second = None       # somebody else reopened the page inside the contest and proofread it again themself
+    late = None         # the same after the end
+    note, prev, by = "", None, None
 
-    def outside(c):
-        # reopened by someone other than its own proofreader or a contest reviewer/admin
-        r = c["reopened_by"]
-        return bool(r) and not _same(r, c["proofreader"]) and r.strip().lower() not in trusted
-
-    # Rule 7: reopening a page and proofreading it again yourself is not a new claim. The reopening is
-    # undone: the earlier claim stands (and inherits whatever happened to the page afterwards).
-    had_claims = bool(claims)
-    effective = []
-    for c in claims:
+    for n, c in enumerate(claims):              # oldest first
+        opener = (claims[n - 1]["reopened_by"] if n else None) or c.get("opened_by")
+        standing = holder or flipper
         if c.get("opened_by") and _same(c["opened_by"], c["proofreader"]):
-            if effective:
-                effective[-1] = {**effective[-1], "reopened_by": c["reopened_by"],
-                                 "self_reclaim": c["proofreader"], "self_reclaim_claim": c}
-            continue
-        effective.append(c)
-    claims = effective
+            # Rule 7: reopening a page and proofreading it again yourself is not a new claim. The reopening is undone:
+            # the earlier claim stands. When it is somebody else's, the admins decide who earns the page (inside the
+            # contest only). Whoever does it again later, that question stays as it was asked first.
+            if not standing or _same(c["proofreader"], standing["proofreader"]) or c.get("hidden"):
+                continue
+            if not c["in_window"]:
+                late = c
+            elif holder or c["content_changed"]:
+                holder = standing
+                if not second or not _same(second["proofreader"], c["proofreader"]):
+                    second = c
+        elif not c["in_window"]:
+            # proofread again by somebody else only after the end: nobody earns it
+            return {"eligible": False, "reason": "reverted" if standing else "first_proofread_outside_window"}
+        else:
+            # reopened by someone other than the standing proofreader or a contest reviewer/admin
+            outside = bool(standing and opener) and not _same(opener, standing["proofreader"]) \
+                and opener.strip().lower() not in trusted
+            if c["content_changed"]:
+                moved = standing and not _same(standing["proofreader"], c["proofreader"])
+                note, prev, by = ("takeover" if outside else "reopened", standing, opener) if moved else ("", None, None)
+                holder, flipper, second = c, None, None
+            elif holder and outside:
+                # a status-only claim after an outside reopening: the page stays with the person whose text it is
+                note, prev, by = "restored", c, opener
+            else:
+                holder, flipper, second, note, prev, by = None, c, None, "", None, None
 
-    if not claims:
+    if not holder and not flipper:
         # e.g. a page proofread before the contest, reopened and proofread again by the same person:
         # nothing done in the contest to earn
-        return {"eligible": False, "reason": "self_reopened" if had_claims else "never_proofread"}
-    if not claims[0]["in_window"]:
-        return {"eligible": False, "reason": "first_proofread_outside_window"}
-    in_window = [i for i, c in enumerate(claims) if c["in_window"]]
-    last = in_window[-1]
-    if claims[last]["reopened_by"]:
-        # the last claim made during the contest was reopened later (after the contest) and the page
-        # was proofread again only after the end: nobody earns it
-        return {"eligible": False, "reason": "reverted"}
-    i, note = last, ""
-    if not claims[i]["content_changed"]:
-        # a status-only claim: after an outside reopening the credit goes back to the earlier text
-        while i > 0 and not claims[i]["content_changed"] and outside(claims[i - 1]):
-            i -= 1
-        if not claims[i]["content_changed"]:
-            return {"eligible": False, "reason": "status_only_edit"}
-        note = "restored"
+        return {"eligible": False, "reason": "self_reopened" if claims else "never_proofread"}
+    if not holder:
+        return {"eligible": False, "reason": "status_only_edit"}
     if current_level < 3:
         return {"eligible": False, "reason": "reverted"}
-    credited = claims[i]
-    prev = None
-    if not note and credited.get("self_reclaim") and not _same(credited["self_reclaim"], credited["proofreader"]):
-        # someone reopened this page and proofread it again themself: it stays with this proofreader,
-        # unless that happened inside the contest: then the admins decide who earns it
-        again = credited.get("self_reclaim_claim")
-        if again and again["in_window"]:
-            return {**_claim_credit(credited), "eligible": True, "credit_note": "self_reclaimed",
-                    "prev_proofreader": credited["self_reclaim"], "reopened_by": credited["self_reclaim"],
-                    "needs_decision": True,
-                    "dispute": {"first": _claim_ref(credited), "second": _claim_ref(again)}}
-        return {
-            "eligible": True, "proofreader": credited["proofreader"],
-            "proofread_time": credited["proofread_time"] if isinstance(credited["proofread_time"], datetime)
-            else (datetime.fromisoformat(credited["proofread_time"]) if credited["proofread_time"] else None),
-            "rev_id": credited["rev_id"], "credit_note": "self_reclaimed",
-            "prev_proofreader": credited["self_reclaim"], "reopened_by": credited["self_reclaim"],
-        }
-    if not note and i > 0 and not _same(claims[i - 1]["proofreader"], credited["proofreader"]):
-        prev = claims[i - 1]
-        note = "takeover" if outside(prev) else "reopened"
-    elif note == "restored":
-        prev = claims[last]
-    return {
-        "eligible": True,
-        "proofreader": credited["proofreader"],
-        "proofread_time": credited["proofread_time"] if isinstance(credited["proofread_time"], datetime)
-        else (datetime.fromisoformat(credited["proofread_time"]) if credited["proofread_time"] else None),
-        "rev_id": credited["rev_id"],
-        "credit_note": note,
-        "prev_proofreader": (prev["proofreader"] if prev else None),
-        "reopened_by": (claims[i - 1]["reopened_by"] if note in ("reopened", "takeover")
-                        else claims[i]["reopened_by"] if note == "restored" else None),
-    }
+    if holder.get("hidden"):
+        return {"eligible": False, "reason": "hidden_user"}
+    out = {**_claim_credit(holder), "eligible": True, "credit_note": note,
+           "prev_proofreader": prev["proofreader"] if prev else None, "reopened_by": by}
+    again = second or (late if note != "restored" else None)
+    if again:
+        out.update(credit_note="self_reclaimed", prev_proofreader=again["proofreader"], reopened_by=again["proofreader"])
+    if second:
+        out.update(needs_decision=True, dispute={"first": _claim_ref(holder), "second": _claim_ref(second)})
+    return out
 
 
 MAX_HISTORY_REVISIONS = 5000
@@ -853,7 +896,7 @@ def iter_revision_history(api_url: str, page_title: str, max_revs: int = MAX_HIS
     while True:
         params = {
             "action": "query", "titles": page_title, "prop": "revisions",
-            "rvprop": "ids|timestamp|user|content", "rvslots": "main",
+            "rvprop": "ids|timestamp|user|comment|content", "rvslots": "main",
             "rvlimit": 50, "rvdir": "newer", "format": "json"
         }
         if cont:
@@ -879,7 +922,7 @@ def fetch_revision_history(api_url: str, page_title: str, max_revs: int = 500) -
     while len(revs) < max_revs:
         params = {
             "action": "query", "titles": page_title, "prop": "revisions",
-            "rvprop": "ids|timestamp|user|content", "rvslots": "main",
+            "rvprop": "ids|timestamp|user|comment|content", "rvslots": "main",
             "rvlimit": 50, "rvdir": "newer", "format": "json"
         }
         if cont:
@@ -898,7 +941,9 @@ def fetch_revision_history(api_url: str, page_title: str, max_revs: int = 500) -
 
 def verify_page_in_contest_window(api_url: str, page_title: str, start_time: datetime, end_time: datetime) -> dict:
     try:
-        return analyze_page_history(iter_revision_history(api_url, page_title), start_time, end_time)
+        res = analyze_page_history(iter_revision_history(api_url, page_title), start_time, end_time)
+        # no revision at all for a page that is listed: the wiki did not really answer
+        return res if "current_level" in res else {"eligible": False, "error": True}
     except Exception as e:
         if str(e) == "history_too_long":
             logging.getLogger("proofsource").warning("history of %s is longer than %s revisions; page skipped",
@@ -906,48 +951,104 @@ def verify_page_in_contest_window(api_url: str, page_title: str, start_time: dat
         return {"eligible": False, "error": True}
 
 
-def fetch_all_existing_page_levels(wiki_domain: str, base_name: str) -> dict:
-    api_url = get_api_url(wiki_domain)
+class WikiUnavailable(Exception):
+    """The wiki could not be read completely (raised where a partial answer would mislead)."""
+
+
+def list_book_pages(wiki_domain: str, base_name: str, deadline: float = None):
+    """Every page of a book with its latest revision and level, up to 500 per request and without the texts:
+    ({number: {"title", "rev", "time", "level"}}, complete). level is None when the wiki did not tell it."""
     prefixes = get_namespace_prefixes(wiki_domain)
-    levels = {}
-    gapcontinue = None
+    if not prefixes.get("resolved"):
+        # The Page namespace id differs between wikis (104, 102, 108, ...). Listing a guessed
+        # namespace would find nothing and look like every page had gone, so read nothing now.
+        return {}, False
+    api_url = get_api_url(wiki_domain)
+    base_params = {
+        "action": "query",
+        "generator": "allpages",
+        "gapfilterredir": "nonredirects",   # a moved index leaves #REDIRECT pages behind: not pages of the book
+        "gapnamespace": prefixes["page_ns_id"],
+        "gapprefix": f"{base_name}/",
+        "gaplimit": "max",
+        "prop": "revisions|proofread",
+        "rvprop": "ids|timestamp",
+        "format": "json"
+    }
+    found, cont = {}, {}
     while True:
-        params = {
-            "action": "query",
-            "generator": "allpages",
-            "gapfilterredir": "nonredirects",   # a moved index leaves #REDIRECT pages behind: not pages of the book
-            "gapnamespace": prefixes["page_ns_id"],
-            "gapprefix": f"{base_name}/",
-            "gaplimit": 50,
-            "prop": "revisions",
-            "rvprop": "content",
-            "rvslots": "main",
-            "format": "json"
-        }
-        if gapcontinue:
-            params["gapcontinue"] = gapcontinue
+        if deadline is not None and time.monotonic() > deadline:
+            return found, False
         try:
-            res = requests.get(api_url, params=params, headers={"User-Agent": USER_AGENT}, timeout=12).json()
-            pages = res.get("query", {}).get("pages", {})
-            for _, pdata in pages.items():
-                title = pdata.get("title", "")
-                parts = title.rsplit("/", 1)
-                if len(parts) < 2 or not _ascii_int(parts[1]):
-                    continue
-                p_num = int(parts[1])
-                revs = pdata.get("revisions", [])
-                if not revs:
-                    continue
-                content = revs[0].get("slots", {}).get("main", {}).get("*", "")
-                parsed = parse_proofread_page(content)
-                levels[p_num] = parsed["level"]
-            if "continue" in res and "gapcontinue" in res["continue"]:
-                gapcontinue = res["continue"]["gapcontinue"]
-            else:
-                break
+            res = requests.get(api_url, params={**base_params, **cont}, headers={"User-Agent": USER_AGENT}, timeout=20).json()
         except Exception:
-            break
+            return found, False
+        if "error" in res:
+            return found, False
+        for pdata in (res.get("query", {}).get("pages") or {}).values():
+            title = pdata.get("title", "")
+            number = page_number_of(title, base_name)
+            if number is None:
+                continue
+            old = found.get(number)
+            if old and old["title"] != title and not old["title"].rpartition("/")[2].isascii():
+                continue        # both Book.pdf/12 and Book.pdf/১২ exist: the wiki itself uses the one in its own digits
+            d = found[number] = old if old and old["title"] == title else {"title": title, "rev": None, "time": None, "level": None}
+            rev = (pdata.get("revisions") or [None])[0]
+            if rev:             # an answer cut off by a size limit brings the rest of a page with the next request
+                d["rev"], d["time"] = rev.get("revid"), parse_wiki_timestamp(rev.get("timestamp"))
+            if "quality" in (pdata.get("proofread") or {}):
+                d["level"] = int(pdata["proofread"]["quality"])
+        nxt = res.get("continue") or {}
+        if not nxt or nxt == cont:
+            return found, not nxt and all(d["rev"] for d in found.values())
+        cont = nxt
+
+
+class PageLevels(dict):
+    """{page number: level}; `titles` = the real title of each existing page."""
+    titles = {}
+
+
+def fetch_all_existing_page_levels(wiki_domain: str, base_name: str) -> dict:
+    """Levels of the pages that exist on the wiki. Raises WikiUnavailable when they could not all be read: with
+    a partial list, proofread pages would look free."""
+    found, complete = list_book_pages(wiki_domain, base_name, time.monotonic() + 20)
+    if not complete:
+        raise WikiUnavailable(wiki_domain)
+    levels = PageLevels({n: 3 if d["level"] is None else d["level"] for n, d in found.items()})
+    levels.titles = {n: d["title"] for n, d in found.items()}
     return levels
+
+
+_ZERO_DIGIT = {}        # wiki -> its own digit zero ("০"), or "0"
+
+
+def page_title_for(wiki_domain: str, base_name: str, number: int, known_titles=None) -> str:
+    """Title of a page that may not exist yet, with the number in the digits this wiki uses for its pages."""
+    zero = None
+    for t in (known_titles or {}).values():
+        last = t[-1:]
+        if last.isdecimal():
+            zero = chr(ord(last) - unicodedata.decimal(last))
+            if zero != "0":
+                break
+    if zero is None:
+        zero = _ZERO_DIGIT.get(wiki_domain)
+    if zero is None:
+        zero = "0"
+        try:
+            res = requests.get(get_api_url(wiki_domain), params={
+                "action": "expandtemplates", "text": "{{formatnum:10|NOSEP}}", "prop": "wikitext", "format": "json"
+            }, headers={"User-Agent": USER_AGENT}, timeout=8).json()
+            text = str(res["expandtemplates"]["wikitext"])
+            if len(text) == 2 and text.isdecimal():
+                zero = _ZERO_DIGIT[wiki_domain] = text[1]
+        except Exception:
+            pass
+    digits = "".join(chr(ord(zero) + int(ch)) for ch in str(number))
+    return f"{get_namespace_prefixes(wiki_domain)['page']}:{base_name}/{digits}"
+
 
 def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time: datetime, end_time: datetime,
                                     known_revs: dict = None, deadline: float = None):
@@ -961,133 +1062,62 @@ def fetch_live_book_pages_from_wiki(wiki_domain: str, base_name: str, start_time
       far with complete=False. The pages already read keep their revision id, so the next sync
       skips them and carries on from there.
     """
-    api_url = get_api_url(wiki_domain)
-    prefixes = get_namespace_prefixes(wiki_domain)
-    if not prefixes.get("resolved"):
-        # The Page namespace id differs between wikis (104, 102, 108, ...). Listing a guessed
-        # namespace would find nothing and look like every page had gone, so read nothing now.
-        return {}, False
     known_revs = known_revs or {}
+    listing, complete = list_book_pages(wiki_domain, base_name, deadline)
+    api_url = get_api_url(wiki_domain)
     results = {}
-    complete = True
-    gapcontinue = None
-
-    def out_of_time():
-        return deadline is not None and time.monotonic() > deadline
-
-    while True:
-        if out_of_time():
+    for page_num in sorted(listing):
+        d = listing[page_num]
+        title, rev_latest, lvl = d["title"], d["rev"], d["level"]
+        if not rev_latest:
+            continue
+        row = {"page_number": page_num, "page_title": title, "rev_latest": rev_latest}
+        if known_revs.get(page_num) == rev_latest:
+            results[page_num] = {**row, "unchanged": True}
+            continue
+        if lvl is not None and lvl < 3:
+            results[page_num] = {**row, "level": lvl, "eligible": False}
+            continue
+        if lvl is not None and d["time"] < start_time:
+            # untouched since before the contest: it cannot count, and a page that was listed under
+            # other dates is put aside as "outside the dates" (so it returns as it was if they move back)
+            results[page_num] = {**row, "level": lvl, "eligible": False, "reason": "first_proofread_outside_window"}
+            continue
+        if deadline is not None and time.monotonic() > deadline:    # the history walk is the slow part
             complete = False
-            break
-        params = {
-            "action": "query",
-            "generator": "allpages",
-            "gapfilterredir": "nonredirects",   # a moved index leaves #REDIRECT pages behind: not pages of the book
-            "gapnamespace": prefixes["page_ns_id"],
-            "gapprefix": f"{base_name}/",
-            "gaplimit": 50,
-            "prop": "revisions",
-            "rvprop": "ids|timestamp|user|content",
-            "rvslots": "main",
-            "format": "json"
-        }
-        if gapcontinue:
-            params["gapcontinue"] = gapcontinue
-
-        try:
-            res = requests.get(api_url, params=params, headers={"User-Agent": USER_AGENT}, timeout=20).json()
-            if "error" in res:
-                complete = False
-                break
-            pages = res.get("query", {}).get("pages", {})
-            for _, pdata in pages.items():
-                title = pdata.get("title", "")
-                parts = title.rsplit("/", 1)
-                if len(parts) < 2 or not _ascii_int(parts[1]):
-                    continue
-                page_num = int(parts[1])
-                revs = pdata.get("revisions", [])
-                if not revs:
-                    # revisions cut off by the API's result-size limit (rvcontinue): this page was
-                    # not read, so the listing must not be trusted to say which pages are gone
-                    complete = False
-                    continue
-                rev = revs[0]
-                rev_latest = rev.get("revid")
-
-                if rev_latest and known_revs.get(page_num) == rev_latest:
-                    results[page_num] = {"page_number": page_num, "page_title": title,
-                                         "unchanged": True, "rev_latest": rev_latest}
-                    continue
-
-                latest_dt = parse_wiki_timestamp(rev.get("timestamp"))
-                content = rev.get("slots", {}).get("main", {}).get("*", "")
-                parsed = parse_proofread_page(content)
-                lvl = parsed["level"]
-
-                if lvl < 3:
-                    results[page_num] = {
-                        "page_number": page_num,
-                        "page_title": title,
-                        "level": lvl,
-                        "eligible": False,
-                        "rev_latest": rev_latest
-                    }
-                    continue
-
-                if latest_dt < start_time:
-                    # untouched since before the contest: it cannot count, and a page that was listed under
-                    # other dates is put aside as "outside the dates" (so it returns as it was if they move back)
-                    results[page_num] = {"page_number": page_num, "page_title": title, "level": lvl, "eligible": False,
-                                         "reason": "first_proofread_outside_window", "rev_latest": rev_latest}
-                    continue
-
-                if out_of_time():          # the history walk is the slow part: stop before it, not after
-                    complete = False
-                    continue
-                check = verify_page_in_contest_window(api_url, title, start_time, end_time)
-                if check.get("error"):
-                    complete = False
-                    continue
-                if check.get("eligible"):
-                    results[page_num] = {
-                        "page_number": page_num,
-                        "page_title": title,
-                        "level": check["current_level"],
-                        "eligible": True,
-                        "proofreader": check["proofreader"],
-                        "validator": check.get("validator"),
-                        "rev_id": check["rev_id"],
-                        "proofread_time": check["proofread_time"],
-                        "credit_note": check.get("credit_note", ""),
-                        "prev_proofreader": check.get("prev_proofreader"),
-                        "reopened_by": check.get("reopened_by"),
-                        "claims": check.get("claims"),
-                        "rev_latest": rev_latest,
-                        "latest_time": latest_dt      # when the page was last edited (a correction keeps the proofread revision)
-                    }
-                else:
-                    # no proofread credit; may still carry validation-only credit
-                    results[page_num] = {
-                        "page_number": page_num,
-                        "page_title": title,
-                        "level": check.get("current_level", 1),
-                        "eligible": False,
-                        "reason": check.get("reason"),
-                        "validator": check.get("validator"),
-                        "validation_time": check.get("validation_time"),
-                        "claims": check.get("claims"),
-                        "rev_latest": rev_latest
-                    }
-
-            if "continue" in res and "gapcontinue" in res["continue"]:
-                gapcontinue = res["continue"]["gapcontinue"]
-            else:
-                break
-        except Exception:
+            continue
+        check = verify_page_in_contest_window(api_url, title, start_time, end_time)
+        if check.get("error"):
             complete = False
-            break
-
+            continue
+        if check.get("eligible"):
+            results[page_num] = {
+                **row,
+                "level": check["current_level"],
+                "eligible": True,
+                "proofreader": check["proofreader"],
+                "validator": check.get("validator"),
+                "validation_summary": check.get("validation_summary"),
+                "rev_id": check["rev_id"],
+                "proofread_time": check["proofread_time"],
+                "credit_note": check.get("credit_note", ""),
+                "prev_proofreader": check.get("prev_proofreader"),
+                "reopened_by": check.get("reopened_by"),
+                "claims": check.get("claims"),
+                "latest_time": d["time"]      # when the page was last edited (a correction keeps the proofread revision)
+            }
+        else:
+            # no proofread credit; may still carry validation-only credit
+            results[page_num] = {
+                **row,
+                "level": check.get("current_level", 1),
+                "eligible": False,
+                "reason": check.get("reason"),
+                "validator": check.get("validator"),
+                "validation_summary": check.get("validation_summary"),
+                "validation_time": check.get("validation_time"),
+                "claims": check.get("claims")
+            }
     return results, complete
 
 MAX_DIFF_CHARS = 60000
@@ -1261,7 +1291,7 @@ def edit_wikisource_live(
             "action": "query",
             "titles": page_title,
             "prop": "revisions",
-            "rvprop": "ids|user|content",
+            "rvprop": "ids|user|content",      # read as the reviewer, so what is saved is based on what is there now
             "rvlimit": 1,
             "rvslots": "main",
             "format": "json"
@@ -1269,22 +1299,33 @@ def edit_wikisource_live(
         pages = rev_res.get("query", {}).get("pages", {})
         p_obj = next(iter(pages.values()), {})
         revs = p_obj.get("revisions", [])
-        curr_parsed = {"level": 1, "user": "", "header": "", "body": "", "footer": ""}
-        current_revid, text_changed = None, False
-        if revs:
-            raw_text = revs[0].get("slots", {}).get("main", {}).get("*", "")
-            curr_parsed = parse_proofread_page(raw_text)
-            current_revid = revs[0].get("revid")
-            if expect_level is not None and curr_parsed["level"] != expect_level:
-                return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
-                        "error": "The page is no longer at the expected level on the wiki."}
-            moved_on = bool(base_revid and current_revid and int(base_revid) != int(current_revid))
-            if (fetch_existing_if_empty and not body) or moved_on:
-                # someone edited the page after the reviewer opened it: keep what is on the wiki now
-                text_changed = moved_on and bool(body)
-                header = curr_parsed["header"]
-                body = curr_parsed["body"]
-                footer = curr_parsed["footer"]
+        slot = revs[0].get("slots", {}).get("main", {}) if revs else {}
+        if "*" not in slot or not revs[0].get("revid"):
+            # an error answer, a deleted/moved page or hidden text: saving now would blank the page or bring
+            # back an old copy of it
+            return {"saved_on_wiki": False, "error": (rev_res.get("error") or {}).get("info")
+                    or ("The page does not exist on the wiki." if "missing" in p_obj
+                        else "Could not read the page from the wiki. Please try again in a moment.")}
+        curr_parsed = parse_proofread_page(slot["*"])
+        current_revid, text_changed = revs[0]["revid"], False
+        if expect_level is not None and curr_parsed["level"] != expect_level:
+            return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
+                    "error": "The page is no longer at the expected level on the wiki."}
+        if level == 4 and curr_parsed["level"] < 3:
+            # set back since the tool read it: nothing proofread to validate, and marking it Proofread in the
+            # reviewer's name would take the page from its proofreader
+            return {"saved_on_wiki": False, "skipped": True, "not_proofread": True, "current_level": curr_parsed["level"],
+                    "error": "The page is no longer proofread on the wiki."}
+        if level == 1 and curr_parsed["level"] < 3:
+            # not proofread any more: there is nothing to undo, and "Without text" or "Problematic" is somebody's work
+            return {"saved_on_wiki": False, "current_level": curr_parsed["level"]}
+        moved_on = bool(base_revid and int(base_revid) != int(current_revid))
+        if (fetch_existing_if_empty and not body) or moved_on:
+            # someone edited the page after the reviewer opened it: keep what is on the wiki now
+            text_changed = moved_on and bool(body)
+            header = curr_parsed["header"]
+            body = curr_parsed["body"]
+            footer = curr_parsed["footer"]
 
         if level == 4 and curr_parsed["level"] == 3:
             if _same(curr_parsed["user"], actual_username) and "pagequality-admin" not in user_rights:
@@ -1293,9 +1334,6 @@ def edit_wikisource_live(
                     "error": "You cannot validate a page that you proofread yourself."
                 }
 
-        target_level = level
-        if level == 4 and curr_parsed["level"] < 3 and "pagequality-admin" not in user_rights:
-            target_level = 3
         # Already validated on the wiki: that validation stays with whoever did it. Nothing is saved
         # unless the reviewer changed the text, and then the page keeps its validator's name.
         quality_user = actual_username
@@ -1309,7 +1347,7 @@ def edit_wikisource_live(
         if not csrf_token or csrf_token == "+\\":
             return {"saved_on_wiki": False, "error": "Could not obtain MediaWiki edit token. Please log in again."}
 
-        full_wikitext = build_proofread_wikitext(target_level, quality_user, header, body, footer)
+        full_wikitext = build_proofread_wikitext(level, quality_user, header, body, footer)
 
         post = {
             "action": "edit",
@@ -1318,15 +1356,16 @@ def edit_wikisource_live(
             "contentmodel": "proofread-page",
             "summary": summary,
             "token": csrf_token,
+            "nocreate": 1,                  # a page deleted meanwhile is not created again
+            "baserevid": current_revid,     # an edit made while we were saving is an edit conflict, not overwritten
             "format": "json"
         }
-        if current_revid:
-            post["baserevid"] = current_revid     # an edit made while we were saving is an edit conflict, not overwritten
         r4 = s.post(api_url, data=post, timeout=15).json()
 
         if r4.get("edit", {}).get("result") == "Success":
-            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": quality_user,
-                    "level": target_level, "wiki_text_changed": text_changed}
+            return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": quality_user, "replaced": current_revid,
+                    "level": level, "wiki_text_changed": text_changed,
+                    "raised": curr_parsed["level"] != level}      # False: only the text was changed
         err_info = r4.get("error", {}).get("info") or str(r4.get("error") or r4)
         return {"saved_on_wiki": False, "error": err_info}
     except Exception:
@@ -1346,10 +1385,21 @@ def post_talk_message(wiki_domain: str, target_user: str, subject: str, text: st
         token = r.get("query", {}).get("tokens", {}).get("csrftoken")
         if not token or token == "+\\":
             return {"saved_on_wiki": False, "error": "Could not obtain MediaWiki edit token. Please log in again."}
-        res = s.post(api_url, data={
-            "action": "edit", "title": "User talk:" + target_user.strip().replace("_", " "),
-            "section": "new", "sectiontitle": subject, "text": text,
-            "summary": "/* " + subject + " */ via ProofSource", "token": token, "format": "json"}, timeout=15).json()
+        title, summary = "User talk:" + target_user.strip().replace("_", " "), "/* " + subject + " */ via ProofSource"
+        began = datetime.now(timezone.utc).replace(tzinfo=None)
+        try:
+            res = s.post(api_url, data={
+                "action": "edit", "title": title, "section": "new", "sectiontitle": subject, "text": text,
+                "summary": summary, "token": token, "format": "json"}, timeout=15).json()
+        except (requests.RequestException, ValueError):
+            # the answer was lost, but the message may be there: a second try would post it twice
+            time.sleep(2)
+            r = s.get(api_url, params={"action": "query", "prop": "revisions", "titles": title, "rvlimit": 10,
+                                       "rvprop": "ids|timestamp|comment", "format": "json"}, timeout=10).json()
+            for rev in next(iter(r["query"]["pages"].values())).get("revisions", []):
+                if rev.get("comment") == summary and parse_wiki_timestamp(rev.get("timestamp")) >= began - timedelta(seconds=30):
+                    return {"saved_on_wiki": True, "revid": rev.get("revid")}
+            raise
         if res.get("edit", {}).get("result") == "Success":
             return {"saved_on_wiki": True, "revid": res["edit"].get("newrevid")}
         return {"saved_on_wiki": False, "error": res.get("error", {}).get("info") or str(res.get("error") or res)}

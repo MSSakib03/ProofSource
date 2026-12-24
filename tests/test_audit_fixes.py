@@ -9,9 +9,10 @@ import wiki_engine  # noqa: E402
 
 
 class PageNumberParsing(Base):
-    def test_non_ascii_digits_are_not_page_numbers(self):
+    def test_every_scripts_digits_are_page_numbers_but_superscripts_are_not(self):
         self.assertEqual(wiki_engine.parse_excluded_pages_spec("²"), set())
-        self.assertEqual(wiki_engine.parse_excluded_pages_spec("১২"), set())
+        self.assertEqual(wiki_engine.parse_excluded_pages_spec("১২, ২০-২২"), {12, 20, 21, 22})
+        self.assertEqual(wiki_engine.parse_excluded_pages_strict("১২, ২০-২২"), ({12, 20, 21, 22}, []))
         self.assertEqual(wiki_engine.parse_excluded_pages_spec("1-3, 7"), {1, 2, 3, 7})
 
     def test_strict_parser_reports_instead_of_crashing(self):
@@ -37,10 +38,10 @@ class NameMatching(Base):
 
 
 class NeedsFixSurvivesReread(Base):
-    def _live(self, rev):
+    def _live(self, rev, when=-timedelta(days=1)):
         def f(domain, base, start, end, known_revs=None, deadline=None):
             return {1: {"page_number": 1, "page_title": f"Page:{base}/1", "level": 3, "eligible": True,
-                        "proofreader": "Alice", "validator": None, "rev_id": rev, "proofread_time": utcnow() - timedelta(days=1),
+                        "proofreader": "Alice", "validator": None, "rev_id": rev, "proofread_time": utcnow() + when,
                         "rev_latest": rev}}, True
         return f
 
@@ -58,7 +59,7 @@ class NeedsFixSurvivesReread(Base):
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         with A.app.app_context():
             self.assertEqual(db.session.get(ContestPage, pid).review_status, "needs_fix")
-        A.fetch_live_book_pages_from_wiki = self._live(12)     # the proofreader fixed it: a new revision
+        A.fetch_live_book_pages_from_wiki = self._live(12, timedelta(minutes=5))     # the proofreader fixed it: a new revision
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         with A.app.app_context():
             self.assertEqual(db.session.get(ContestPage, pid).review_status, "pending_review")
@@ -229,10 +230,11 @@ class FrontendGuards(Base):
         self.assertNotIn("jury_note", self.tpl[i:i + 1400])
 
     def test_book_dates_are_not_cleared_by_a_background_refresh(self):
+        # the row is edited on a copy, taken when it is opened: a refresh of the rows underneath cannot empty it
+        i = self.tpl.index("toggleBook(b) {")
+        self.assertIn("start_time: this.isoToLocalInput(b.start_iso)", self.tpl[i:i + 600])
         i = self.tpl.index("async saveBookSettings")
-        body = self.tpl[i:i + 900]
-        self.assertIn("b.start_local !== undefined", body)
-        self.assertNotIn("start_time: b.start_local || ''," , body.replace("{ start_time: b.start_local || '' }", ""))
+        self.assertIn("Object.entries(this.bookEdit).filter(([k, v]) => v !== was[k])", self.tpl[i:i + 400])
 
     def test_the_sticky_header_keeps_a_scrolling_ancestor(self):
         head = self.tpl[:self.tpl.index("<header")]
@@ -274,7 +276,7 @@ class SmallFixes(Base):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         tpl = open(os.path.join(root, "templates", "index.html"), encoding="utf-8").read()
         self.assertIn("_retried: true", tpl)                       # one retry after a stale CSRF token
-        self.assertIn("contestSubTab === 'held' || this.contestSubTab === 'reverted'", tpl)
+        self.assertIn("if (['held', 'reverted'].includes(this.contestSubTab)", tpl)      # another contest may have no such tab
         i = tpl.index("openCentralEdit() {")
         self.assertIn("this.fieldErr = {}", tpl[i:i + 120])
 

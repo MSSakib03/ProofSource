@@ -273,7 +273,8 @@ class RemainingFixTests(RenameBase):
         def slow_listing(*a, **k):
             # a reviewer accepts the page while the wiki is being read
             with A.app.app_context():
-                db.session.get(ContestPage, pid).review_status = "accepted"
+                p = db.session.get(ContestPage, pid)
+                p.review_status, p.reviewed_at = "accepted", utcnow()
                 db.session.commit()
             return base(*a, **k)
         A.fetch_live_book_pages_from_wiki = slow_listing

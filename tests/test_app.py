@@ -382,6 +382,40 @@ def rev(user, level, text, day, revid):
 class CountingRuleTests(unittest.TestCase):
     S, E = datetime(2026, 1, 10), datetime(2026, 1, 20)
 
+    def test_a_page_the_tool_raised_on_accepting_stays_with_its_proofreader(self):
+        # older versions: rejected (set back by the tool), then accepted by a reviewer, which raised it again
+        for who, text in (("Rev", "x"), ("Rev2", "x"), ("Rev", "x corrected"), ("Rev2", "x corrected")):
+            tool = {**rev(who, 3, text, 14, 4), "comment": "Validated via ProofSource (Contest)"}
+            r = self.a([rev("Bot", 1, "", 11, 1), rev("Ann", 3, "x", 12, 2), rev("Rev", 1, "x", 13, 3), tool])
+            self.assertEqual((r["eligible"], r["proofreader"], r["rev_id"], r.get("needs_decision")), (True, "Ann", 2, None), (who, text))
+        r = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 1, "x", 13, 3), rev("Bob", 3, "x y", 14, 4)])
+        self.assertEqual(r["proofreader"], "Bob")          # anybody else's proofread counts as ever
+        for who, text in (("Rev", "x"), ("Rev2", "x"), ("Rev", "x y")):         # Rev had once put a stranger's change right
+            r = self.a([rev("Ann", 3, "x", 12, 2), rev("Cat", 1, "x", 13, 3), rev("Rev", 3, "x", 14, 4), rev(who, 1, "x", 15, 5),
+                        {**rev("Rev", 3, text, 16, 6), "comment": "Validated via ProofSource (Contest)"}])
+            self.assertEqual((r["eligible"], r["proofreader"], r.get("needs_decision")), (True, "Ann", None), (who, text))
+
+    def test_the_edit_summary_tells_a_validation_made_in_the_tool(self):
+        r = self.a([rev("Ann", 3, "x", 12, 2), {**rev("Rev", 4, "x", 13, 3), "comment": "Validated via ProofSource (My  contest)"}])
+        c = Contest(title="My contest")
+        self.assertEqual((r["validator"], A._validated_by_tool(c, r)), ("Rev", True))
+        p = ContestPage(wiki_level=4, validator="Rev2", reviewed_by="Rev2")       # a row of an earlier version
+        A._set_validator(p, r["validator"], in_tool=A._validated_by_tool(c, r))
+        self.assertTrue(p.validated_in_tool)
+        plain = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 4, "x", 13, 3)])
+        self.assertFalse(A._validated_by_tool(c, plain))
+        # the wiki stores some letters its own way (U+09DF comes back as U+09AF U+09BC)
+        self.assertTrue(A._validated_by_tool(Contest(title="দ্বিতী\u09df"), {"validation_summary": "Validated via ProofSource (দ্বিতী\u09af\u09bc)"}))
+        with A.app.app_context():
+            db.create_all()
+            db.session.add(A.AuditLog(contest_id=987654, username="Admin", action="config_change", target="title",
+                                      old_value="My contest", new_value="Our contest"))
+            db.session.flush()
+            self.assertTrue(A._validated_by_tool(Contest(id=987654, title="Our contest"), r))     # its title was edited since
+            self.assertTrue(A._validated_by_tool(Contest(id=987654, title="My contest"), {"validation_summary": "Validated via ProofSource (Our contest)"}))
+            self.assertFalse(A._validated_by_tool(Contest(id=987655, title="Another"), r))        # there it is their own work on the wiki
+            db.session.rollback()
+
     def a(self, revs):
         return wiki_engine.analyze_page_history(revs, self.S, self.E)
 
