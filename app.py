@@ -537,14 +537,13 @@ def _in_tool_validation():
 def _set_validator(p_obj, name, in_tool: bool = False):
     """Who validated the page (None = nobody). A validator that stays the same keeps how it was recorded, and so
     does one who comes back (the dates moved away and back, a page excluded for a while): a reviewer's work in
-    the tool must not turn into a validation of their own."""
+    the tool must not turn into a validation of their own. (Only the first validation a page ever had counts, so
+    this stays true when the page is set back and validated again.)"""
     name = name or None
     if name != p_obj.validator:
         old = p_obj.validator
         if old and (p_obj.validated_in_tool or (p_obj.validated_in_tool is None and same_user(old, p_obj.reviewed_by))):
             p_obj.tool_validator = old
-        if p_obj.wiki_level != 4:
-            p_obj.tool_validator = None         # set back on the wiki: a later validation is a new one
         in_tool = bool(in_tool or (name and same_user(name, p_obj.tool_validator)))
         p_obj.validated_in_tool = in_tool if name else None
         p_obj.validator = name
@@ -3804,10 +3803,12 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
         page.base_points = get_book_points(c, page.book)
         page.bonus_points = to_int(bonus, 0, 0, c.max_bonus_points or 0)
         start, end = page.book.window(c)
-        if raised and page.wiki_level == 4 and start <= utcnow() <= last_moment(end):
+        if raised and page.wiki_level == 4 and page.validator:
+            pass            # validated before and set back since: that first validation is the one that counts
+        elif raised and page.wiki_level == 4 and start <= utcnow() <= last_moment(end):
             # a validation made after the end earns nothing, here as on the wiki
             _set_validator(page, wiki_result.get("user", reviewer), in_tool=True)
-        elif raised and page.wiki_level == 4 and not page.validator:
+        elif raised and page.wiki_level == 4 and not page.tool_validator:
             page.tool_validator = wiki_result.get("user", reviewer)       # remembered in case the end is moved over it later
     else:
         page.base_points = 0 if decision != "pending_review" else get_book_points(c, page.book)

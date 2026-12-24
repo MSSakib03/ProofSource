@@ -358,7 +358,7 @@
 
 <!-- /part:home -->
 <!-- part:config if view === 'create' || view === 'edit_config' -->
-    <div v-if="view === 'create' || view === 'edit_config'" :inert="saving" class="max-w-3xl mx-auto ps-view">
+    <div v-if="view === 'create' || view === 'edit_config'" :inert="saving === form" class="max-w-3xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ view === 'create' ? t('createContest') : t('editContestConfig') }}</h2>
@@ -919,12 +919,12 @@
           </button>
         </div>
 
-        <div v-if="active.contest.status === 'running' && !active.contest.closed" class="ps-lbbar flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 pb-2">
+        <div v-if="active.contest.status === 'running' && !active.contest.closed" class="ps-lbbar flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto min-w-0 lg:min-w-[17.5rem] pb-2">
           <select v-model="reserveBookId" class="ps-input sm:!w-52 sm:min-w-[5.75rem] sm:shrink max-w-full truncate" :aria-label="t('anyBook')">
             <option value="">{{ t('anyBook') }}</option>
             <option v-for="b in active.books.filter(x => x.is_active)" :key="b.id" :value="b.id" :title="b.title">{{ shorten(b.title, 48) }} ({{ fmtNum(b.points) }} {{ t('pts') }})</option>
           </select>
-          <button @click="reserveUnproofreadPage" class="ps-btn ps-btn-primary shrink-0">
+          <button @click="reserveUnproofreadPage" class="ps-btn ps-btn-primary !whitespace-normal">
             <span>{{ t('proofreadAnyPage') }}</span>
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
           </button>
@@ -1175,12 +1175,12 @@
                 <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(h.page_title) + '?action=history'" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="h.page_title">{{ h.page_title }}</a></td>
                 <td :data-label="t('heldEarlier')" class="py-2.5 px-4"><button @click="openUserPages(h.first.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.first.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.first.time) }}</span></td>
                 <td :data-label="t('heldReopener')" class="py-2.5 px-4"><button @click="openUserPages(h.second.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.second.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.second.time) }}</span></td>
-                <td :data-label="t('heldDecision')" class="py-2.5 px-4">
+                <td :data-label="t('heldDecision')" class="ps-c-block py-2.5 px-4">
                   <span v-if="h.status === 'held'" class="ps-chip ps-chip-sm" :class="reviewStatusClass('held')">{{ t('heldStatus') }}</span>
                   <span v-else class="text-xs font-semibold">{{ heldDecisionText(h) }}</span>
                   <div v-if="active.can_decide_credit" class="flex flex-wrap gap-1.5 mt-1.5">
-                    <button @click="decideCredit(h, 'first')" :disabled="busy || h.decision === 'first'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldGiveTo').replace('{u}', () => h.first.user) }}</button>
-                    <button @click="decideCredit(h, 'second')" :disabled="busy || h.decision === 'second'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldGiveTo').replace('{u}', () => h.second.user) }}</button>
+                    <button @click="decideCredit(h, 'first')" :disabled="busy || h.decision === 'first'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2 !whitespace-normal max-w-full [overflow-wrap:anywhere]">{{ t('heldGiveTo').replace('{u}', () => h.first.user) }}</button>
+                    <button @click="decideCredit(h, 'second')" :disabled="busy || h.decision === 'second'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2 !whitespace-normal max-w-full [overflow-wrap:anywhere]">{{ t('heldGiveTo').replace('{u}', () => h.second.user) }}</button>
                     <button @click="decideCredit(h, 'none')" :disabled="busy || h.decision === 'none'" class="ps-btn ps-btn-ghost !text-xs !py-1 !px-2">{{ t('heldNoCredit') }}</button>
                   </div>
                 </td>
@@ -1207,7 +1207,7 @@
             <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline">
               {{ t('downloadCsv') }}
             </a>
-            <button v-if="active.contest.is_admin && !active.contest.closed && active.stats.rejected_hold_count > 0" @click="triggerBatchRevert"
+            <button v-if="active.contest.is_admin && !active.contest.closed && active.stats.rejected_hold_count > 0" :disabled="busy" @click="triggerBatchRevert"
                     class="ps-btn ps-btn-danger transition max-w-full !whitespace-normal">
               {{ t('batchRevertRejected') }} ({{ fmtNum(active.stats.rejected_hold_count) }})
             </button>
@@ -1487,7 +1487,7 @@
 
 <!-- /part:central -->
 <!-- part:centralform if view === 'central_form' -->
-    <div v-if="view === 'central_form'" :inert="saving" class="max-w-3xl mx-auto ps-view">
+    <div v-if="view === 'central_form'" :inert="saving === cform" class="max-w-3xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
@@ -1698,7 +1698,7 @@
         <div v-if="selectMode" class="flex flex-wrap items-center gap-2 text-xs p-2.5 rounded-lg bg-ws-nature/5 border border-ws-nature/25">
           <span>{{ t('selected') }}: <b class="tabular-nums">{{ fmtNum(selectedIds.length) }}</b></span>
           <button @click="selectVisible" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('selectVisible') }}</button>
-          <button v-if="active.contest.is_admin" @click="selectAllFiltered" class="ps-btn ps-btn-sm ps-btn-ghost" :title="t('selectAllFilteredHint')">{{ t('selectAllFiltered') }}<template v-if="juryStatusFilter !== 'all'"> ({{ fmtNum(juryQueueTotal) }})</template></button>
+          <button v-if="active.contest.is_admin" @click="selectAllFiltered" class="ps-btn ps-btn-sm ps-btn-ghost !whitespace-normal max-w-full" :title="t('selectAllFilteredHint')">{{ t('selectAllFiltered') }}<template v-if="juryStatusFilter !== 'all'"> ({{ fmtNum(juryQueueTotal) }})</template></button>
           <button v-if="selectedIds.length" @click="selectedIds = []" class="ps-btn ps-btn-sm ps-btn-quiet">{{ t('clearSelection') }}</button>
           <label v-if="active.contest.jury_mode === 'in_app_validate'" class="inline-flex items-center gap-1"><input type="checkbox" v-model="bulk.touchWiki" /> {{ t('bulkTouchWiki') }}</label>
           <span class="flex-1"></span>
@@ -2057,7 +2057,7 @@
               <span class="block font-mono text-[0.6875rem] text-slate-600 dark:text-slate-400 break-all">{{ bookAdd.pending.slice(0, 3).map(x => x.title).join(', ') }}<template v-if="bookAdd.pending.length > 3"> +{{ fmtNum(bookAdd.pending.length - 3) }}</template></span></template></dd>
         </dl>
       </div>
-      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0 bg-slate-50 dark:bg-slate-900/60">
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-end gap-2 shrink-0 bg-slate-50 dark:bg-slate-900/60">
         <button @click="cfgPreview.open = false" class="ps-btn ps-btn-quiet">{{ t('pv_back') }}</button>
         <button @click="confirmConfigSave" :disabled="busy" class="ps-btn ps-btn-primary">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{{ t('pv_confirm') }}
@@ -2593,7 +2593,7 @@ createApp({
       snoozeRev: 0,
       lang: (LANGS.some(l => l.code === safeLoad('ws_lang')) ? safeLoad('ws_lang') : 'en'), languages: LANGS, langMenuOpen: false, i18nRev: 0,
       darkMode: document.documentElement.classList.contains('dark'), csrfToken: (window.PS_INITIAL || {}).csrf_token || '',
-      view: (window.PS_INITIAL || {}).contest_id || (window.PS_INITIAL || {}).hub_slug ? 'loading' : 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, saving: false, syncIds: [],
+      view: (window.PS_INITIAL || {}).contest_id || (window.PS_INITIAL || {}).hub_slug ? 'loading' : 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, saving: null, syncIds: [],
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuIcon: false, navFold: 0, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
       lookTool: toolLook((window.PS_INITIAL || {}).look || {}), lookOwn: loadLook(), lookOpen: false,
@@ -2609,7 +2609,7 @@ createApp({
       juryBookId: null, juryStatusFilter: 'pending_review', juryContributor: '',
       juryPage: null, juryLoading: false, juryFailed: false, juryQueue: [], juryQueueTotal: 0, juryPrefetch: null,
       juryPaneTab: safeLoad('ws_jury_pane') || 'preview', zoom: 100, juryNote: '', juryBonus: 0,
-      audit: { entries: [], total: 0, page: 1, per: 50, action: '' }, auditActions: AUDIT_ACTIONS,
+      audit: { entries: [], total: 0, page: 1, per: 50, action: '', shown: '' }, auditActions: AUDIT_ACTIONS,
       bulk: { running: false, progress: 0, result: null, touchWiki: false },
       restore: { checked: false, problems: [], counts: null, exported_at: null, text: '' },
       confirmBox: { open: false, title: '', message: '', danger: false, onYes: () => {} },
@@ -3730,12 +3730,13 @@ createApp({
       return this.whileSaving(() => this.sendCentral(url, body));
     },
     async sendCentral(url, body) {
+      const form = this.cform;
       const r = this.cform.editing ? await this.api(url, { method: 'POST', json: body }) : await this.createOnce('centrals', url, body);
       this.busy = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       this.notify(this.t(r.data.changed ? 'createdBefore' : 'centralSaved'), r.data.changed ? 'info' : 'success', r.data.changed ? 10000 : undefined);
       this.loadContests();
-      if (this.view !== 'central_form') return;                     // the user has gone elsewhere
+      if (this.view !== 'central_form' || this.cform !== form) return;        // the user has gone elsewhere
       this._cformSnap = JSON.stringify(this.cform);                 // saved: nothing here is unsaved any more
       const isNew = !this.cform.editing;
       await this.openCentral(isNew ? r.data.slug : this.cform.slug);
@@ -4006,26 +4007,26 @@ createApp({
     },
     /* Adds the listed books one by one; a book that fails stays in the list with its reason. */
     async addPendingBooks(cid) {
-      const contestId = cid || (this.active && this.active.contest.id);
-      if (!contestId || !this.bookAdd.pending.length) return 0;
-      if (this.bookAdd.points !== null && this.bookAdd.points !== '' && !this.pointsOk(this.bookAdd.points)) { this.notify(this.t('err_invalid_points'), 'error'); return 0; }
+      const contestId = cid || (this.active && this.active.contest.id), add = this.bookAdd;       // (a form opened meanwhile gets a list of its own)
+      if (!contestId || !add.pending.length) return 0;
+      if (add.points !== null && add.points !== '' && !this.pointsOk(add.points)) { this.notify(this.t('err_invalid_points'), 'error'); return 0; }
       this.busy = true;
-      await Promise.all(this.bookAdd.pending.filter(pb => pb.exists === null && !pb.loading).map(pb => this.checkBook(pb)));     // those the wiki did not answer for
+      await Promise.all(add.pending.filter(pb => pb.exists === null && !pb.loading).map(pb => this.checkBook(pb)));     // those the wiki did not answer for
       let added = 0;
-      const pts = this.bookAdd.points === null || this.bookAdd.points === '' ? null : this.bookAdd.points;
-      for (const pb of this.bookAdd.pending.slice()) {
+      const pts = add.points === null || add.points === '' ? null : add.points, start_time = add.start || '', end_time = add.end || '';
+      for (const pb of add.pending.slice()) {
         if (pb.exists === false) { pb.error = this.t('bookNotFound'); continue; }
         const r = await this.api(`/api/contests/${contestId}/books`, {
-          method: 'POST', json: { title: pb.title, points: pts, start_time: this.bookAdd.start || '', end_time: this.bookAdd.end || '' }
+          method: 'POST', json: { title: pb.title, points: pts, start_time, end_time }
         });
-        if (r.ok) { added++; this.bookAdd.pending = this.bookAdd.pending.filter(x => x !== pb); }
+        if (r.ok) { added++; add.pending = add.pending.filter(x => x !== pb); }
         else pb.error = this.errText(r.data);
       }
       this.busy = false;
       if (!cid && this.onContest(contestId)) {
         await this.openContest(contestId, false, true); this.backToConfig(contestId);
-        this.notify(this.t('booksAddedN').replace('{n}', this.fmtNum(added)), this.bookAdd.pending.length ? 'error' : 'success');
-        if (!this.bookAdd.pending.length) { this.bookAdd.points = null; this.bookAdd.start = ''; this.bookAdd.end = ''; }
+        this.notify(this.t('booksAddedN').replace('{n}', this.fmtNum(added)), add.pending.length ? 'error' : 'success');
+        if (!add.pending.length) { add.points = null; add.start = ''; add.end = ''; }
       }
       return added;
     },
@@ -4045,24 +4046,29 @@ createApp({
     async createOnce(list, url, body) {
       const title = String(body.title || '').trim(), key = list + ':' + title, sent = JSON.stringify(body);
       const mine = () => this[list].filter(x => x.title === title && (!x.created_by || x.created_by === this.currentUser)).map(x => x.slug);
-      const again = this._lost && this._lost.key === key, before = again ? this._lost.before : mine();
-      const send = () => this.api(url, { method: 'POST', json: body });
-      let r = again ? null : await send();
-      if (r && ![0, 502, 503, 504].includes(r.status)) return r;        // (a proxy's answer says nothing about the tool's)
-      this._lost = { key, before, sent: again ? this._lost.sent : sent };
-      await this.loadContests();
-      if (this.contestsError) return { ok: false, status: 0, data: { error: this.t('networkError') } };
-      const changed = this._lost.sent !== sent;
-      this._lost = null;
-      const slug = mine().find(x => !before.includes(x));
-      if (slug) return { ok: true, status: 200, data: { slug, contest_id: this[list].find(x => x.slug === slug).id, changed } };
-      return r || send();
+      const again = !!this._lost && this._lost.key === key;
+      const lost = again ? this._lost : (this._lost = { key, before: mine(), sent });
+      const settled = () => { if (this._lost === lost) this._lost = null; };
+      const find = async () => {
+        await this.loadContests();
+        if (this.contestsError) return { ok: false, status: 0, data: { error: this.t('networkError') } };
+        const slug = mine().find(x => !lost.before.includes(x));
+        if (!slug) return null;
+        settled();
+        return { ok: true, status: 200, data: { slug, contest_id: this[list].find(x => x.slug === slug).id, changed: lost.sent !== sent } };
+      };
+      const found = again ? await find() : null;
+      if (found) return found;
+      const r = await this.api(url, { method: 'POST', json: body });
+      if (![0, 502, 503, 504].includes(r.status)) { if (r.ok || !again) settled(); return r; }        // (a proxy's answer says nothing about the tool's)
+      return (await find()) || r;           // not there yet: the server may still be at it, so the next Save looks again first
     },
-    /* The form is frozen until everything a save does is done: what would be typed meanwhile is not part of it. */
+    /* The form is frozen until everything a save does is done: what would be typed meanwhile is not part of it.
+       (Only that form: another one opened meanwhile is free.) */
     async whileSaving(work) {
-      this.saving = true;
+      const form = this.saving = this.view === 'central_form' ? this.cform : this.form;
       try { return await work.call(this); } finally {
-        this.saving = false;
+        if (this.saving === form) this.saving = null;
         await this.$nextTick();             // refused: the keyboard goes on from the Save button
         const b = document.querySelector('[data-save]');
         if (b && b.offsetParent && (!document.activeElement || document.activeElement === document.body)) b.focus({ preventScroll: true });
@@ -4073,13 +4079,17 @@ createApp({
       return this.whileSaving(this.createContest);
     },
     async createContest() {
+      const form = this.form;
       this.busy = true;
       const r = await this.createOnce('contests', '/api/contests', this.formPayload());
       this.busy = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       const wanted = this.bookAdd.pending.length;
       const added = await this.addPendingBooks(r.data.contest_id);
-      if (this.view !== 'create') return;                          // the user has gone elsewhere
+      if (this.view !== 'create' || this.form !== form) {          // the user has gone elsewhere
+        if (added < wanted) this.notify(form.title + ' · ' + this.t('booksAddedN').replace('{n}', this.fmtNum(added)), 'error');
+        return;
+      }
       await this.openContest(r.data.contest_id, false);
       if (!this.onContest(r.data.contest_id)) { this.resetConfigUi(); this.goHome(); return; }      // it exists but could not be opened: a second Save would create another
       if (added < wanted) {      // the contest exists; the books that failed wait in the Books tab with their reason
@@ -4246,9 +4256,9 @@ createApp({
       const body = Object.fromEntries(Object.entries(this.bookEdit).filter(([k, v]) => v !== was[k]));      // only what was edited here
       if (!this.active.contest.allow_custom_points) delete body.points;       // shown but not in force: the book keeps its own for later
       else if ('points' in body && !this.pointsOk(body.points)) { this.notify(this.t('err_invalid_points'), 'error'); return; }
-      this.busy = this.saving = true;
+      this.busy = true; this.saving = this.form;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${b.id}/update`, { method: 'POST', json: body });
-      this.busy = this.saving = false;
+      this.busy = false; this.saving = null;
       if (r.ok) { if (this.bookOpen === b.id) this.bookOpen = this.bookEdit = null; await this.refreshContest(); if (this.active) this.backToConfig(this.active.contest.id); this.notify(this.t('bookUpdated'), 'success'); }
       else this.notify(this.errText(r.data), 'error');
     },
@@ -4493,11 +4503,12 @@ createApp({
     openAuditTab() { this.contestSubTab = 'audit'; this.loadAudit(1); },
     async loadAudit(page) {
       const cid = this.active.contest.id, no = this._auditNo = (this._auditNo || 0) + 1;       // quick filter changes: only the last answer counts
+      const action = this.audit.action;
       const q = `page=${page}&per=${this.audit.per}` + (this.audit.action ? `&action=${encodeURIComponent(this.audit.action)}` : '');
       const r = await this.api(`/api/contests/${cid}/audit?${q}`);
       if (no !== this._auditNo || !this.onContest(cid)) return;
-      if (r.ok) Object.assign(this.audit, { entries: r.data.entries, total: r.data.total, page: r.data.page });
-      else this.notify(this.errText(r.data), 'error');
+      if (r.ok) Object.assign(this.audit, { entries: r.data.entries, total: r.data.total, page: r.data.page, shown: action });
+      else { this.audit.action = this.audit.shown; this.notify(this.errText(r.data), 'error'); }        // the list is still the old one: so is its filter
     },
 
     // ---------- backup / restore ----------
@@ -4800,8 +4811,10 @@ createApp({
     triggerBatchRevert() {
       this.ask(`${this.t('batchRevertRejected')} (${this.fmtNum(this.active.stats.rejected_hold_count)})`, this.t('batchRevertConfirm'), async () => {
         const cid = this.active.contest.id;
+        if (this.busy) return;
         this.busy = true;
         let done = 0, error = '', cursor = 0, remaining = 0;
+        this.notify(this.t('saving'), 'info', 60000);
         for (let guard = 0; guard < 500; guard++) {         // 10 pages per request, until none are left
           const r = await this.api(`/api/contests/${cid}/batch-revert`, { method: 'POST', json: { after_id: cursor } });
           if (!r.ok) { error = this.errText(r.data); break; }
@@ -4809,12 +4822,13 @@ createApp({
           if (r.data.error && !error) error = r.data.error;
           remaining = r.data.remaining || 0;
           cursor = r.data.next_after_id || 0;
-          this.notify(this.t('revertedN').replace('{n}', this.fmtNum(done)) + (remaining ? ' · ' + this.t('revertRemaining').replace('{n}', this.fmtNum(remaining)) : ''), 'info', 4000);
+          this.notify(this.t('saving') + ' ' + this.t('revertedN').replace('{n}', this.fmtNum(done) + (remaining ? ' / ' + this.fmtNum(done + remaining) : '')), 'info', 60000);
           if (!remaining || !cursor || !(this.active && this.active.contest.id === cid)) break;
         }
         this.busy = false;
         let msg = this.t('revertedN').replace('{n}', this.fmtNum(done));
         if (error) msg += ' · ' + error;
+        if (remaining) msg += ' · ' + this.t('revertRemaining').replace('{n}', this.fmtNum(remaining));
         this.notify(msg, error ? 'error' : 'success');
         await this.refreshContest();
       }, true);

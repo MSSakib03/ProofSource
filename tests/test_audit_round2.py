@@ -83,13 +83,30 @@ class PointsTests(Round2):
                     db.session.commit()
             self.assertEqual(self.board(cid), {"Alice": 3})
 
-    def test_another_validation_after_a_reopening_counts(self):
+    def test_a_reopening_does_not_change_how_the_first_validation_was_made(self):
         p = ContestPage(wiki_level=4, validator="Rev", reviewed_by="Rev", validated_in_tool=True)
         p.wiki_level = 3
         A._set_validator(p, None)
         p.wiki_level = 4
-        A._set_validator(p, "Rev")
-        self.assertFalse(p.validated_in_tool)
+        A._set_validator(p, "Rev")          # the page history names the first validator again
+        self.assertTrue(p.validated_in_tool)
+
+    def test_accepting_again_leaves_the_first_validation_alone(self):
+        for first, in_tool in (("Rev", True), ("Val", False), ("Rev2", False)):
+            cid = self.make_contest(entries={1: ("Alice", 3, 1)}, jury_mode="in_app_validate", validate_points=1, juries="Rev, Rev2")
+            pid = self.pid(cid)
+            with A.app.app_context():
+                p = db.session.get(ContestPage, pid)
+                p.validator, p.validated_in_tool, p.tool_validator = first, in_tool, first if in_tool else None
+                db.session.commit()
+            real = A.edit_wikisource_live
+            A.edit_wikisource_live = lambda **k: {"saved_on_wiki": True, "raised": True, "level": 4, "user": "Rev2", "revid": 9}
+            try:
+                self.login("Rev2")
+                self.assertTrue(self.c.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": "accepted"}).json["success"])
+            finally:
+                A.edit_wikisource_live = real
+            self.assertEqual(self.cols(pid, "validator", "validated_in_tool"), (first, in_tool))
 
     def test_validations_of_people_who_did_not_enrol(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1)}, submission_mode="enroll", validate_points=2)
