@@ -207,6 +207,7 @@
  "wikiDiff": "Wiki Diff",
  "skipNext": "Next Page",
  "editor": "Wikitext Editor",
+ "wikitextView": "Wikitext",
  "renderedView": "Rendered View",
  "revisionComparison": "Diff (1st vs Latest)",
  "firstVsLatestDiff": "Inline Comparison (1st Revision vs Latest Revision)",
