@@ -224,18 +224,19 @@
   .ps-stat::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--ps-stat-accent, var(--ps-border)); }
   .ps-stat-l { font-size: .75rem; font-weight: 600; color: var(--ps-text-subtle); overflow-wrap: anywhere; }
   .ps-stat-v { font-family: theme('fontFamily.serif'); font-size: 1.45rem; line-height: 1.1; margin-top: 0; font-variant-numeric: tabular-nums lining-nums; }
-  /* Stat strip: the same cards on every screen. md+: one row, equal widths. Below md: at most three
+  /* Stat strip: the same cards on every screen. lg+: one row, equal widths (seven cards in one row of a
+   * tablet broke their labels mid-word). Below lg: at most three
    * per row and never a lone card on the last row (3 | 2+2 | 3+2 | 3+3 | 3+2+2 | 3+3+2). A 6-column
    * grid where a card normally spans 2 (three a row) and spans 3 in a row of two. */
   .ps-stats { display: grid; gap: .5rem; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  @media (max-width: 767px) {
+  @media (max-width: 1023px) {
     .ps-stats > * { grid-column: span 2; }
     .ps-stats > :only-child { grid-column: span 6; }
     .ps-stats > :last-child:nth-child(3n+2), .ps-stats > :nth-last-child(2):nth-child(3n+1),
     .ps-stats > :last-child:nth-child(3n+4), .ps-stats > :nth-last-child(2):nth-child(3n+3),
     .ps-stats > :nth-last-child(3):nth-child(3n+2), .ps-stats > :nth-last-child(4):nth-child(3n+1) { grid-column: span 3; }
   }
-  @media (min-width: 768px) {
+  @media (min-width: 1024px) {
     .ps-stats { gap: .75rem; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   }
   @media (max-width: 639px) {

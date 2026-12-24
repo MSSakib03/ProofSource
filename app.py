@@ -1685,6 +1685,16 @@ def compute_jury_statistics(contest: Contest) -> list:
         d = j_map.setdefault(canonical_username(j).lower(), {"username": j, "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0})
         d["reviewed"] += n
         d[st] += n
+    if (contest.review_assignment or 'open') == 'equal':
+        # equal share: how many pages wait with each reviewer, so an admin sees where the queue is stuck
+        for d in j_map.values():
+            d["waiting"] = 0
+        for name, n in (db.session.query(func.lower(ContestPage.assigned_to), func.count(ContestPage.id))
+                        .filter(ContestPage.contest_id == contest.id, ContestPage.review_status == 'pending_review',
+                                ContestPage.assigned_to.isnot(None)).group_by(func.lower(ContestPage.assigned_to)).all()):
+            d = j_map.get(canonical_username(name).lower())
+            if d:
+                d["waiting"] = n
     res = list(j_map.values())
     res.sort(key=lambda x: x["reviewed"], reverse=True)
     return res
@@ -1756,6 +1766,8 @@ def add_security_headers(resp):
 def handle_not_found(e):
     if request.path.startswith("/api/"):
         return err("not_found", 404)
+    if len(request.path) > 1 and request.path.endswith("/") and "//" not in request.path:
+        return redirect(request.path.rstrip("/") or "/")         # ".../contest/bn/x/" is the page ".../contest/bn/x"
     return _notice("This page does not exist. The address may be mistyped, or the page was removed.", 404)
 
 
@@ -2681,15 +2693,18 @@ def contest_payload(c: Contest, current_user):
             "last_backup_iso": iso(c.last_backup_at) if is_adm else None,
             "backup_reminder": backup_reminder(c, now) if is_adm else None,
             "needs_sync": stale and c.approval_status == "approved" and not c.closed_at and (is_adm or not sync_admin_only(c)),
-            "can_sync": not c.closed_at and (is_adm or not sync_admin_only(c)),
+            # (before the start there is nothing to read for a visitor; an admin may still check the books)
+            "can_sync": not c.closed_at and (is_adm or (not sync_admin_only(c) and now >= c.start_time)),
             "closed": bool(c.closed_at), "closed_iso": iso(c.closed_at), "closed_by": c.closed_by or "",
             "submission_mode": mode,
             "submission_choice": (c.hub.submission_policy or "project") if c.hub else "project",
             "is_enrolled": enrolled_me, "enrolled_count": len(enrolled),
             "my_eligible_count": my_eligible,
             "can_enroll": mode == "enroll" and c.approval_status == "approved" and now <= last_moment(c.end_time) and not c.closed_at,
-            "can_submit": mode == "manual" and c.approval_status == "approved" and now <= last_moment(c.end_time) + SUBMIT_GRACE
+            # (nothing can be submitted before the start; after the end there is a day's grace, shown to the user)
+            "can_submit": mode == "manual" and c.approval_status == "approved" and c.start_time <= now <= last_moment(c.end_time) + SUBMIT_GRACE
                           and not c.closed_at,
+            "submit_until_iso": iso(last_moment(c.end_time) + SUBMIT_GRACE) if mode == "manual" else None,
             "sync_running": bool(c.sync_started_at and (now - c.sync_started_at).total_seconds() < 600),
             "look": contest_look(c),
         },
@@ -3417,8 +3432,9 @@ def api_contest_user_pages(cid, username):
             "proofread_rev_id": p.proofread_rev_id, "proofread_iso": iso(p.proofread_time),
             "review_status": ("accepted" if acc else p.review_status) if is_proof else "validated",
             "total_points": ((p.base_points + p.bonus_points) if acc else 0) if is_proof else c.validate_points,
-            "reviewed_by": p.reviewed_by if c.is_review_enabled else None,
-            "jury_note": p.jury_note if c.is_review_enabled else None,
+            # (a page back in the queue shows no verdict: the earlier note is not about what waits now)
+            "reviewed_by": p.reviewed_by if c.is_review_enabled and p.review_status != 'pending_review' else None,
+            "jury_note": p.jury_note if c.is_review_enabled and p.review_status != 'pending_review' else None,
             "revert_reason": (p.revert_reason or "ineligible") if p.review_status == 'reverted' and is_proof else None,
         }
 

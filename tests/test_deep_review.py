@@ -261,3 +261,71 @@ class WayBackTests(Base):
         c = A.app.test_client()
         c.set_cookie("ws_lang", "hi")                  # a choice made earlier wins
         self.assertIn('"lang_hint": "hi"', c.get("/", headers={"Accept-Language": "bn"}).get_data(as_text=True).replace('":"', '": "'))
+
+
+FMT = "%Y-%m-%dT%H:%M"
+
+
+class SecondPassTests(Base):
+    def test_before_the_start_nothing_is_submitted_and_visitors_do_not_sync(self):
+        now = utcnow()
+        cid = self.make_contest(entries={}, submission_mode="manual", slug="soon",
+                                start_time=(now + timedelta(days=1)).strftime(FMT), end_time=(now + timedelta(days=5)).strftime(FMT))
+        d = self.c.get(f"/api/contests/{cid}").json["contest"]
+        self.assertEqual((d["status"], d["can_submit"], d["can_sync"]), ("upcoming", False, True))      # an admin may check the books
+        self.login("Alice")
+        d = self.c.get(f"/api/contests/{cid}").json["contest"]
+        self.assertEqual((d["can_submit"], d["can_sync"]), (False, False))
+
+    def test_the_day_of_grace_after_the_end_is_told(self):
+        cid = self.make_contest(entries={}, submission_mode="manual")
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            c.end_time = utcnow() - timedelta(hours=2)
+            until = A.iso(A.last_moment(c.end_time) + A.SUBMIT_GRACE)
+            db.session.commit()
+        d = self.c.get(f"/api/contests/{cid}").json["contest"]
+        self.assertEqual((d["status"], d["can_submit"], d["submit_until_iso"]), ("ended", True, until))
+        cid = self.make_contest(entries={}, slug="auto")
+        self.assertIsNone(self.c.get(f"/api/contests/{cid}").json["contest"]["submit_until_iso"])
+
+    def test_a_trailing_slash_is_the_same_page(self):
+        self.make_contest(entries={})
+        r = self.c.get("/contest/bn/test/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/contest/bn/test"))
+        self.assertEqual(self.c.get("/api/nothing/").json["error_code"], "not_found")
+        self.assertEqual(self.c.get("/x//evil.example/").status_code, 404)        # never a redirect to "//host"
+
+    def test_a_page_back_in_the_queue_shows_no_old_verdict(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        self.login("Rev")
+        with A.app.app_context():
+            pid = ContestPage.query.filter_by(contest_id=cid).first().id
+        r = self.c.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": "needs_fix", "jury_note": "line 3"})
+        self.assertTrue(r.json.get("success"), r.json)
+        row = self.c.get(f"/api/contests/{cid}/user/Alice/pages").json["pages"][0]
+        self.assertEqual((row["review_status"], row["reviewed_by"], row["jury_note"]), ("needs_fix", "Rev", "line 3"))
+        with A.app.app_context():
+            db.session.get(ContestPage, pid).review_status = "pending_review"       # corrected: back to the reviewers
+            db.session.commit()
+        row = self.c.get(f"/api/contests/{cid}/user/Alice/pages").json["pages"][0]
+        self.assertEqual((row["review_status"], row["reviewed_by"], row["jury_note"]), ("pending_review", None, None))
+        page = self.c.get(f"/api/contests/{cid}/jury/next-page?peek=1").json["page"]
+        self.assertEqual((page["review_status"], page["jury_note"]), ("pending_review", "line 3"))       # the panel shows it as the earlier note
+
+    def test_equal_share_shows_what_waits_with_each_reviewer(self):
+        cid = self.make_contest(entries={n: ("Alice", 3, n) for n in range(1, 7)}, review_assignment="equal")
+        self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
+        stats = self.c.get(f"/api/contests/{cid}").json["jury_stats"]
+        self.assertEqual({j["username"]: j["waiting"] for j in stats}, {"Admin": 3, "Rev": 3})
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)}, slug="open")
+        self.assertNotIn("waiting", self.c.get(f"/api/contests/{cid}").json["jury_stats"][0])
+
+    def test_the_page_follows_the_review(self):
+        with open(os.path.join(HERE, "..", "templates", "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn("active.contest.review_enabled && !active.contest.closed\" @click=\"openJuryWorkspace(null)\"", html)   # no Review on a closed contest
+        self.assertIn("active.needs_fix_alerts.length > 0 && !active.contest.closed", html)       # nor a request to fix pages
+        self.assertIn("max-sm:top-16 sm:bottom-4", html)             # phones: messages never over the buttons at the bottom
+        self.assertIn("dlg.failed = this.errText(r.data)", html)     # a list that did not load is not "nothing to submit"
