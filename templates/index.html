@@ -1868,7 +1868,8 @@
           </div>
         </div>
 
-        <div class="ps-card ps-decisions p-3.5 sm:p-4 space-y-3">
+        <!-- (a held Enter decides one page, never the ones after it) -->
+        <div class="ps-card ps-decisions p-3.5 sm:p-4 space-y-3" @keydown.enter="$event.repeat && $event.preventDefault()">
           <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             <span class="text-[0.6875rem] font-medium text-slate-500 me-1 shrink-0">{{ t('quickNotes') }}:</span>
             <button v-for="chip in quickChips" :key="chip" @click="appendJuryNote(chip)"
@@ -3305,7 +3306,10 @@ createApp({
         try { data = await res.json(); } catch (e) { data = {}; }
         if (data && typeof data.csrf_token === 'string' && data.csrf_token) this.csrfToken = data.csrf_token;
         // logged out meanwhile (session expired, another tab): show the page as it is for a visitor
-        if ((res.status === 401 || res.status === 403) && this.loggedIn && data.error_code !== 'csrf_failed') this.loadSession();
+        if ((res.status === 401 || res.status === 403) && this.loggedIn && data.error_code !== 'csrf_failed') {
+          await this.loadSession();
+          if (!this.loggedIn) data = { success: false, error_code: 'login_required' };      // that is the reason, not a missing right
+        }
         if (res.status === 403 && data && data.error_code === 'csrf_failed' && !opts._retried && init.method !== 'GET') {
           // the session changed in another tab: fetch the new token once and send the same request again
           const s = await fetch('/api/session', { credentials: 'same-origin' }).then(x => x.json()).catch(() => null);
@@ -3498,7 +3502,8 @@ createApp({
       if (this.view !== 'jury' || !this.juryPage || this.busy || this.openModal || e.repeat) return;   // never behind an open dialog, never on a held key
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const tg = e.target || {};
-      if (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable) return;
+      // (not while typing: Alt with a letter writes characters on some keyboards)
+      if (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || (tg.tagName === 'SELECT' && !tg.closest('.ps-decisions')) || tg.isContentEditable) return;
       const map = { KeyA: 'accepted', KeyF: 'needs_fix', KeyR: 'rejected', KeyN: 'next' };
       let action = map[e.code];
       if (!action && e.key) action = { a: 'accepted', f: 'needs_fix', r: 'rejected', n: 'next' }[e.key.toLowerCase()];
@@ -4714,6 +4719,13 @@ createApp({
     pageText(p) { return JSON.stringify([p.header, p.body, p.footer]); },
     async submitJuryDecision(decision, withoutText = false) {
       if (!this.juryPage || this.busy) return;
+      const pressed = document.activeElement;
+      try { await this.sendJuryDecision(decision, withoutText); } finally {
+        await this.$nextTick();             // the button was off while saving: the keyboard goes on from it
+        if (pressed && pressed.matches('.ps-decisions button') && pressed.isConnected && !this.openModal && document.activeElement === document.body) pressed.focus({ preventScroll: true });
+      }
+    },
+    async sendJuryDecision(decision, withoutText) {
       const text_changed = !!this.juryPage.loaded && this.pageText(this.juryPage) !== this.juryPage.loaded;
       if (text_changed && decision !== 'accepted' && !withoutText) {          // only accepting saves the text on the wiki
         const id = this.juryPage.id;
@@ -4739,6 +4751,8 @@ createApp({
         return;
       }
       const q = this.juryQueue.find(x => x.id === page.id); if (q) q.review_status = decision;
+      const book = page.review_status === 'pending_review' && this.onContest(c.id) && this.active.books.find(b => b.id === page.book_id);
+      if (book && book.pending > 0) book.pending--;       // the number beside it in the book menu
       const wr = r.data.wiki_result || {};
       if (decision === 'accepted' && wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
       else if (decision === 'accepted' && wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', this.digits(page.page_number)), 'success');

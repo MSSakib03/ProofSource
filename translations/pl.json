@@ -433,7 +433,7 @@
  "err_invalid_backup": "Nieprawidłowa kopia zapasowa",
  "err_restore_failed": "Przywracanie nie powiodło się (nic nie zmieniono)",
  "err_page_locked": "Ta strona jest właśnie recenzowana przez innego recenzenta",
- "err_csrf_failed": "Twoja sesja się zmieniła — odśwież stronę i spróbuj ponownie",
+ "err_csrf_failed": "Twoja sesja się zmieniła — spróbuj ponownie",
  "err_rate_limited": "Zbyt wiele żądań — poczekaj minutę i spróbuj ponownie",
  "err_invalid_link": "Link musi zaczynać się od https://",
  "bk_signature_invalid": "to nie jest kopia utworzona przez ten serwer (przywrócić ją może tylko administrator narzędzia)",

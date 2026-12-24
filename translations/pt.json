@@ -433,7 +433,7 @@
  "err_invalid_backup": "Cópia de segurança inválida",
  "err_restore_failed": "O restauro falhou (nada foi alterado)",
  "err_page_locked": "Outro avaliador está nesta página",
- "err_csrf_failed": "A sua sessão mudou — recarregue a página e tente novamente",
+ "err_csrf_failed": "A sua sessão mudou — tente novamente",
  "err_rate_limited": "Demasiados pedidos — aguarde um minuto e tente novamente",
  "err_invalid_link": "A ligação tem de começar por https://",
  "bk_signature_invalid": "não é uma cópia de segurança feita por este servidor (só o administrador da ferramenta a pode restaurar)",

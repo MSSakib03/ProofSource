@@ -433,7 +433,7 @@
  "err_invalid_backup": "Cadangan tidak valid",
  "err_restore_failed": "Pemulihan gagal (tidak ada yang diubah)",
  "err_page_locked": "Peninjau lain sedang mengerjakan halaman ini",
- "err_csrf_failed": "Sesi Anda berubah — silakan muat ulang halaman dan coba lagi",
+ "err_csrf_failed": "Sesi Anda berubah — silakan coba lagi",
  "err_rate_limited": "Terlalu banyak permintaan — tunggu semenit lalu coba lagi",
  "err_invalid_link": "Pranala harus diawali https://",
  "bk_signature_invalid": "bukan cadangan yang dibuat oleh server ini (hanya admin alat yang dapat memulihkannya)",

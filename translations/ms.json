@@ -433,7 +433,7 @@
  "err_invalid_backup": "Sandaran tidak sah",
  "err_restore_failed": "Pemulihan gagal (tiada apa-apa diubah)",
  "err_page_locked": "Penilai lain sedang menilai laman ini",
- "err_csrf_failed": "Sesi anda telah berubah — sila muat semula laman dan cuba lagi",
+ "err_csrf_failed": "Sesi anda telah berubah — sila cuba lagi",
  "err_rate_limited": "Terlalu banyak permintaan — sila tunggu seminit dan cuba lagi",
  "err_invalid_link": "Pautan mesti bermula dengan https://",
  "bk_signature_invalid": "bukan sandaran yang dibuat oleh pelayan ini (hanya pentadbir alat boleh memulihkannya)",

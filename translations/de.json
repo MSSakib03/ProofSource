@@ -433,7 +433,7 @@
  "err_invalid_backup": "Ungültige Sicherung",
  "err_restore_failed": "Wiederherstellung fehlgeschlagen (es wurde nichts geändert)",
  "err_page_locked": "Ein anderer Prüfer bearbeitet diese Seite gerade",
- "err_csrf_failed": "Deine Sitzung hat sich geändert – bitte lade die Seite neu und versuche es erneut",
+ "err_csrf_failed": "Deine Sitzung hat sich geändert – bitte versuche es erneut",
  "err_rate_limited": "Zu viele Anfragen – bitte warte eine Minute und versuche es erneut",
  "err_invalid_link": "Der Link muss mit https:// beginnen",
  "bk_signature_invalid": "keine Sicherung dieses Servers (nur der Tool-Admin kann sie wiederherstellen)",

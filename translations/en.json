@@ -433,7 +433,7 @@
  "err_invalid_backup": "Invalid backup",
  "err_restore_failed": "Restore failed (nothing was changed)",
  "err_page_locked": "Another reviewer is on this page",
- "err_csrf_failed": "Your session changed — please reload the page and try again",
+ "err_csrf_failed": "Your session changed — please try again",
  "err_rate_limited": "Too many requests — please wait a minute and try again",
  "err_invalid_link": "The link must start with https://",
  "bk_signature_invalid": "not a backup made by this server (only the tool admin can restore it)",
