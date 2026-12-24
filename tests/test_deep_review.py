@@ -1,6 +1,10 @@
 """Second deep review: a withdrawn exclusion gives the reviewers' decisions back, a page set back after the
 end stays with its proofreader, and the numbers and buttons agree with what the server will do. No network."""
 import os
+import re
+import shutil
+import subprocess
+import tempfile
 from datetime import timedelta
 
 from test_app import A, Base, db, Contest, ContestPage, Hub, utcnow  # noqa: F401 (sets up the path and mocks first)
@@ -234,6 +238,26 @@ class StaleCentralFormTests(Base):
 
 
 class PageTests(Base):
+    def test_the_scripts_of_the_page_parse(self):
+        """The suite never runs the page: a slip in its JavaScript would pass every other test."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is not installed")
+        with open(os.path.join(HERE, "..", "templates", "index.html"), encoding="utf-8") as f:
+            html = f.read()
+        scripts = [m.group(2) for m in re.finditer(r"<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)</script>", html)
+                   if "application/json" not in m.group(1)]
+        self.assertTrue(scripts)
+        for code in scripts:
+            code = re.sub(r"\{%[\s\S]*?%\}", "", re.sub(r"\{\{[\s\S]*?\}\}", "null", code))      # (server-side placeholders)
+            with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+                f.write(code)
+            try:
+                r = subprocess.run([node, "--check", f.name], capture_output=True, text=True, encoding="utf-8")
+            finally:
+                os.unlink(f.name)
+            self.assertEqual(r.returncode, 0, r.stderr[-600:])
+
     def test_sync_then_my_pages_waits_for_the_sync(self):
         with open(os.path.join(HERE, "..", "templates", "index.html"), encoding="utf-8") as f:
             html = f.read()

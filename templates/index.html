@@ -2700,24 +2700,6 @@ createApp({
     homeRows() { return this.homeRowsFor(this.homeFilter); },
     /* a search or project filter that finds nothing on this tab: how many it finds on all of them */
     homeElsewhere() { return this.homeFilter !== 'all' && (this.homeSearch || this.homeProject) && !this.homeRows.length ? this.homeRowsFor('all').length : 0; },
-      const matchProject = c => !this.homeProject || c.wiki_domain === this.homeProject;
-      const matchText = txt => !q || (txt || '').toLowerCase().includes(q);
-      const rows = [];
-      const byId = {}; this.contests.forEach(c => { byId[c.id] = c; });
-      this.centrals.forEach(h => {
-        if (!matchStatus(h.status)) return;
-        const kids = h.child_ids.map(id => byId[id]).filter(Boolean).filter(matchProject);
-        if (this.homeProject && kids.length === 0) return;
-        if (q && !matchText(h.title) && !kids.some(k => matchText(k.title) || matchText(this.projectLabel(k.wiki_domain)))) return;
-        rows.push({ type: 'central', key: 'h-' + h.slug, central: h, children: kids, sort: h.start_iso || '' });
-      });
-      this.contests.forEach(c => {
-        if (c.hub_slug) return;
-        if (!matchStatus(c.status) || !matchProject(c) || !(matchText(c.title) || matchText(this.projectLabel(c.wiki_domain)) || matchText(c.wiki_domain))) return;
-        rows.push({ type: 'contest', key: 'c-' + c.id, contest: c, sort: c.start_iso || '' });
-      });
-      return rows.sort((a, b) => (b.sort > a.sort ? 1 : -1));
-    },
     /* an empty leaderboard says why: no book, not started, or nothing proofread yet */
     emptyBoardText() {
       const c = this.active.contest;
@@ -3956,6 +3938,24 @@ createApp({
     homeRowsFor(filter) {
       const q = (this.homeSearch || '').toLowerCase();
       const matchStatus = st => filter === 'all' || st === filter;
+      const matchProject = c => !this.homeProject || c.wiki_domain === this.homeProject;
+      const matchText = txt => !q || (txt || '').toLowerCase().includes(q);
+      const rows = [];
+      const byId = {}; this.contests.forEach(c => { byId[c.id] = c; });
+      this.centrals.forEach(h => {
+        if (!matchStatus(h.status)) return;
+        const kids = h.child_ids.map(id => byId[id]).filter(Boolean).filter(matchProject);
+        if (this.homeProject && kids.length === 0) return;
+        if (q && !matchText(h.title) && !kids.some(k => matchText(k.title) || matchText(this.projectLabel(k.wiki_domain)))) return;
+        rows.push({ type: 'central', key: 'h-' + h.slug, central: h, children: kids, sort: h.start_iso || '' });
+      });
+      this.contests.forEach(c => {
+        if (c.hub_slug) return;
+        if (!matchStatus(c.status) || !matchProject(c) || !(matchText(c.title) || matchText(this.projectLabel(c.wiki_domain)) || matchText(c.wiki_domain))) return;
+        rows.push({ type: 'contest', key: 'c-' + c.id, contest: c, sort: c.start_iso || '' });
+      });
+      return rows.sort((a, b) => (b.sort > a.sort ? 1 : -1));
+    },
     openBooksConfig() { this.startEditConfig(); this.cfgTab = 'books'; },
     heldParty(h) { return this.isMe(h.first.user) || this.isMe(h.second.user); },
     onContest(cid) { return !!(this.active && this.active.contest.id === cid); },
