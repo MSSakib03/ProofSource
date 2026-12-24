@@ -198,7 +198,7 @@
          </div>
          <div id="ps-hero-body" v-show="!heroCollapsed" class="grid md:grid-cols-[1fr_auto] gap-x-10 gap-y-4 md:items-center">
           <div class="space-y-3 min-w-0">
-            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.15] max-w-[34rem] text-balance text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
+            <h1 class="break-words ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.15] max-w-[34rem] text-balance text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
             <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 max-w-[42rem] text-balance">{{ t('heroSubtitle') }}</p>
             <div class="flex flex-wrap gap-2 pt-1" :class="loggedIn ? 'max-md:hidden' : ''">
                 <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary max-md:hidden">
@@ -1204,7 +1204,7 @@
             <button @click="generateResultsWikiTables" class="ps-btn ps-btn-primary no-underline transition max-w-full !whitespace-normal">
               {{ t('exportWikiTable') }}
             </button>
-            <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline">
+            <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline max-w-full !whitespace-normal">
               {{ t('downloadCsv') }}
             </a>
             <button v-if="active.contest.is_admin && !active.contest.closed && active.stats.rejected_hold_count > 0" :disabled="busy" @click="triggerBatchRevert"
@@ -1708,7 +1708,7 @@
           <div v-if="bulk.running" class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded overflow-hidden"><div class="h-full bg-ws-nature transition-all" :style="{ width: bulk.progress + '%' }"></div></div>
           <div v-if="bulk.result" class="w-full">
             {{ t('bulkDone') }}: {{ fmtNum(bulk.result.done) }} · {{ t('bulkSkippedOwn') }}: {{ fmtNum(bulk.result.skipped_own) }} · {{ t('bulkUnchanged') }}: {{ fmtNum(bulk.result.unchanged) }} · {{ t('bulkFailed') }}: {{ fmtNum(bulk.result.failed.length) }}
-            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 font-mono text-[0.6875rem]">#{{ f.id }} — {{ errText(f) }}</div>
+            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 text-[0.6875rem] break-words"><bdi>{{ f.page_title || '#' + f.id }}</bdi> — {{ errText(f) }}<template v-if="f.error_code === 'wiki_edit_failed' && f.error"> ({{ f.error }})</template></div>
           </div>
         </div>
 
@@ -1800,7 +1800,7 @@
               </div>
             </div>
 
-            <div v-if="juryPaneTab === 'preview'" class="p-4 sm:p-5 flex-1 overflow-y-auto overflow-x-hidden max-h-[460px] sm:max-h-[520px] bg-[#fcfaf5] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+            <div v-if="juryPaneTab === 'preview'" :key="'p' + juryPage.id" class="p-4 sm:p-5 flex-1 overflow-y-auto overflow-x-hidden max-h-[460px] sm:max-h-[520px] bg-[#fcfaf5] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
               <div v-if="juryPage.preview === 'failed'" class="text-xs text-slate-500 py-12 text-center space-y-3" role="alert"><p>{{ t('previewFailed') }}</p><button type="button" @click="refreshPreviewHtml" class="ps-btn ps-btn-sm">{{ t('retry') }}</button></div>
               <div v-else-if="juryPage.rendered_html" v-html="safeHtml(juryPage.rendered_html, active.contest.wiki_domain)" class="ws-rendered-preview"></div>
               <div v-else class="text-xs text-slate-500 py-12 text-center">{{ juryPage.preview === 'empty' ? '—' : t('loadingPreview') }}</div>
@@ -1824,7 +1824,7 @@
               </div>
             </div>
 
-            <div v-else class="p-3.5 sm:p-4 space-y-4 flex-1 text-xs overflow-y-auto max-h-[460px] sm:max-h-[520px]">
+            <div v-else :key="'d' + juryPage.id" class="p-3.5 sm:p-4 space-y-4 flex-1 text-xs overflow-y-auto max-h-[460px] sm:max-h-[520px]">
               <div class="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 leading-relaxed whitespace-pre-wrap break-words">
                 <div class="font-semibold text-slate-600 dark:text-slate-400 mb-2 border-b border-slate-200 dark:border-slate-800 pb-1">
                   {{ t('firstVsLatestDiff') }}
@@ -1860,14 +1860,16 @@
               </div>
             </div>
 
-            <div class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start max-h-[460px] sm:max-h-[520px]">
+            <!-- (keyed: a new page starts at its top, and never shows the previous page's scan while its own loads) -->
+            <div :key="juryPage.id" class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start max-h-[460px] sm:max-h-[520px]">
               <img v-if="juryPage.image_url" :src="juryPage.image_url" :alt="juryPage.page_title"   :style="{ width: zoom + '%' }" class="mx-auto shrink-0 border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
               <div v-else class="mx-auto py-24 text-xs text-slate-600 dark:text-slate-400">{{ t('noScanAvailable') }}</div>
             </div>
           </div>
         </div>
 
-        <div class="ps-card ps-decisions p-3.5 sm:p-4 space-y-3">
+        <!-- (a held Enter decides one page, never the ones after it) -->
+        <div class="ps-card ps-decisions p-3.5 sm:p-4 space-y-3" @keydown.enter="$event.repeat && $event.preventDefault()">
           <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             <span class="text-[0.6875rem] font-medium text-slate-500 me-1 shrink-0">{{ t('quickNotes') }}:</span>
             <button v-for="chip in quickChips" :key="chip" @click="appendJuryNote(chip)"
@@ -1876,7 +1878,7 @@
             </button>
           </div>
 
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-1 min-w-0">
               <input v-model="juryNote" type="text" :placeholder="t('feedbackNotePlaceholder')"
                      class="ps-input flex-1 min-w-0" />
@@ -1889,15 +1891,15 @@
 
             <div class="grid grid-cols-3 sm:flex items-stretch gap-2 shrink-0">
               <button @click="submitJuryDecision('rejected')" :disabled="busy" title="Alt+R"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger sm:!whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger xl:!whitespace-nowrap">
                 {{ t('reject') }} <span class="hidden md:inline">(Alt+R)</span>
               </button>
               <button @click="submitJuryDecision('needs_fix')" :disabled="busy" title="Alt+F"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-warn sm:!whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-warn xl:!whitespace-nowrap">
                 {{ t('needsFix') }} <span class="hidden md:inline">(Alt+F)</span>
               </button>
               <button @click="submitJuryDecision('accepted')" :disabled="busy" title="Alt+A"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-success sm:!whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-success xl:!whitespace-nowrap">
                 {{ active.contest.jury_mode === 'in_app_validate' ? t('validateAndSaveNext') : t('acceptAndNext') }} <span class="hidden md:inline">(Alt+A)</span>
               </button>
             </div>
@@ -3304,7 +3306,10 @@ createApp({
         try { data = await res.json(); } catch (e) { data = {}; }
         if (data && typeof data.csrf_token === 'string' && data.csrf_token) this.csrfToken = data.csrf_token;
         // logged out meanwhile (session expired, another tab): show the page as it is for a visitor
-        if ((res.status === 401 || res.status === 403) && this.loggedIn && data.error_code !== 'csrf_failed') this.loadSession();
+        if ((res.status === 401 || res.status === 403) && data.error_code !== 'csrf_failed' && (this.loggedIn || init.method !== 'GET')) {
+          if (this.loggedIn) await this.loadSession();
+          if (!this.loggedIn) data = { success: false, error_code: 'login_required' };      // that is the reason, not a missing right
+        }
         if (res.status === 403 && data && data.error_code === 'csrf_failed' && !opts._retried && init.method !== 'GET') {
           // the session changed in another tab: fetch the new token once and send the same request again
           const s = await fetch('/api/session', { credentials: 'same-origin' }).then(x => x.json()).catch(() => null);
@@ -3497,7 +3502,8 @@ createApp({
       if (this.view !== 'jury' || !this.juryPage || this.busy || this.openModal || e.repeat) return;   // never behind an open dialog, never on a held key
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
       const tg = e.target || {};
-      if (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable) return;
+      // (not while typing: Alt with a letter writes characters on some keyboards)
+      if (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || (tg.tagName === 'SELECT' && !tg.closest('.ps-decisions')) || tg.isContentEditable) return;
       const map = { KeyA: 'accepted', KeyF: 'needs_fix', KeyR: 'rejected', KeyN: 'next' };
       let action = map[e.code];
       if (!action && e.key) action = { a: 'accepted', f: 'needs_fix', r: 'rejected', n: 'next' }[e.key.toLowerCase()];
@@ -4652,7 +4658,7 @@ createApp({
       if (this.askedTooEarly(r, seq)) return this.loadNextJuryPage(afterPage, afterBook);
       this._juryShown = seq;
       this.juryLoading = false; this.juryFailed = !r.ok;
-      if (r.status === 403 || r.data.error_code === 'review_disabled') { this.notify(this.errText(r.data), 'error'); this.juryPage = null; return; }
+      if (r.status === 403 || r.data.error_code === 'review_disabled') { this.notify(this.loggedIn ? this.errText(r.data) : this.t('err_login_required'), 'error'); this.keepDraft(); this.juryPage = null; return; }
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }   // keep the current page, do not show an empty queue
       this.setJuryData(r.data);
       this.prefetchNext();
@@ -4713,6 +4719,13 @@ createApp({
     pageText(p) { return JSON.stringify([p.header, p.body, p.footer]); },
     async submitJuryDecision(decision, withoutText = false) {
       if (!this.juryPage || this.busy) return;
+      const pressed = document.activeElement;
+      try { await this.sendJuryDecision(decision, withoutText); } finally {
+        await this.$nextTick();             // the button was off while saving: the keyboard goes on from it
+        if (pressed && pressed.matches('.ps-decisions button') && pressed.isConnected && !this.openModal && document.activeElement === document.body) pressed.focus({ preventScroll: true });
+      }
+    },
+    async sendJuryDecision(decision, withoutText) {
       const text_changed = !!this.juryPage.loaded && this.pageText(this.juryPage) !== this.juryPage.loaded;
       if (text_changed && decision !== 'accepted' && !withoutText) {          // only accepting saves the text on the wiki
         const id = this.juryPage.id;
@@ -4738,6 +4751,8 @@ createApp({
         return;
       }
       const q = this.juryQueue.find(x => x.id === page.id); if (q) q.review_status = decision;
+      const book = page.review_status === 'pending_review' && this.onContest(c.id) && this.active.books.find(b => b.id === page.book_id);
+      if (book && book.pending > 0) book.pending--;       // the number beside it in the book menu
       const wr = r.data.wiki_result || {};
       if (decision === 'accepted' && wr.saved_on_wiki && wr.wiki_text_changed) this.notify(this.t('wikiTextChangedNotice').replace('{n}', this.digits(page.page_number)), 'info', 10000);
       else if (decision === 'accepted' && wr.saved_on_wiki) this.notify(this.t('pageValidatedOnWiki').replace('{n}', this.digits(page.page_number)), 'success');
@@ -4766,6 +4781,7 @@ createApp({
       const ids = this.selectedIds.slice();
       const total = { done: 0, skipped_own: 0, unchanged: 0, failed: [] };
       const cid = this.active.contest.id;   // fixed for the whole run, even if the user opens another contest
+      const names = Object.fromEntries(this.juryQueue.map(q => [q.id, ((this.active.books.find(b => b.id === q.book_id) || {}).title || '') + '/' + q.page_number]));
       this.bulk.running = true; this.bulk.progress = 0; this.bulk.result = null;
       const touch = this.bulk.touchWiki && this.active.contest.jury_mode === 'in_app_validate';      // the choice is offered only there
       const size = touch ? 10 : 50;
@@ -4779,7 +4795,7 @@ createApp({
           total.done += r.data.done.length; total.skipped_own += r.data.skipped_own.length;
           total.unchanged += r.data.unchanged.length; total.failed = total.failed.concat(r.data.failed);
         } else {
-          chunk.forEach(id => total.failed.push({ id, error_code: r.data.error_code, error: r.data.error }));
+          chunk.forEach(id => total.failed.push({ id, page_title: names[id], error_code: r.data.error_code, error: r.data.error }));
         }
         this.bulk.progress = Math.round(((i + chunk.length) / ids.length) * 100);
       }

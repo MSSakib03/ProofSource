@@ -433,7 +433,7 @@
  "err_invalid_backup": "Geçersiz yedek",
  "err_restore_failed": "Geri yükleme başarısız (hiçbir şey değişmedi)",
  "err_page_locked": "Bu sayfada başka bir gözden geçiren çalışıyor",
- "err_csrf_failed": "Oturumunuz değişti — lütfen sayfayı yenileyip yeniden deneyin",
+ "err_csrf_failed": "Oturumunuz değişti — lütfen yeniden deneyin",
  "err_rate_limited": "Çok fazla istek — lütfen bir dakika bekleyip yeniden deneyin",
  "err_invalid_link": "Bağlantı https:// ile başlamalıdır",
  "bk_signature_invalid": "bu sunucuda alınmış bir yedek değil (yalnızca araç yöneticisi geri yükleyebilir)",

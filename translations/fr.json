@@ -433,7 +433,7 @@
  "err_invalid_backup": "Sauvegarde non valide",
  "err_restore_failed": "Échec de la restauration (rien n’a été modifié)",
  "err_page_locked": "Un autre relecteur travaille sur cette page",
- "err_csrf_failed": "Votre session a changé — rechargez la page et réessayez",
+ "err_csrf_failed": "Votre session a changé — réessayez",
  "err_rate_limited": "Trop de requêtes — patientez une minute et réessayez",
  "err_invalid_link": "Le lien doit commencer par https://",
  "bk_signature_invalid": "ce n’est pas une sauvegarde faite par ce serveur (seul l’administrateur de l’outil peut la restaurer)",

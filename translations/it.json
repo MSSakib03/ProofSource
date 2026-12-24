@@ -433,7 +433,7 @@
  "err_invalid_backup": "Backup non valido",
  "err_restore_failed": "Ripristino non riuscito (non è stato modificato nulla)",
  "err_page_locked": "Un altro revisore sta lavorando su questa pagina",
- "err_csrf_failed": "La tua sessione è cambiata: ricarica la pagina e riprova",
+ "err_csrf_failed": "La tua sessione è cambiata: riprova",
  "err_rate_limited": "Troppe richieste: attendi un minuto e riprova",
  "err_invalid_link": "Il link deve iniziare con https://",
  "bk_signature_invalid": "non è un backup creato da questo server (solo l'amministratore dello strumento può ripristinarlo)",

@@ -433,7 +433,7 @@
  "err_invalid_backup": "无效的备份",
  "err_restore_failed": "还原失败（未更改任何内容）",
  "err_page_locked": "另一位评审员正在处理此页面",
- "err_csrf_failed": "您的会话已变更，请刷新页面后重试",
+ "err_csrf_failed": "您的会话已变更，请重试",
  "err_rate_limited": "请求过于频繁，请等一分钟后再试",
  "err_invalid_link": "链接必须以https://开头",
  "bk_signature_invalid": "不是由本服务器生成的备份（只有工具管理员可以还原）",

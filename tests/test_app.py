@@ -257,6 +257,11 @@ class ReviewTests(Base):
         self.assertEqual(sorted(r["done"]), sorted(ids))
         self.assertEqual(r["skipped_own"], [self.page_id(2)])
         self.assertEqual(len(r["failed"]), 1)
+        with mock.patch.object(A, "_apply_review", return_value={"error": "abuse filter"}):
+            r = self.c.post(f"/api/contests/{self.cid}/bulk/review", json={"decision": "rejected", "page_ids": ids[:1]}).json
+        with A.app.app_context():       # named by its title: the number means nothing to a reviewer
+            title = db.session.get(ContestPage, ids[0]).page_title
+        self.assertEqual([(f["page_title"], f["error"]) for f in r["failed"]], [(title, "abuse filter")])
 
     def test_bulk_disabled_by_default(self):
         cid2 = self.make_contest(slug="t2", entries={1: ("Alice", 3, 1)})
@@ -525,6 +530,27 @@ class CentralTests(Base):
 
 
 class AssignmentTests(Base):
+    def test_shares_stay_equal_when_a_reviewer_also_proofreads(self):
+        entries = {n: ("J1" if n > 20 else "P1", 3, n) for n in range(1, 41)}       # J1's own pages come last in the book
+        cid = self.make_contest(entries=entries, juries="J1, J2")
+        self.c.post(f"/api/contests/{cid}/config", json={"review_assignment": "equal"})
+        with A.app.app_context():
+            rows = ContestPage.query.filter_by(contest_id=cid).all()
+            self.assertEqual(sum(p.assigned_to == "J1" for p in rows), 20)
+            self.assertEqual(sum(p.assigned_to == "J2" for p in rows), 20)
+            self.assertFalse([p for p in rows if p.assigned_to == p.proofreader])
+
+    def test_pages_of_a_single_book_sync_are_assigned_at_once(self):
+        cid = self.make_contest(entries={n: ("P1", 3, n) for n in range(1, 7)}, juries="J1, J2")
+        self.c.post(f"/api/contests/{cid}/config", json={"review_assignment": "equal"})
+        with A.app.app_context():
+            ContestPage.query.filter_by(contest_id=cid).delete()
+            db.session.commit()
+            c = db.session.get(Contest, cid)
+            A.sync_book_if_free(c, c.books[0], full=True)
+            who = [p.assigned_to for p in ContestPage.query.filter_by(contest_id=cid)]
+        self.assertEqual((who.count("J1"), who.count("J2")), (3, 3))
+
     def test_equal_distribution_in_book_order(self):
         entries = {n: (f"P{n % 4}", 3, n) for n in range(1, 31)}
         cid = self.make_contest(entries=entries, juries="J1, J2, J3")
