@@ -1708,7 +1708,7 @@
           <div v-if="bulk.running" class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded overflow-hidden"><div class="h-full bg-ws-nature transition-all" :style="{ width: bulk.progress + '%' }"></div></div>
           <div v-if="bulk.result" class="w-full">
             {{ t('bulkDone') }}: {{ fmtNum(bulk.result.done) }} · {{ t('bulkSkippedOwn') }}: {{ fmtNum(bulk.result.skipped_own) }} · {{ t('bulkUnchanged') }}: {{ fmtNum(bulk.result.unchanged) }} · {{ t('bulkFailed') }}: {{ fmtNum(bulk.result.failed.length) }}
-            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 font-mono text-[0.6875rem]">#{{ f.id }} — {{ errText(f) }}</div>
+            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 text-[0.6875rem] break-words"><bdi>{{ f.page_title || '#' + f.id }}</bdi> — {{ errText(f) }}<template v-if="f.error_code === 'wiki_edit_failed' && f.error"> ({{ f.error }})</template></div>
           </div>
         </div>
 
@@ -4781,6 +4781,7 @@ createApp({
       const ids = this.selectedIds.slice();
       const total = { done: 0, skipped_own: 0, unchanged: 0, failed: [] };
       const cid = this.active.contest.id;   // fixed for the whole run, even if the user opens another contest
+      const names = Object.fromEntries(this.juryQueue.map(q => [q.id, ((this.active.books.find(b => b.id === q.book_id) || {}).title || '') + '/' + q.page_number]));
       this.bulk.running = true; this.bulk.progress = 0; this.bulk.result = null;
       const touch = this.bulk.touchWiki && this.active.contest.jury_mode === 'in_app_validate';      // the choice is offered only there
       const size = touch ? 10 : 50;
@@ -4794,7 +4795,7 @@ createApp({
           total.done += r.data.done.length; total.skipped_own += r.data.skipped_own.length;
           total.unchanged += r.data.unchanged.length; total.failed = total.failed.concat(r.data.failed);
         } else {
-          chunk.forEach(id => total.failed.push({ id, error_code: r.data.error_code, error: r.data.error }));
+          chunk.forEach(id => total.failed.push({ id, page_title: names[id], error_code: r.data.error_code, error: r.data.error }));
         }
         this.bulk.progress = Math.round(((i + chunk.length) / ids.length) * 100);
       }

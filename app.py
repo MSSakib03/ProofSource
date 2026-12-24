@@ -1436,6 +1436,11 @@ def sync_book_if_free(contest: Contest, book: IndexBook, full: bool, deadline: f
         log.exception("sync of book %s failed", book_id)
     finally:
         _release_sync_lock(contest.id)
+    try:
+        assign_pending(contest)         # its pages get their reviewers now, not at the next full sync
+    except Exception:
+        db.session.rollback()
+        log.exception("assigning the pages of book %s failed", book_id)
 
 
 def sync_contest_books(contest: Contest, full: bool = False, deadline: float = None) -> dict:
@@ -4048,6 +4053,10 @@ def api_bulk_review(cid):
                details={"done": len(done), "skipped_own": len(skipped_own), "unchanged": len(unchanged),
                         "failed": len(failed)}, username=reviewer)
     db.session.commit()
+    names = dict(db.session.query(ContestPage.id, ContestPage.page_title).filter(
+        ContestPage.contest_id == cid, ContestPage.id.in_([f["id"] for f in failed])).all()) if failed else {}
+    for f in failed:
+        f["page_title"] = names.get(f["id"])
     return jsonify({"success": True, "done": done, "skipped_own": skipped_own, "unchanged": unchanged, "failed": failed})
 
 
