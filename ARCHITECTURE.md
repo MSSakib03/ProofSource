@@ -167,7 +167,7 @@ Indexes for scale: `(contest_id, review_status)`, `(contest_id, proofreader)`, p
 ## 5. Core logic
 
 ### 5.1 Proofread eligibility (`wiki_engine.analyze_page_history`)
-Uses the page's **full revision history** (oldest → newest, paged up to 500 revisions):
+Uses the page's **full revision history** (oldest → newest, read to the end, see §5.2):
 
 1. The page must be **below Proofread (level < 3) when the contest starts** (book window if set, else contest window), and a claim must fall inside the window. Pages that are proofread/validated at that moment never earn proofread credit. A page proofread earlier but reopened *before* the contest is open again: claims made before the start are dropped from the stored `claims`, and only text changes made inside the window count for it. Text is compared by content (`_content_key`), never by size, so a same-size substitution is a change.
 2. Every change from below Proofread to Proofread is a *claim*. A claim counts only if its proofreader **changed the page text themselves** since the page was last opened (created, or set below Proofread) — in that edit or an earlier one. Only flipping the status on text written by others does not count.
@@ -188,7 +188,7 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 - Bots (wiki `bot` group) and excluded users are filtered at sync time.
 - A per-contest lock (`sync_started_at`, 10 min) prevents two workers syncing the same contest. It is taken with one conditional `UPDATE`, so two workers starting at the same moment cannot both get it.
 - Changing the contest/book window clears `last_rev_id` (`forget_page_revs`), so the next sync re-checks every page.
-- **Moving the end.** Contest admins (central admins for a central contest) may move the end earlier or later at any time, also into the past or after the end, while the contest is not closed; the start stays locked once it has begun. A book's own window is kept inside the contest's (`IndexBook.window` clamps it). A listed page whose only claims now fall outside the window becomes `reverted` with `revert_reason='outside_window'` (it keeps its bonus; reverted pages count nothing). If the window later covers it again and it is the same proofread revision of the same proofreader, it returns to its previous status (`reverted_from`) instead of going back to review (`page_restored`, details `dates_changed`).
+- **Moving the end.** Contest admins (central admins for a central contest) may move the end earlier or later at any time, also into the past or after the end, while the contest is not closed; once it has begun the start moves only after a warning is accepted (`confirm_start_change`). A book's own window is kept inside the contest's (`IndexBook.window` clamps it). A listed page whose only claims now fall outside the window becomes `reverted` with `revert_reason='outside_window'` (it keeps its bonus; reverted pages count nothing). If the window later covers it again and it is the same proofread revision of the same proofreader, it returns to its previous status (`reverted_from`) instead of going back to review (`page_restored`, details `dates_changed`).
 - `GET /api/contests/<id>` returns **cached** data instantly; the frontend calls `POST /sync` in the background when data is stale (> 5 min).
 - **Time slices:** a sync inside a web request stops after `PROOFSOURCE_SYNC_SECONDS` and answers `partial: true` (the contest's `last_synced_at` is cleared, so it counts as stale). Books are taken oldest-synced first (`index_books.last_synced_at`) and pages already read keep their `last_rev_id`, so the next call continues instead of starting again; the frontend simply calls `/sync` until it is no longer partial. Adding or editing a book uses the same limit.
 - **Pages that earn nothing** (proofread, but not inside the rules) have no row; their revision id is kept in `index_books.skipped_revs`, so their history is read again only when they are edited or the rules change (`forget_page_revs`, used by every window/exclusion change and by `rescan`).
@@ -231,7 +231,7 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 - A `Hub` owns shared rules: dates, points per page, validation points, and three policies (`custom_points_policy`, `bonus_policy`, `review_policy`: `yes` / `no` / `project`).
 - On create/config, `sync_children` creates **one child Contest per selected project** with its project admins. `apply_central_rules` forces dates, points and the policies onto each child; `locked_fields` tells the UI which fields a child admin cannot change.
 - Created by the tool admin or a sysop of any selected wiki → approved immediately; otherwise pending until one of them approves. Approval cascades to children.
-- A project with recorded pages cannot be removed from a central contest.
+- A project with recorded pages cannot be removed from a central contest, and none can once the contest has begun (projects can still be added).
 - Central page: combined leaderboard (same username across wikis = one person), included projects, statistics, WikiTable result generator.
 
 ### 5.6 Permissions
@@ -350,7 +350,7 @@ Errors return `{"success": false, "error_code": "...", "error": "..."}`; the fro
 
 ## 8. Testing
 
-- `python3 -m unittest discover -s tests` (99 tests, network fully mocked): OAuth flow, counting rules, sync safety, review rules, equal distribution, bulk review, central contests, my-pages visibility, backup/restore/tamper, audit append-only, migration of an old database, deletion workflow, and `tests/test_security.py` (CSRF, headers/CSP, wiki allowlist, XSS, signed backups, exact tool-admin match, login expiry, token encryption + PKCE, ReDoS, rate limits, review locks).
+- `python3 -m unittest discover -s tests` (network fully mocked): OAuth flow, counting rules, sync safety, review rules, equal distribution, bulk review, central contests, my-pages visibility, backup/restore/tamper, audit append-only, migration of an old database, deletion workflow, and `tests/test_security.py` (CSRF, headers/CSP, wiki allowlist, XSS, signed backups, exact tool-admin match, login expiry, token encryption + PKCE, ReDoS, rate limits, review locks).
 - The same suite runs against MariaDB: `PROOFSOURCE_TEST_DATABASE_URL='mysql+pymysql://user:pw@localhost/db?charset=utf8mb4' python3 -m unittest discover -s tests`.
 - Load test (local, SQLite): 1k / 10k / 50k / 100k pages; 4 concurrent reviewers; restore of 50k pages ≈ 4 s.
 - Browser tests were run with Playwright + Chromium: direct links, i18n, shortcuts, bulk selection, mobile (375 px) without horizontal overflow.

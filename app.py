@@ -662,8 +662,12 @@ def contest_status(c: Contest, now=None) -> str:
 
 
 def sync_admin_only(c: Contest) -> bool:
-    """A contest without review is semi-closed once its time is over: from then on only its admins sync it."""
-    return not c.is_review_enabled and contest_status(c) == "ended"
+    """A contest without review is semi-closed once its time is over: from then on only its admins sync it.
+    With manual submission that begins a day later: "Check the wiki again" has to find the last pages while they
+    can still be submitted."""
+    if c.is_review_enabled or contest_status(c) != "ended":
+        return False
+    return (c.submission_mode or "auto") != "manual" or utcnow() > last_moment(c.end_time) + SUBMIT_GRACE
 
 
 def find_contest_by_slug(slug: str):
@@ -1684,8 +1688,7 @@ def compute_daily_activity(contest: Contest) -> list:
             .filter(ContestPage.contest_id == contest.id, ContestPage.review_status.in_(LISTED_STATUSES),
                     ContestPage.proofread_time.isnot(None))
             .group_by(day).order_by(day).all())
-    result = [{"date": str(d)[:10], "proofread": int(n), "accepted": int(a or 0)} for d, n, a in rows if d]
-    return result[-30:]
+    return [{"date": str(d)[:10], "proofread": int(n), "accepted": int(a or 0)} for d, n, a in rows if d]
 
 
 def backup_reminder(contest: Contest, now=None):
@@ -2776,6 +2779,8 @@ def api_update_contest_config(cid):
         return err("admin_only", 403)
     data = dict(json_body())
     locked = set(locked_fields(c))
+    if c.closed_at and as_bool(data.get("seen_open"), False) and locked & set(data):
+        return err("contest_closed", 409)       # closed by somebody else while this form was open: say so, change nothing
     for f in locked:
         data.pop(f, None)
     raw_books = _text_value(data.get("books"))      # refused before anything is stored
@@ -4958,7 +4963,7 @@ def api_get_central(slug):
                   "reverted": totals.get("reverted", 0),
                   "books": totals["books"], "projects": len(projects),
                   "pending": totals["pending"], "reviewed": totals["reviewed"], "review_enabled": any_review,
-                  "daily": sorted(daily.values(), key=lambda x: x["date"])[-30:]},
+                  "daily": sorted(daily.values(), key=lambda x: x["date"])},
     })
 
 

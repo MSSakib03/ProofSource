@@ -17,6 +17,19 @@ def statuses(cid):
 
 
 class SubmissionModeTests(Base):
+    def test_last_pages_can_still_be_found_while_submissions_are_open(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            c.review_enabled, c.submission_mode = False, "manual"
+            c.end_time = A.utcnow() - timedelta(hours=2)
+            self.assertFalse(A.sync_admin_only(c))
+            c.end_time = A.utcnow() - timedelta(hours=26)
+            self.assertTrue(A.sync_admin_only(c))
+            c.submission_mode, c.end_time = "auto", A.utcnow() - timedelta(hours=2)
+            self.assertTrue(A.sync_admin_only(c))
+            db.session.rollback()
+
     def resync(self, cid, entries):
         A.fetch_live_book_pages_from_wiki = live(entries)
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
