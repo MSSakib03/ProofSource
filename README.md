@@ -257,7 +257,7 @@ In the **Backup** tab of the configuration page:
 - **Reminders:** you are reminded on the dashboard if no backup was taken for 7 days.
 
 ### Deleting a contest
-Admins cannot delete a contest themselves. In the **Danger zone** of the configuration page, click **Request deletion** and give a reason. The tool admin reviews the request and deletes the contest, saving a full backup on the server first. You can **cancel the request** at any time before that.
+Admins cannot delete a contest themselves. In the **Danger zone** of the configuration page (its **Backup** tab), click **Request deletion** and give a reason. The tool admin reviews the request and deletes the contest, saving a full backup on the server first. You can **cancel the request** at any time before that.
 
 ---
 
