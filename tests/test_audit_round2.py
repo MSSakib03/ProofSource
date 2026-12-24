@@ -132,6 +132,19 @@ class PointsTests(Round2):
         r = self.c.get(f"/api/contests/{cid}/user/Val/pages").json
         self.assertEqual((r["pages"], r["summary"]["points"]), ([], 0))
 
+    def test_a_book_added_again_keeps_its_excluded_pages(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        with A.app.app_context():
+            b = IndexBook.query.filter_by(contest_id=cid).one()
+            b.excluded_pages, b.total_pages, bid, title = "1-3, 60", 50, b.id, b.title
+            db.session.commit()
+        self.login("Admin")
+        self.c.post(f"/api/contests/{cid}/books/{bid}/remove", json={"mode": "keep_points"})
+        r = self.c.post(f"/api/contests/{cid}/books", json={"title": title, "excluded_pages": ""}).json       # as the form sends it
+        self.assertTrue(r["success"], r)
+        with A.app.app_context():
+            self.assertEqual(db.session.get(IndexBook, bid).excluded_pages, "1-3, 60")
+
     def test_a_removed_book_leaves_nothing_to_submit(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1)}, submission_mode="manual", validate_points=1)
         self.set_pages(validator="Val", wiki_level=4)

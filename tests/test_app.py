@@ -412,6 +412,7 @@ class CountingRuleTests(unittest.TestCase):
                                       old_value="My contest", new_value="Our contest"))
             db.session.flush()
             self.assertTrue(A._validated_by_tool(Contest(id=987654, title="Our contest"), r))     # its title was edited since
+            self.assertTrue(A._validated_by_tool(Contest(id=987654, title="My contest"), {"validation_summary": "Validated via ProofSource (Our contest)"}))
             self.assertFalse(A._validated_by_tool(Contest(id=987655, title="Another"), r))        # there it is their own work on the wiki
             db.session.rollback()
 

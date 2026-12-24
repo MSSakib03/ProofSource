@@ -554,8 +554,8 @@ def _validated_by_tool(c: Contest, lp: dict) -> bool:
     if summary.startswith(as_saved(f"{ACCEPT_SUMMARY}{c.title})")):
         return True
     if "_earlier_titles" not in c.__dict__:     # asked once per sync, not once per page
-        c._earlier_titles = [as_saved(f"{ACCEPT_SUMMARY}{t})") for (t,) in db.session.query(AuditLog.old_value).filter_by(
-            contest_id=c.id, action="config_change", target="title") if t]
+        c._earlier_titles = [as_saved(f"{ACCEPT_SUMMARY}{t})") for row in db.session.query(AuditLog.old_value, AuditLog.new_value).filter_by(
+            contest_id=c.id, action="config_change", target="title") for t in row if t]     # (new: a backup may have brought the old one back)
     return summary.startswith(tuple(c._earlier_titles))
 
 
@@ -2981,10 +2981,12 @@ def api_add_contest_book(cid):
     known = _find_book(cid, base_name)
     if known and known.is_active:
         return err("book_exists", 409)              # its settings are changed in its row, never by adding it again
-    if known and "excluded_pages" not in data:      # added again without a word about them: they stay excluded
+    kept = known is not None and not clip(data.get("excluded_pages"), 5000).strip()
+    if kept:        # added again without a word about them (the field left blank): they stay excluded
         data["excluded_pages"] = known.excluded_pages or ""
     total = (known.total_pages if known else 0) or fetch_index_page_count(c.wiki_domain, base_name)
-    vals, e = _validate_book_input(data, total, c)
+    # (exclusions kept from before are not judged again: the page count may have become known since)
+    vals, e = _validate_book_input(data, 0 if kept else total, c)
     if e:
         return e
     pts = to_int(data.get("points"), None, 0, 10000)

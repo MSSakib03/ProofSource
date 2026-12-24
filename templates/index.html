@@ -678,8 +678,8 @@
         <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('backupDesc') }}</p>
         <div class="flex flex-wrap gap-2">
           <a :href="'/api/contests/' + active.contest.id + '/backup.json'" download @click="markBackupSoon" class="ps-btn ps-btn-primary no-underline max-w-full !whitespace-normal">{{ t('downloadJsonBackup') }}</a>
-          <a :href="'/api/contests/' + active.contest.id + '/backup-pages.csv'" download class="ps-btn no-underline">{{ t('downloadPagesCsv') }}</a>
-          <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline">{{ t('downloadCsv') }}</a>
+          <a :href="'/api/contests/' + active.contest.id + '/backup-pages.csv'" download class="ps-btn no-underline max-w-full !whitespace-normal">{{ t('downloadPagesCsv') }}</a>
+          <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline max-w-full !whitespace-normal">{{ t('downloadCsv') }}</a>
         </div>
         <div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
           <label class="ps-label">{{ t('restoreTitle') }}</label>
@@ -769,7 +769,7 @@
                  role="button" tabindex="0" :aria-expanded="descOpen" :class="descOpen ? '' : 'line-clamp-2'"
                  class="text-sm sm:text-[0.9375rem] text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl cursor-pointer">{{ active.contest.description }}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full md:max-lg:max-w-[50%] md:justify-end" :class="soloSync && syncMode !== 'below' ? 'max-md:hidden' : ''">
+            <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full md:max-lg:max-w-[50%] lg:max-w-[60%] md:justify-end" :class="soloSync && syncMode !== 'below' ? 'max-md:hidden' : ''">
               <template v-if="active.contest.submission_mode === 'enroll'">
                 <span v-if="active.contest.is_enrolled" class="ps-btn ps-btn-static-success max-md:order-first max-md:flex-1" :title="t('enrolledHint')">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{{ t('enrolled') }}
@@ -1876,7 +1876,7 @@
             </button>
           </div>
 
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-1 min-w-0">
               <input v-model="juryNote" type="text" :placeholder="t('feedbackNotePlaceholder')"
                      class="ps-input flex-1 min-w-0" />
@@ -2124,7 +2124,7 @@
   </div>
 
   <div v-if="submitDlg.open" class="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4" role="dialog" v-dialog-focus aria-modal="true" aria-labelledby="ps-submit-title">
-    <div class="ps-card max-w-2xl w-full max-h-[88vh] flex flex-col shadow-xl">
+    <div class="ps-card max-w-2xl w-full max-h-[88vh] overflow-y-auto flex flex-col shadow-xl">
       <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-3">
         <div class="space-y-1 min-w-0">
           <h3 id="ps-submit-title" class="ps-serif text-xl">{{ t('submitTitle') }}</h3>
