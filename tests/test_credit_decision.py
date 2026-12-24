@@ -135,6 +135,19 @@ class HeldPageTests(Base):
         self.sync()
         self.assertEqual((self.page(1)["status"], self.page(1)["decision"]), ("held", None))
 
+    def test_a_decision_of_an_earlier_version_stands(self):
+        # Bob reopened the page twice; the earlier version looked at the last time (rev 12), this one at the first
+        self.decide("second")
+        with A.app.app_context():
+            p = ContestPage.query.filter_by(contest_id=self.cid, page_number=1).one()
+            d = json.loads(p.credit_dispute)
+            d["second"]["rev"] = int(d["second"]["rev"]) + 50
+            d["key"] = f"{d['first']['rev']}|{d['second']['rev']}"
+            p.credit_dispute, p.review_status, p.last_rev_id = json.dumps(d), "accepted", None
+            db.session.commit()
+        self.sync()
+        self.assertEqual((self.page(1)["status"], self.page(1)["user"], self.page(1)["decision"]), ("accepted", "Bob", "second"))
+
     def test_only_reviewers_outside_the_case_decide(self):
         self.assertEqual(self.decide("first", who="Stranger").status_code, 403)
         with A.app.app_context():

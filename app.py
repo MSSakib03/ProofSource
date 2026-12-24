@@ -51,6 +51,7 @@ from wiki_engine import (
     render_wikitext_preview,
     edit_wikisource_live,
     post_talk_message,
+    ACCEPT_SUMMARY,
     USER_AGENT
 )
 import backup_engine
@@ -1062,7 +1063,12 @@ def _apply_dispute(contest: Contest, book: IndexBook, p_obj, lp: dict, book_pts:
     d = lp["dispute"]
     key = f"{(d.get('first') or {}).get('rev') or ''}|{d['second'].get('rev') or ''}"
     stored = _dispute_of(p_obj) if p_obj else None
-    if p_obj and p_obj.credit_decision and stored and stored.get("key") == key:
+    # (decided by an earlier version, which looked at the last of several reopenings by the same person: still the same case)
+    same = stored and (stored.get("key") == key or (
+        (stored.get("first") or {}).get("rev") == (d.get("first") or {}).get("rev")
+        and same_user(stored["second"].get("user"), d["second"].get("user"))
+        and (stored["second"].get("rev") or 0) > (d["second"].get("rev") or 0)))
+    if p_obj and p_obj.credit_decision and same:
         pick = _dispute_pick(d, p_obj.credit_decision)
         if not pick:
             lp["eligible"], lp["reason"] = False, NO_CREDIT
@@ -3763,7 +3769,7 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
         edit = dict(wiki_domain=c.wiki_domain, page_title=page.page_title, username=reviewer, header=header, body=body,
                     footer=footer, oauth_creds=oauth_creds, base_revid=base_revid)
         if accept_edit:
-            edit.update(level=4, summary=f"Validated via ProofSource ({c.title})", fetch_existing_if_empty=not body)
+            edit.update(level=4, summary=f"{ACCEPT_SUMMARY}{c.title})", fetch_existing_if_empty=not body)
         else:
             # only the status changes: what the reviewer typed in the panel is not saved (they were told so)
             edit.update(level=1, summary=f"Reverted to unproofread via ProofSource ({c.title})", fetch_existing_if_empty=True,

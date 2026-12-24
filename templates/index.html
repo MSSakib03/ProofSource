@@ -1392,9 +1392,9 @@
         </button>
       </div>
 
-      <div v-if="centralTab === 'leaderboard'" class="ps-card overflow-hidden">
+      <div v-if="centralTab === 'leaderboard'" class="ps-card overflow-x-auto">
         <ps-part name="core.lbtop"></ps-part>
-        <table class="ps-ctable w-full text-start text-sm">
+        <table :class="lbCards ? 'ps-stack ps-lb ps-ranked' : ''" class="ps-ctable w-full text-start text-sm">
           <thead><tr class="ps-thead">
             <th class="w-10 sm:w-14">#</th><th>{{ t('user') }}</th>
             <th>{{ t('proofread') }}</th><th v-if="central.central.review_enabled">{{ t('accepted') }}</th>
@@ -1403,12 +1403,12 @@
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
             <tr v-if="!central.leaderboard.length"><td colspan="6" class="!py-8 !text-center text-xs text-slate-500">{{ t('noSubmissionsYet') }}</td></tr>
             <tr v-for="(r, i) in central.leaderboard.slice(0, leaderboardLimit)" :key="r.username" class="hover:bg-slate-50 dark:hover:bg-slate-800/50" :class="{ 'ps-me': isMe(r.username), 'ps-race': lbRaceMax }" :style="raceStyle(r)">
-              <td><span class="ps-serif tabular-nums inline-flex items-center justify-center w-6 h-6 rounded-full text-[0.8125rem]" :class="rankClass(r)">{{ fmtNum(r.rank) }}</span></td>
-              <td class="font-semibold">{{ nameSplit(r.username)[0] }}<span class="whitespace-nowrap">{{ nameSplit(r.username)[1] }}<span v-for="dom in Object.keys(r.projects || {})" :key="dom" class="ps-code-tag">{{ projectShort(dom) }}</span></span></td>
-              <td>{{ fmtNum(r.submitted) }}</td>
-              <td v-if="central.central.review_enabled" :class="r.accepted ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'">{{ fmtNum(r.accepted) }}</td>
-              <td v-if="central.central.validation_enabled" :class="r.validated ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400'">{{ fmtNum(r.validated || 0) }}</td>
-              <td class="font-bold">{{ fmtNum(r.points) }}</td>
+              <td data-label="" class="ps-c-rank"><span class="ps-serif tabular-nums inline-flex items-center justify-center w-6 h-6 rounded-full text-[0.8125rem]" :class="rankClass(r)">{{ fmtNum(r.rank) }}</span></td>
+              <td data-label="" class="ps-c-name font-semibold">{{ nameSplit(r.username)[0] }}<span class="whitespace-nowrap">{{ nameSplit(r.username)[1] }}<span v-for="dom in Object.keys(r.projects || {})" :key="dom" class="ps-code-tag">{{ projectShort(dom) }}</span></span></td>
+              <td :data-label="t('proofread')" class="ps-c-stat">{{ fmtNum(r.submitted) }}</td>
+              <td v-if="central.central.review_enabled" :data-label="t('accepted')" class="ps-c-stat" :class="r.accepted ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 ps-zero'">{{ fmtNum(r.accepted) }}</td>
+              <td v-if="central.central.validation_enabled" :data-label="t('validated')" class="ps-c-stat" :class="r.validated ? 'text-violet-600 dark:text-violet-400' : 'text-slate-400 ps-zero'">{{ fmtNum(r.validated || 0) }}</td>
+              <td data-label="" class="ps-c-points font-bold">{{ fmtNum(r.points) }}</td>
             </tr>
           </tbody>
         </table>
@@ -1528,14 +1528,14 @@
           <div v-for="pol in [['custom_points_policy', 'policyCustomPoints'], ['bonus_policy', 'policyBonus'], ['review_policy', 'policyReview']]" :key="pol[0]"
                class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs p-3 rounded-lg border border-slate-200 dark:border-slate-800">
             <span class="font-medium">{{ t(pol[1]) }}</span>
-            <div class="ps-seg shrink-0">
+            <div class="ps-seg min-w-0">
               <button v-for="v in ['yes', 'no', 'project']" :key="v" type="button" @click="cform[pol[0]] = v"
                       :aria-pressed="cform[pol[0]] === v" :class="{ 'is-active': cform[pol[0]] === v }">{{ t('pol_' + v) }}</button>
             </div>
           </div>
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs p-3 rounded-lg border border-slate-200 dark:border-slate-800">
             <span class="font-medium">{{ t('policySubmission') }}</span>
-            <div class="ps-seg shrink-0">
+            <div class="ps-seg min-w-0">
               <button v-for="v in ['auto', 'enroll', 'manual', 'project']" :key="v" type="button" @click="cform.submission_policy = v"
                       :aria-pressed="cform.submission_policy === v" :class="{ 'is-active': cform.submission_policy === v }">{{ v === 'project' ? t('pol_project') : t('mode_' + v) }}</button>
             </div>
@@ -1745,7 +1745,7 @@
             </a>
             <div class="flex items-center gap-2.5 flex-wrap">
               <span class="text-slate-500">{{ t('proofreader') }}: <strong class="text-slate-800 dark:text-slate-200">{{ juryPage.proofreader }}</strong></span>
-              <span v-if="juryPage.credit_note" class="ps-chip ps-chip-sm" :class="['takeover', 'self_reclaimed'].includes(juryPage.credit_note) ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'border-slate-300 text-slate-600 dark:text-slate-400'">{{ creditNote(juryPage) }}</span>
+              <span v-if="juryPage.credit_note" class="ps-chip ps-chip-sm !whitespace-normal" :class="['takeover', 'self_reclaimed'].includes(juryPage.credit_note) ? 'border-amber-500/40 text-amber-700 dark:text-amber-400' : 'border-slate-300 text-slate-600 dark:text-slate-400'">{{ creditNote(juryPage) }}</span>
               <span class="px-2 py-0.5 rounded-full font-medium"
                     :class="juryPage.wiki_level === 4 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20'">
                 {{ wikiLevelLabel(juryPage.wiki_level) }}

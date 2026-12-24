@@ -672,6 +672,9 @@ def last_moment(end_time):
     return end_time
 
 
+ACCEPT_SUMMARY = "Validated via ProofSource ("       # how the edit summary of every accepted page begins
+
+
 def analyze_page_history(revisions: list, start_time: datetime, end_time: datetime, trusted=None) -> dict:
     """
     Contest eligibility rules (revisions must be oldest -> newest):
@@ -704,6 +707,8 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
          reopened it, or nobody. Otherwise the page stays with the earlier proofreader
          ("self_reclaimed"), or nobody earns it (e.g. reopening a page proofread before the contest).
       8. A revision without a <pagequality> tag (broken page markup) does not change the level.
+      9. A page raised by the tool itself when a reviewer accepted it (older versions did, after a
+         rejection had set it back) is no claim of the reviewer: the last claim stands.
     The result also carries `claims` so the caller can re-decide rule 4 with its own reviewer list.
     """
     end_time = last_moment(end_time)
@@ -748,7 +753,14 @@ def analyze_page_history(revisions: list, start_time: datetime, end_time: dateti
         proofread_before_start = any(c["proofread_time"] < start_time for c in claims)
         if text_changed and (rev_dt >= start_time or not proofread_before_start):
             text_editors.add(actor.strip().lower())
-        if prev_level < 3 and lvl >= 3:
+        if prev_level < 3 and lvl >= 3 and claims and not _same(actor, claims[-1]["proofreader"]) \
+                and str(rev.get("comment") or "").startswith(ACCEPT_SUMMARY):
+            # The tool once raised a page that had been set back when a reviewer accepted it: that was the review
+            # of the last claim, not a proofread of the reviewer's own.
+            claims[-1]["reopened_by"] = last_reopener = None
+            if lvl == 4 and first_validation is None:
+                first_validation = {"user": actor, "time": rev_dt, "proofreader": claims[-1]["proofreader"], "hidden": hidden}
+        elif prev_level < 3 and lvl >= 3:
             claims.append({
                 "proofreader": actor,
                 "proofread_time": rev_dt,
@@ -883,7 +895,7 @@ def iter_revision_history(api_url: str, page_title: str, max_revs: int = MAX_HIS
     while True:
         params = {
             "action": "query", "titles": page_title, "prop": "revisions",
-            "rvprop": "ids|timestamp|user|content", "rvslots": "main",
+            "rvprop": "ids|timestamp|user|comment|content", "rvslots": "main",
             "rvlimit": 50, "rvdir": "newer", "format": "json"
         }
         if cont:
@@ -909,7 +921,7 @@ def fetch_revision_history(api_url: str, page_title: str, max_revs: int = 500) -
     while len(revs) < max_revs:
         params = {
             "action": "query", "titles": page_title, "prop": "revisions",
-            "rvprop": "ids|timestamp|user|content", "rvslots": "main",
+            "rvprop": "ids|timestamp|user|comment|content", "rvslots": "main",
             "rvlimit": 50, "rvdir": "newer", "format": "json"
         }
         if cont:

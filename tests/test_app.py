@@ -382,6 +382,15 @@ def rev(user, level, text, day, revid):
 class CountingRuleTests(unittest.TestCase):
     S, E = datetime(2026, 1, 10), datetime(2026, 1, 20)
 
+    def test_a_page_the_tool_raised_on_accepting_stays_with_its_proofreader(self):
+        # older versions: rejected (set back by the tool), then accepted by a reviewer, which raised it again
+        for who, text in (("Rev", "x"), ("Rev2", "x"), ("Rev", "x corrected"), ("Rev2", "x corrected")):
+            tool = {**rev(who, 3, text, 14, 4), "comment": "Validated via ProofSource (Contest)"}
+            r = self.a([rev("Bot", 1, "", 11, 1), rev("Ann", 3, "x", 12, 2), rev("Rev", 1, "x", 13, 3), tool])
+            self.assertEqual((r["eligible"], r["proofreader"], r["rev_id"], r.get("needs_decision")), (True, "Ann", 2, None), (who, text))
+        r = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 1, "x", 13, 3), rev("Bob", 3, "x y", 14, 4)])
+        self.assertEqual(r["proofreader"], "Bob")          # anybody else's proofread counts as ever
+
     def a(self, revs):
         return wiki_engine.analyze_page_history(revs, self.S, self.E)
 
