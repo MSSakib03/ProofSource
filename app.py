@@ -1223,6 +1223,9 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                 p_obj.proofread_rev_id = lp.get("rev_id")
                 moved = p_obj.proofreader and not same_user(p_obj.proofreader, proofreader_name) \
                     and p_obj.review_status in LISTED_STATUSES + ('eligible', 'reverted', HELD)
+                # set back and proofread anew since the review (not: the reviewer saw the new text before this sync did)
+                anew = bool(old_rev_id and old_rev_id != lp.get("rev_id")
+                            and not (p_obj.reviewed_at and when <= p_obj.reviewed_at))
                 if moved:
                     log_action(contest.id, "credit_moved", p_obj.page_title, old=p_obj.proofreader, new=proofreader_name,
                                details={"note": lp.get("credit_note") or "", "reopened_by": lp.get("reopened_by")},
@@ -1279,17 +1282,20 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     # is an edit made after the review. A re-read of an untouched page (rules changed) keeps
                     # the reviewer's decision.
                     edited = bool(lp.get("latest_time") and p_obj.reviewed_at and lp["latest_time"] > p_obj.reviewed_at)
-                    if edited or (old_rev_id and old_rev_id != lp.get("rev_id")):
+                    if edited or anew:
                         p_obj.review_status = 'pending_review'
                         p_obj.proofread_time = when
                     p_obj.base_points = book_pts
                 elif p_obj.review_status == 'rejected':
-                    if old_rev_id and old_rev_id != lp.get("rev_id"):
+                    if anew:
                         # proofread anew after the rejection (the page was set back and done again): reviewed
                         # afresh, whether or not a sync happened to see it while it was not proofread
                         p_obj.review_status = 'pending_review'
                         p_obj.proofread_time = when
                         p_obj.base_points = book_pts
+                elif p_obj.review_status == 'accepted' and anew:       # as after a rejection: the new work is reviewed
+                    _list_page(p_obj, book_pts)
+                    p_obj.proofread_time = when
                 elif p_obj.review_status in ('accepted', 'pending_review'):
                     p_obj.base_points = book_pts
             p_obj.credit_note = lp.get("credit_note") or None
@@ -3761,6 +3767,13 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
             if wiki_result.get("saved_on_wiki"):        # the edit is on the wiki all the same: the log tells it
                 log_action(c.id, "review_decision", title, new=decision, details={"wiki_saved": True, "stored": False},
                            username=reviewer)
+                db.session.commit()
+            return None
+        if wiki_result.get("not_proofread"):
+            # Set back on the wiki since the last sync. An accepted page must not count until the next one; any other
+            # is left to it (another reviewer may be rejecting the page at this very moment: that decision stands).
+            if page.review_status == 'accepted':
+                _drop_page(c, page, "not_proofread", wiki_result["current_level"])
                 db.session.commit()
             return None
     saved = bool(wiki_result.get("saved_on_wiki"))

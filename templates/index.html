@@ -358,7 +358,7 @@
 
 <!-- /part:home -->
 <!-- part:config if view === 'create' || view === 'edit_config' -->
-    <div v-if="view === 'create' || view === 'edit_config'" class="max-w-3xl mx-auto ps-view">
+    <div v-if="view === 'create' || view === 'edit_config'" :inert="saving" class="max-w-3xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <h2 class="ps-serif text-xl text-slate-900 dark:text-slate-50">{{ view === 'create' ? t('createContest') : t('editContestConfig') }}</h2>
@@ -1487,7 +1487,7 @@
 
 <!-- /part:central -->
 <!-- part:centralform if view === 'central_form' -->
-    <div v-if="view === 'central_form'" class="max-w-3xl mx-auto ps-view">
+    <div v-if="view === 'central_form'" :inert="saving" class="max-w-3xl mx-auto ps-view">
       <div class="ps-card p-4 sm:p-6 space-y-5">
         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
           <div>
@@ -2593,7 +2593,7 @@ createApp({
       snoozeRev: 0,
       lang: (LANGS.some(l => l.code === safeLoad('ws_lang')) ? safeLoad('ws_lang') : 'en'), languages: LANGS, langMenuOpen: false, i18nRev: 0,
       darkMode: document.documentElement.classList.contains('dark'), csrfToken: (window.PS_INITIAL || {}).csrf_token || '',
-      view: (window.PS_INITIAL || {}).contest_id || (window.PS_INITIAL || {}).hub_slug ? 'loading' : 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, syncIds: [],
+      view: (window.PS_INITIAL || {}).contest_id || (window.PS_INITIAL || {}).hub_slug ? 'loading' : 'home', homeFilter: 'running', heroCollapsed: safeLoad('ps_hero_collapsed') === '1', busy: false, saving: false, syncIds: [],
       notice: '', noticeType: 'info', noticeTimer: null,
       loggedIn: false, currentUser: null, wikiProjects: loadCachedWikis(), userMenuIcon: false, navFold: 0, wordmarkHidden: false, wordmarkSmall: false, userMenuOpen: false,
       lookTool: toolLook((window.PS_INITIAL || {}).look || {}), lookOwn: loadLook(), lookOpen: false,
@@ -3726,8 +3726,9 @@ createApp({
         if (body.projects) body.projects_base = JSON.parse(this._cformSnap).projects.map(p => ({ wiki_domain: p.wiki_domain, admins: p.admins })); }
       this.busy = true;
       const url = this.cform.editing ? `/api/central/${this.cform.slug}/config` : '/api/central';
-      const r = await this.api(url, { method: 'POST', json: body });
-      this.busy = false;
+      this.saving = true;
+      const r = this.cform.editing ? await this.api(url, { method: 'POST', json: body }) : await this.createOnce('centrals', url, body);
+      this.busy = this.saving = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       this.notify(this.t('centralSaved'), 'success');
       this.loadContests();
@@ -3784,12 +3785,13 @@ createApp({
     confirmDelete(kind) {
       this.ask(this.t('deleteConfirmTitle'), this.t('deleteConfirmMsg'), async () => {
         const url = kind === 'central' ? `/api/central/${this.central.central.slug}/delete` : `/api/contests/${this.active.contest.id}/delete`;
+        const seq = NAV_SEQ;
         this.busy = true;
         const r = await this.api(url, { method: 'POST' });
         this.busy = false;
         if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
         this.notify(this.t('deleted'), 'success');
-        this.goHome();
+        if (seq === NAV_SEQ) this.goHome(); else this.loadContests();      // the user may have opened something else (a form) meanwhile
       }, true);
     },
     /* text in a wiki table: markup characters in a name stay plain text */
@@ -3818,7 +3820,7 @@ createApp({
     async approveCentral(decision) {
       const slug = this.central.central.slug;
       const r = await this.api(`/api/central/${slug}/approve`, { method: 'POST', json: { decision } });
-      if (r.ok) { this.notify(decision === 'approved' ? this.t('contestApproved') : this.t('contestRejected'), 'success'); if (this.central && this.central.central.slug === slug) await this.openCentral(slug, false); this.loadContests(); }
+      if (r.ok) { this.notify(decision === 'approved' ? this.t('contestApproved') : this.t('contestRejected'), 'success'); if (this.central && this.central.central.slug === slug) { if (this.view === 'central_form') await this.refreshCentralForm(); else if (this.view === 'central') await this.openCentral(slug, false); } this.loadContests(); }
       else this.notify(this.errText(r.data), 'error');
     },
 
@@ -4034,11 +4036,28 @@ createApp({
       this.cfgPreview.open = false;
       if (this.view === 'create') this.submitNewContest(); else this.submitUpdateConfig();
     },
+    /* Creates a contest. When the answer was lost, it may exist all the same: it is looked for before anything is sent
+       again, so a second Save does not make a second one. */
+    async createOnce(list, url, body) {
+      const title = String(body.title || '').trim(), key = list + ':' + title;
+      const mine = () => this[list].filter(x => x.title === title && (!x.created_by || x.created_by === this.currentUser)).map(x => x.slug);
+      const again = this._lost && this._lost.key === key, before = again ? this._lost.before : mine();
+      const send = () => this.api(url, { method: 'POST', json: body });
+      let r = again ? null : await send();
+      if (r && r.status !== 0) return r;
+      this._lost = { key, before };
+      await this.loadContests();
+      if (this.contestsError) return { ok: false, status: 0, data: { error: this.t('networkError') } };
+      this._lost = null;
+      const slug = mine().find(x => !before.includes(x));
+      if (slug) return { ok: true, status: 200, data: { slug, contest_id: this[list].find(x => x.slug === slug).id } };
+      return r || send();
+    },
     async submitNewContest() {
       if (!this.form.title) { this.notify(this.t('err_title_required'), 'error'); return; }
-      this.busy = true;
-      const r = await this.api('/api/contests', { method: 'POST', json: this.formPayload() });
-      this.busy = false;
+      this.busy = this.saving = true;
+      const r = await this.createOnce('contests', '/api/contests', this.formPayload());
+      this.busy = this.saving = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       const wanted = this.bookAdd.pending.length;
       const added = await this.addPendingBooks(r.data.contest_id);
@@ -4182,10 +4201,10 @@ createApp({
       this.view = 'edit_config';
     },
     async submitUpdateConfig() {
-      this.busy = true;
+      this.busy = this.saving = true;       // (what would be typed until the answer comes would not be part of it)
       const cid = this.active.contest.id;
       const r = await this.api(`/api/contests/${cid}/config`, { method: 'POST', json: this.formPayload() });
-      this.busy = false;
+      this.busy = this.saving = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       if (this.view !== 'edit_config' || !this.onContest(cid)) return;         // the user has gone elsewhere
       this.formBase = JSON.parse(JSON.stringify(this.form));                   // saved
@@ -4207,9 +4226,9 @@ createApp({
       const body = Object.fromEntries(Object.entries(this.bookEdit).filter(([k, v]) => v !== was[k]));      // only what was edited here
       if (!this.active.contest.allow_custom_points) delete body.points;       // shown but not in force: the book keeps its own for later
       else if ('points' in body && !this.pointsOk(body.points)) { this.notify(this.t('err_invalid_points'), 'error'); return; }
-      this.busy = true;
+      this.busy = this.saving = true;
       const r = await this.api(`/api/contests/${this.active.contest.id}/books/${b.id}/update`, { method: 'POST', json: body });
-      this.busy = false;
+      this.busy = this.saving = false;
       if (r.ok) { if (this.bookOpen === b.id) this.bookOpen = this.bookEdit = null; await this.refreshContest(); if (this.active) this.backToConfig(this.active.contest.id); this.notify(this.t('bookUpdated'), 'success'); }
       else this.notify(this.errText(r.data), 'error');
     },
@@ -4303,7 +4322,7 @@ createApp({
       this.busy = false;
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
       this.notify(this.t('trashRestored'), 'success');
-      this.loadContests(); await this.openTrash();
+      this.loadContests(); if (this.view === 'trash') await this.openTrash();
     },
     purgeTrash(it) {
       this.ask(this.t('trashDeleteNow'), this.t('trashDeleteNowMsg').replace('{t}', () => it.title), async () => {
@@ -4311,7 +4330,7 @@ createApp({
         const r = await this.api('/api/admin/trash/purge', { method: 'POST', json: this.trashBody(it) });
         this.busy = false;
         if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
-        this.notify(this.t('trashPurged'), 'success'); await this.openTrash();
+        this.notify(this.t('trashPurged'), 'success'); if (this.view === 'trash') await this.openTrash();
       }, true);
     },
     emptyTrash() {
@@ -4320,7 +4339,7 @@ createApp({
         const r = await this.api('/api/admin/trash/purge', { method: 'POST', json: { all: true } });
         this.busy = false;
         if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
-        this.notify(this.t('trashPurged'), 'success'); await this.openTrash();
+        this.notify(this.t('trashPurged'), 'success'); if (this.view === 'trash') await this.openTrash();
       }, true);
     },
     async openToolAdmins() {

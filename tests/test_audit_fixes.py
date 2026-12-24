@@ -38,10 +38,10 @@ class NameMatching(Base):
 
 
 class NeedsFixSurvivesReread(Base):
-    def _live(self, rev):
+    def _live(self, rev, when=-timedelta(days=1)):
         def f(domain, base, start, end, known_revs=None, deadline=None):
             return {1: {"page_number": 1, "page_title": f"Page:{base}/1", "level": 3, "eligible": True,
-                        "proofreader": "Alice", "validator": None, "rev_id": rev, "proofread_time": utcnow() - timedelta(days=1),
+                        "proofreader": "Alice", "validator": None, "rev_id": rev, "proofread_time": utcnow() + when,
                         "rev_latest": rev}}, True
         return f
 
@@ -59,7 +59,7 @@ class NeedsFixSurvivesReread(Base):
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         with A.app.app_context():
             self.assertEqual(db.session.get(ContestPage, pid).review_status, "needs_fix")
-        A.fetch_live_book_pages_from_wiki = self._live(12)     # the proofreader fixed it: a new revision
+        A.fetch_live_book_pages_from_wiki = self._live(12, timedelta(minutes=5))     # the proofreader fixed it: a new revision
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         with A.app.app_context():
             self.assertEqual(db.session.get(ContestPage, pid).review_status, "pending_review")

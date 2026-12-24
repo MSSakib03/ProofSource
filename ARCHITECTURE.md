@@ -205,7 +205,7 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 - **enroll:** only pages of enrolled participants (`enrollments`) do; `POST /enroll` also lists the participant's pages that were already waiting.
 - **manual:** pages wait as `eligible`; the proofreader lists them with `POST /submit` (only their own pages; open until 24 h after the end).
 - Changing the mode re-applies it to waiting pages (`apply_submission_mode`). A central contest can force the mode on all projects.
-- A listed page that stops qualifying becomes `reverted` (`_drop_page`): points 0, removed from review queues and locks, `page_reverted` audit entry by `ProofSource (sync)`. If it is proofread again it returns to `pending_review` (`page_restored`). Unsubmitted `eligible` pages that stop qualifying are simply reset. A `rejected` page that is set back on the wiki stays rejected.
+- A listed page that stops qualifying becomes `reverted` (`_drop_page`): points 0, removed from review queues and locks, `page_reverted` audit entry by `ProofSource (sync)`. If it is proofread again it returns to `pending_review` (`page_restored`). Unsubmitted `eligible` pages that stop qualifying are simply reset. A `rejected` page that is set back on the wiki stays rejected. A reviewed page (accepted, rejected, needs fix) whose proofread revision is newer than the review goes back to `pending_review`, whether or not a sync saw the page set back in between. Accepting a page that is below Proofread on the wiki by now is refused (`not_proofread`); it is never raised in the reviewer's name.
 
 ### 5.3 Points & leaderboard
 - Book points = custom points (if allowed) else the contest default.

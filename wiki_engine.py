@@ -1296,6 +1296,11 @@ def edit_wikisource_live(
         if expect_level is not None and curr_parsed["level"] != expect_level:
             return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
                     "error": "The page is no longer at the expected level on the wiki."}
+        if level == 4 and curr_parsed["level"] < 3:
+            # set back since the tool read it: nothing proofread to validate, and marking it Proofread in the
+            # reviewer's name would take the page from its proofreader
+            return {"saved_on_wiki": False, "skipped": True, "not_proofread": True, "current_level": curr_parsed["level"],
+                    "error": "The page is no longer proofread on the wiki."}
         moved_on = bool(base_revid and int(base_revid) != int(current_revid))
         if (fetch_existing_if_empty and not body) or moved_on:
             # someone edited the page after the reviewer opened it: keep what is on the wiki now
@@ -1311,9 +1316,6 @@ def edit_wikisource_live(
                     "error": "You cannot validate a page that you proofread yourself."
                 }
 
-        target_level = level
-        if level == 4 and curr_parsed["level"] < 3 and "pagequality-admin" not in user_rights:
-            target_level = 3
         # Already validated on the wiki: that validation stays with whoever did it. Nothing is saved
         # unless the reviewer changed the text, and then the page keeps its validator's name.
         quality_user = actual_username
@@ -1327,7 +1329,7 @@ def edit_wikisource_live(
         if not csrf_token or csrf_token == "+\\":
             return {"saved_on_wiki": False, "error": "Could not obtain MediaWiki edit token. Please log in again."}
 
-        full_wikitext = build_proofread_wikitext(target_level, quality_user, header, body, footer)
+        full_wikitext = build_proofread_wikitext(level, quality_user, header, body, footer)
 
         post = {
             "action": "edit",
@@ -1344,8 +1346,8 @@ def edit_wikisource_live(
 
         if r4.get("edit", {}).get("result") == "Success":
             return {"saved_on_wiki": True, "revid": r4["edit"].get("newrevid"), "user": quality_user, "replaced": current_revid,
-                    "level": target_level, "wiki_text_changed": text_changed,
-                    "raised": curr_parsed["level"] != target_level}      # False: only the text was changed
+                    "level": level, "wiki_text_changed": text_changed,
+                    "raised": curr_parsed["level"] != level}      # False: only the text was changed
         err_info = r4.get("error", {}).get("info") or str(r4.get("error") or r4)
         return {"saved_on_wiki": False, "error": err_info}
     except Exception:
