@@ -2776,6 +2776,8 @@ def api_update_contest_config(cid):
         return err("admin_only", 403)
     data = dict(json_body())
     locked = set(locked_fields(c))
+    if c.closed_at and as_bool(data.get("seen_open"), False) and locked & set(data):
+        return err("contest_closed", 409)       # closed by somebody else while this form was open: say so, change nothing
     for f in locked:
         data.pop(f, None)
     raw_books = _text_value(data.get("books"))      # refused before anything is stored

@@ -529,6 +529,19 @@ class CentralTests(Base):
         self.assertIn(r.json["error_code"], ("project_locked", "project_has_data"))
 
 
+class ClosedMeanwhileTests(Base):
+    def test_points_saved_on_a_contest_closed_meanwhile_are_refused(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)}, proofread_points=3)
+        self.assertTrue(self.c.post(f"/api/contests/{cid}/close", json={"closed": True}).json["success"])
+        url = f"/api/contests/{cid}/config"
+        r = self.c.post(url, json={"proofread_points": 9, "description": "x", "seen_open": True})
+        self.assertEqual((r.status_code, r.json["error_code"]), (409, "contest_closed"))
+        self.assertTrue(self.c.post(url, json={"description": "x", "seen_open": True}).json["success"])
+        with A.app.app_context():
+            c = db.session.get(Contest, cid)
+            self.assertEqual((c.proofread_points, c.description), (3, "x"))
+
+
 class AssignmentTests(Base):
     def test_shares_stay_equal_when_a_reviewer_also_proofreads(self):
         entries = {n: ("J1" if n > 20 else "P1", 3, n) for n in range(1, 41)}       # J1's own pages come last in the book

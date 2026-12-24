@@ -4240,9 +4240,13 @@ createApp({
     async updateConfig() {
       this.busy = true;
       const cid = this.active.contest.id;
-      const r = await this.api(`/api/contests/${cid}/config`, { method: 'POST', json: this.formPayload() });
+      const r = await this.api(`/api/contests/${cid}/config`, { method: 'POST', json: { ...this.formPayload(), seen_open: !this.active.contest.closed } });
       this.busy = false;
-      if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }
+      if (!r.ok) {
+        this.notify(this.errText(r.data), 'error');
+        if (r.data.error_code === 'contest_closed' && this.view === 'edit_config' && this.onContest(cid)) { await this.refreshContest(); this.backToConfig(cid); }       // the form shows it as closed now
+        return;
+      }
       if (this.view !== 'edit_config' || !this.onContest(cid)) return;         // the user has gone elsewhere
       this.formBase = JSON.parse(JSON.stringify(this.form));                   // saved
       if (this.bookAdd.pending.length) { await this.addPendingBooks(); this.cfgTab = 'books'; return; }   // books waiting in the list are added too
