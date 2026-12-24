@@ -3306,8 +3306,8 @@ createApp({
         try { data = await res.json(); } catch (e) { data = {}; }
         if (data && typeof data.csrf_token === 'string' && data.csrf_token) this.csrfToken = data.csrf_token;
         // logged out meanwhile (session expired, another tab): show the page as it is for a visitor
-        if ((res.status === 401 || res.status === 403) && this.loggedIn && data.error_code !== 'csrf_failed') {
-          await this.loadSession();
+        if ((res.status === 401 || res.status === 403) && data.error_code !== 'csrf_failed' && (this.loggedIn || init.method !== 'GET')) {
+          if (this.loggedIn) await this.loadSession();
           if (!this.loggedIn) data = { success: false, error_code: 'login_required' };      // that is the reason, not a missing right
         }
         if (res.status === 403 && data && data.error_code === 'csrf_failed' && !opts._retried && init.method !== 'GET') {
@@ -4658,7 +4658,7 @@ createApp({
       if (this.askedTooEarly(r, seq)) return this.loadNextJuryPage(afterPage, afterBook);
       this._juryShown = seq;
       this.juryLoading = false; this.juryFailed = !r.ok;
-      if (r.status === 403 || r.data.error_code === 'review_disabled') { this.notify(this.errText(r.data), 'error'); this.juryPage = null; return; }
+      if (r.status === 403 || r.data.error_code === 'review_disabled') { this.notify(this.loggedIn ? this.errText(r.data) : this.t('err_login_required'), 'error'); this.keepDraft(); this.juryPage = null; return; }
       if (!r.ok) { this.notify(this.errText(r.data), 'error'); return; }   // keep the current page, do not show an empty queue
       this.setJuryData(r.data);
       this.prefetchNext();
