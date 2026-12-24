@@ -769,7 +769,7 @@
                  role="button" tabindex="0" :aria-expanded="descOpen" :class="descOpen ? '' : 'line-clamp-2'"
                  class="text-sm sm:text-[0.9375rem] text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl cursor-pointer">{{ active.contest.description }}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full" :class="soloSync && syncMode !== 'below' ? 'max-md:hidden' : ''">
+            <div class="flex flex-wrap items-center gap-1.5 max-md:gap-y-0 shrink-0 max-md:w-full md:max-lg:max-w-[50%] md:justify-end" :class="soloSync && syncMode !== 'below' ? 'max-md:hidden' : ''">
               <template v-if="active.contest.submission_mode === 'enroll'">
                 <span v-if="active.contest.is_enrolled" class="ps-btn ps-btn-static-success max-md:order-first max-md:flex-1" :title="t('enrolledHint')">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>{{ t('enrolled') }}

@@ -243,6 +243,21 @@ class CentralPolicyTests(Base):
 
 
 class ProofreadAnyPageTests(Base):
+    def test_pages_without_text_are_not_offered(self):
+        cid = self.make_contest(entries={})
+        with A.app.app_context():
+            Contest.query.filter_by(id=cid).one().books[0].total_pages = 3
+            db.session.commit()
+        orig = A.fetch_all_existing_page_levels
+        try:
+            A.fetch_all_existing_page_levels = lambda d, b: {1: 3, 2: 0, 3: 4}
+            r = self.c.post(f"/api/contests/{cid}/reserve-page", json={})
+            self.assertEqual((r.status_code, r.json["error_code"]), (404, "no_unproofread_pages"))
+            A.fetch_all_existing_page_levels = lambda d, b: {1: 3, 2: 0, 3: 2}
+            self.assertTrue(self.c.post(f"/api/contests/{cid}/reserve-page", json={}).json["page_title"].endswith("/3"))
+        finally:
+            A.fetch_all_existing_page_levels = orig
+
     def test_random_page_keeps_away_from_submitted_pages(self):
         cid = self.make_contest(entries={50: ("Alice", 3, 1)})
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})

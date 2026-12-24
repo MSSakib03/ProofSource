@@ -553,8 +553,10 @@ def _validated_by_tool(c: Contest, lp: dict) -> bool:
         return False
     if summary.startswith(as_saved(f"{ACCEPT_SUMMARY}{c.title})")):
         return True
-    earlier = db.session.query(AuditLog.old_value).filter_by(contest_id=c.id, action="config_change", target="title")
-    return any(summary.startswith(as_saved(f"{ACCEPT_SUMMARY}{t})")) for (t,) in earlier if t)
+    if "_earlier_titles" not in c.__dict__:     # asked once per sync, not once per page
+        c._earlier_titles = [as_saved(f"{ACCEPT_SUMMARY}{t})") for (t,) in db.session.query(AuditLog.old_value).filter_by(
+            contest_id=c.id, action="config_change", target="title") if t]
+    return summary.startswith(tuple(c._earlier_titles))
 
 
 def _set_validator(p_obj, name, in_tool: bool = False):
@@ -3097,8 +3099,8 @@ def _pick_spaced_page(book, wiki_domain, now, rng):
     taken |= {n for n, _ in locked}   # others' reservations, and your own earlier ones: each press gives a new page
     taken |= {n for n, lvl in live_levels.items() if lvl >= 3}
 
-    available = [n for n in range(1, max_p + 1)
-                 if live_levels.get(n, 1) < 3 and n not in excluded_set and n not in taken]
+    available = [n for n in range(1, max_p + 1)         # (0 = "Without text": a blank page or a cover, nothing to proofread)
+                 if live_levels.get(n, 1) in (1, 2) and n not in excluded_set and n not in taken]
     if not available:
         return None, titles
     if not taken:
