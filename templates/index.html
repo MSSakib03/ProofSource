@@ -198,7 +198,7 @@
          </div>
          <div id="ps-hero-body" v-show="!heroCollapsed" class="grid md:grid-cols-[1fr_auto] gap-x-10 gap-y-4 md:items-center">
           <div class="space-y-3 min-w-0">
-            <h1 class="ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.15] max-w-[34rem] text-balance text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
+            <h1 class="break-words ps-serif text-[1.9rem] sm:text-[2.2rem] leading-[1.15] max-w-[34rem] text-balance text-slate-900 dark:text-slate-50">{{ t('heroTitle') }}</h1>
             <p class="text-[0.9375rem] leading-relaxed text-slate-600 dark:text-slate-400 max-w-[42rem] text-balance">{{ t('heroSubtitle') }}</p>
             <div class="flex flex-wrap gap-2 pt-1" :class="loggedIn ? 'max-md:hidden' : ''">
                 <button v-if="loggedIn" @click="guardLeave(openCreateContest)" class="ps-btn ps-btn-primary max-md:hidden">
@@ -1204,7 +1204,7 @@
             <button @click="generateResultsWikiTables" class="ps-btn ps-btn-primary no-underline transition max-w-full !whitespace-normal">
               {{ t('exportWikiTable') }}
             </button>
-            <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline">
+            <a :href="'/api/contests/' + active.contest.id + '/export-csv'" download class="ps-btn no-underline max-w-full !whitespace-normal">
               {{ t('downloadCsv') }}
             </a>
             <button v-if="active.contest.is_admin && !active.contest.closed && active.stats.rejected_hold_count > 0" :disabled="busy" @click="triggerBatchRevert"
@@ -1800,7 +1800,7 @@
               </div>
             </div>
 
-            <div v-if="juryPaneTab === 'preview'" class="p-4 sm:p-5 flex-1 overflow-y-auto overflow-x-hidden max-h-[460px] sm:max-h-[520px] bg-[#fcfaf5] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+            <div v-if="juryPaneTab === 'preview'" :key="'p' + juryPage.id" class="p-4 sm:p-5 flex-1 overflow-y-auto overflow-x-hidden max-h-[460px] sm:max-h-[520px] bg-[#fcfaf5] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
               <div v-if="juryPage.preview === 'failed'" class="text-xs text-slate-500 py-12 text-center space-y-3" role="alert"><p>{{ t('previewFailed') }}</p><button type="button" @click="refreshPreviewHtml" class="ps-btn ps-btn-sm">{{ t('retry') }}</button></div>
               <div v-else-if="juryPage.rendered_html" v-html="safeHtml(juryPage.rendered_html, active.contest.wiki_domain)" class="ws-rendered-preview"></div>
               <div v-else class="text-xs text-slate-500 py-12 text-center">{{ juryPage.preview === 'empty' ? '—' : t('loadingPreview') }}</div>
@@ -1824,7 +1824,7 @@
               </div>
             </div>
 
-            <div v-else class="p-3.5 sm:p-4 space-y-4 flex-1 text-xs overflow-y-auto max-h-[460px] sm:max-h-[520px]">
+            <div v-else :key="'d' + juryPage.id" class="p-3.5 sm:p-4 space-y-4 flex-1 text-xs overflow-y-auto max-h-[460px] sm:max-h-[520px]">
               <div class="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 leading-relaxed whitespace-pre-wrap break-words">
                 <div class="font-semibold text-slate-600 dark:text-slate-400 mb-2 border-b border-slate-200 dark:border-slate-800 pb-1">
                   {{ t('firstVsLatestDiff') }}
@@ -1860,7 +1860,8 @@
               </div>
             </div>
 
-            <div class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start max-h-[460px] sm:max-h-[520px]">
+            <!-- (keyed: a new page starts at its top, and never shows the previous page's scan while its own loads) -->
+            <div :key="juryPage.id" class="p-3 sm:p-4 bg-slate-100 dark:bg-slate-950 flex-1 overflow-auto flex items-start max-h-[460px] sm:max-h-[520px]">
               <img v-if="juryPage.image_url" :src="juryPage.image_url" :alt="juryPage.page_title"   :style="{ width: zoom + '%' }" class="mx-auto shrink-0 border border-slate-300 dark:border-slate-800 shadow-sm max-w-none" />
               <div v-else class="mx-auto py-24 text-xs text-slate-600 dark:text-slate-400">{{ t('noScanAvailable') }}</div>
             </div>
@@ -1876,7 +1877,7 @@
             </button>
           </div>
 
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div class="flex items-center gap-2 flex-1 min-w-0">
               <input v-model="juryNote" type="text" :placeholder="t('feedbackNotePlaceholder')"
                      class="ps-input flex-1 min-w-0" />
@@ -1889,15 +1890,15 @@
 
             <div class="grid grid-cols-3 sm:flex items-stretch gap-2 shrink-0">
               <button @click="submitJuryDecision('rejected')" :disabled="busy" title="Alt+R"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger sm:!whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger xl:!whitespace-nowrap">
                 {{ t('reject') }} <span class="hidden md:inline">(Alt+R)</span>
               </button>
               <button @click="submitJuryDecision('needs_fix')" :disabled="busy" title="Alt+F"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-warn sm:!whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-warn xl:!whitespace-nowrap">
                 {{ t('needsFix') }} <span class="hidden md:inline">(Alt+F)</span>
               </button>
               <button @click="submitJuryDecision('accepted')" :disabled="busy" title="Alt+A"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-success sm:!whitespace-nowrap">
+                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-success xl:!whitespace-nowrap">
                 {{ active.contest.jury_mode === 'in_app_validate' ? t('validateAndSaveNext') : t('acceptAndNext') }} <span class="hidden md:inline">(Alt+A)</span>
               </button>
             </div>
