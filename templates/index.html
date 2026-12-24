@@ -1814,7 +1814,7 @@
                     <polyline points="16 18 22 12 16 6"></polyline>
                     <polyline points="8 6 2 12 8 18"></polyline>
                   </svg>
-                  <span>{{ t('editor') }}</span>
+                  <span>{{ active.contest.jury_mode === 'in_app_validate' ? t('editor') : t('wikitextView') }}</span>
                 </button>
                 <button @click="setJuryPaneTab('diff')" :aria-pressed="juryPaneTab === 'diff'"
                         :class="{ 'is-active': juryPaneTab === 'diff' }" class="ps-pane-tab">
@@ -1836,19 +1836,22 @@
             </div>
 
             <div v-else-if="juryPaneTab === 'edit'" class="p-3.5 sm:p-4 space-y-3 flex-1">
+              <!-- accept / reject contests: the text is for reading; changes are made on the wiki -->
+              <a v-if="active.contest.jury_mode !== 'in_app_validate'" :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(juryPage.page_title) + '&action=edit'"
+                 target="_blank" rel="noopener" class="inline-block text-xs font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('openOnWiki') }} ↗</a>
               <div>
                 <label class="ps-label !text-xs">{{ t('header') }}</label>
-                <input v-model="juryPage.header" :readonly="active.contest.jury_mode !== 'in_app_validate'" type="text"
+                <input v-model="juryPage.header" :readonly="active.contest.jury_mode !== 'in_app_validate'" :class="active.contest.jury_mode !== 'in_app_validate' ? '!bg-slate-100 dark:!bg-slate-800/60 !text-slate-600 dark:!text-slate-400 cursor-default focus:!ring-0 focus:!border-slate-300' : ''" type="text"
                        class="ps-input ps-input-sm font-mono" />
               </div>
               <div>
                 <label class="ps-label !text-xs">{{ t('body') }}</label>
-                <textarea v-model="juryPage.body" :readonly="active.contest.jury_mode !== 'in_app_validate'" rows="13"
+                <textarea v-model="juryPage.body" :readonly="active.contest.jury_mode !== 'in_app_validate'" :class="active.contest.jury_mode !== 'in_app_validate' ? '!bg-slate-100 dark:!bg-slate-800/60 !text-slate-600 dark:!text-slate-400 cursor-default focus:!ring-0 focus:!border-slate-300' : ''" rows="13"
                           class="ps-input leading-relaxed"></textarea>
               </div>
               <div>
                 <label class="ps-label !text-xs">{{ t('footer') }}</label>
-                <input v-model="juryPage.footer" :readonly="active.contest.jury_mode !== 'in_app_validate'" type="text"
+                <input v-model="juryPage.footer" :readonly="active.contest.jury_mode !== 'in_app_validate'" :class="active.contest.jury_mode !== 'in_app_validate' ? '!bg-slate-100 dark:!bg-slate-800/60 !text-slate-600 dark:!text-slate-400 cursor-default focus:!ring-0 focus:!border-slate-300' : ''" type="text"
                        class="ps-input ps-input-sm font-mono" />
               </div>
             </div>

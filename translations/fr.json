@@ -207,6 +207,7 @@
  "wikiDiff": "Diff wiki",
  "skipNext": "Page suivante",
  "editor": "Éditeur de wikicode",
+ "wikitextView": "Wikicode",
  "renderedView": "Aperçu rendu",
  "revisionComparison": "Diff (1re / dernière)",
  "firstVsLatestDiff": "Comparaison en ligne (première révision et dernière révision)",
