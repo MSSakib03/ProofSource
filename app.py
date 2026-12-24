@@ -534,6 +534,13 @@ def _in_tool_validation():
                     func.lower(ContestPage.validator) == func.lower(ContestPage.reviewed_by)))
 
 
+def _settle_validation(p_obj):
+    """Rows (and backups) from before `validated_in_tool` existed tell it by the reviewer's name alone:
+    written down before that name changes, or somebody else's review would turn it into its opposite."""
+    if p_obj.validator and p_obj.validated_in_tool is None:
+        p_obj.validated_in_tool = same_user(p_obj.validator, p_obj.reviewed_by)
+
+
 def _set_validator(p_obj, name, in_tool: bool = False):
     """Who validated the page (None = nobody). A validator that stays the same keeps how it was recorded, and so
     does one who comes back (the dates moved away and back, a page excluded for a while): a reviewer's work in
@@ -752,6 +759,7 @@ def _clear_revert(p_obj):
 
 def _list_page(p_obj, points: int):
     """Puts a page into the contest (review queue). Used by sync, enrolment and manual submit."""
+    _settle_validation(p_obj)
     p_obj.review_status = 'pending_review'
     p_obj.base_points = points
     p_obj.bonus_points = 0
@@ -1076,6 +1084,7 @@ def _apply_dispute(contest: Contest, book: IndexBook, p_obj, lp: dict, book_pts:
         log_action(contest.id, "credit_held", p_obj.page_title, old=p_obj.review_status, new=HELD,
                    details={"first": (d.get("first") or {}).get("user"), "second": d["second"].get("user")},
                    username=SYNC_ACTOR)
+        _settle_validation(p_obj)
         p_obj.review_status = HELD
         p_obj.reviewed_by = p_obj.reviewed_at = p_obj.jury_note = None
         p_obj.bonus_points = 0
@@ -3794,6 +3803,7 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
         page.wiki_level = wiki_result["current_level"]          # it was set back on the wiki already
     old_status = page.review_status
     page.review_status = decision
+    _settle_validation(page)
     page.reviewed_by = reviewer
     page.reviewed_at = utcnow()
     page.jury_note = (note or "")[:500]

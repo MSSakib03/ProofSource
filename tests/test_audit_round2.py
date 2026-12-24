@@ -108,6 +108,24 @@ class PointsTests(Round2):
                 A.edit_wikisource_live = real
             self.assertEqual(self.cols(pid, "validator", "validated_in_tool"), (first, in_tool))
 
+    def test_old_rows_keep_how_the_page_was_validated(self):
+        for first, before, in_tool in (("Rev", "Rev", True), ("Rev2", None, False)):       # (validator, reviewer so far)
+            cid = self.make_contest(entries={1: ("Alice", 3, 1)}, validate_points=1, juries="Rev, Rev2")
+            pid = self.pid(cid)
+            for decision in ("accepted", "needs_fix", "pending_review"):
+                with A.app.app_context():
+                    p = db.session.get(ContestPage, pid)
+                    p.validator, p.reviewed_by, p.wiki_level, p.validated_in_tool = first, before, 4, None
+                    p.review_status = "accepted" if before else "pending_review"
+                    db.session.commit()
+                self.login("Rev2")
+                self.c.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": decision})
+                if before or decision != "pending_review":
+                    self.assertEqual(self.cols(pid, "validator", "validated_in_tool"), (first, in_tool), decision)
+        p = ContestPage(wiki_level=4, validator="Rev", reviewed_by="Rev")
+        A._list_page(p, 3)
+        self.assertTrue(p.validated_in_tool)
+
     def test_validations_of_people_who_did_not_enrol(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1)}, submission_mode="enroll", validate_points=2)
         self.set_pages(validator="Val", wiki_level=4, validated_in_tool=False)
