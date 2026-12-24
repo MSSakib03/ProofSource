@@ -11,6 +11,7 @@ import bisect
 import random
 import secrets
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from urllib.parse import urlencode, quote, urlsplit
@@ -545,7 +546,15 @@ def _settle_validation(p_obj):
 def _validated_by_tool(c: Contest, lp: dict) -> bool:
     """The page was validated by accepting it in this contest: its edit summary says so. (Rows of earlier versions
     remember only the last reviewer, not who made the first validation.)"""
-    return " ".join((lp.get("validation_summary") or "").split()).startswith(" ".join(f"{ACCEPT_SUMMARY}{c.title})".split()))
+    def as_saved(x):            # the wiki stores some letters (য় of Bangla, क़ of Hindi) and spaces its own way
+        return " ".join(unicodedata.normalize("NFC", x or "").split())
+    summary = as_saved(lp.get("validation_summary"))
+    if not summary.startswith(ACCEPT_SUMMARY.strip()):
+        return False
+    if summary.startswith(as_saved(f"{ACCEPT_SUMMARY}{c.title})")):
+        return True
+    earlier = db.session.query(AuditLog.old_value).filter_by(contest_id=c.id, action="config_change", target="title")
+    return any(summary.startswith(as_saved(f"{ACCEPT_SUMMARY}{t})")) for (t,) in earlier if t)
 
 
 def _set_validator(p_obj, name, in_tool: bool = False):

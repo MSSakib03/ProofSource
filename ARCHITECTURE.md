@@ -179,6 +179,7 @@ Uses the page's **full revision history** (oldest → newest, paged up to 500 re
 8. A revision without a `<pagequality>` tag keeps the previous level (wscontest skips such revisions too).
 
 9. **A page the tool itself raised is no claim**: older versions raised a page below Proofread when a reviewer accepted it (after a rejection had set it back). Such a revision (its edit summary starts with `ACCEPT_SUMMARY`) leaves the last claim as it is. The same summary, with this contest's title, tells the sync that the first validation was made in the tool (`validation_summary`, §5.3).
+10. A page whose credited proofreader's user name is hidden on the wiki earns nobody anything (`hidden_user`), decided and accepted pages included.
 
 ### 5.2 Sync (`sync_book_with_wikisource`, `sync_contest_books`)
 - Lists pages with `generator=allpages` in the Page namespace (prefix `Book/`).

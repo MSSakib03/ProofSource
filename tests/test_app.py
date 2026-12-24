@@ -399,12 +399,21 @@ class CountingRuleTests(unittest.TestCase):
         r = self.a([rev("Ann", 3, "x", 12, 2), {**rev("Rev", 4, "x", 13, 3), "comment": "Validated via ProofSource (My  contest)"}])
         c = Contest(title="My contest")
         self.assertEqual((r["validator"], A._validated_by_tool(c, r)), ("Rev", True))
-        self.assertFalse(A._validated_by_tool(Contest(title="Another"), r))       # there it is their own work on the wiki
         p = ContestPage(wiki_level=4, validator="Rev2", reviewed_by="Rev2")       # a row of an earlier version
         A._set_validator(p, r["validator"], in_tool=A._validated_by_tool(c, r))
         self.assertTrue(p.validated_in_tool)
-        r = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 4, "x", 13, 3)])
-        self.assertFalse(A._validated_by_tool(c, r))
+        plain = self.a([rev("Ann", 3, "x", 12, 2), rev("Rev", 4, "x", 13, 3)])
+        self.assertFalse(A._validated_by_tool(c, plain))
+        # the wiki stores some letters its own way (U+09DF comes back as U+09AF U+09BC)
+        self.assertTrue(A._validated_by_tool(Contest(title="দ্বিতী\u09df"), {"validation_summary": "Validated via ProofSource (দ্বিতী\u09af\u09bc)"}))
+        with A.app.app_context():
+            db.create_all()
+            db.session.add(A.AuditLog(contest_id=987654, username="Admin", action="config_change", target="title",
+                                      old_value="My contest", new_value="Our contest"))
+            db.session.flush()
+            self.assertTrue(A._validated_by_tool(Contest(id=987654, title="Our contest"), r))     # its title was edited since
+            self.assertFalse(A._validated_by_tool(Contest(id=987655, title="Another"), r))        # there it is their own work on the wiki
+            db.session.rollback()
 
     def a(self, revs):
         return wiki_engine.analyze_page_history(revs, self.S, self.E)
