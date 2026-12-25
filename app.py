@@ -6,6 +6,7 @@ import io
 import json
 import base64
 import hashlib
+import html
 import logging
 import bisect
 import random
@@ -728,7 +729,8 @@ NO_CREDIT = "no_credit"             # revert reason: the admins decided that nob
 # differently: on its next sync every open contest then checks all its pages again (pages that did
 # not change on the wiki are otherwise never looked at again and would keep the old decision).
 #   1: re-proofread pages go to the last proofreader; self-reopened pages are held for a decision
-RULES_VERSION = 2
+#   3: a page set back after the end and marked Proofread again without new text stays with its proofreader
+RULES_VERSION = 3
 SUBMISSION_MODES = ('auto', 'enroll', 'manual')
 SYNC_ACTOR = "ProofSource (sync)"
 SYNC_LOCK_SECONDS = 600              # a sync that died keeps its lock no longer than this
@@ -794,8 +796,9 @@ def _list_page(p_obj, points: int):
 
 OUTSIDE_WINDOW = "outside_window"   # revert reason: proofread only after the (moved) end of the contest
 # A page put aside for these reasons returns with the review decision (and bonus) it had, when the same
-# proofread revision counts again: the dates moved back, or the page was missing from the wiki for a while.
-KEEPS_DECISION = (OUTSIDE_WINDOW, "ineligible")
+# proofread revision counts again: the dates moved back, the page was missing from the wiki for a while,
+# or an exclusion (of the user, or of the page in its book) was taken back.
+KEEPS_DECISION = (OUTSIDE_WINDOW, "ineligible", "excluded")
 
 
 def _drop_page(contest: Contest, p_obj, reason: str, level=None):
@@ -824,7 +827,10 @@ def _drop_page(contest: Contest, p_obj, reason: str, level=None):
         if level is not None:
             p_obj.wiki_level = level
         # ("nobody earns it" can be decided anew only while the page itself could earn: not outside the dates)
-        if reason in ('excluded', NO_CREDIT) or p_obj.revert_reason == NO_CREDIT:
+        # A page set back on the wiki says why it does not count now, once it is Proofread again.
+        if reason in ('excluded', NO_CREDIT) or p_obj.revert_reason in (NO_CREDIT, "not_proofread"):
+            if p_obj.revert_reason == "not_proofread" and reason != "not_proofread" and p_obj.reverted_from in LISTED_STATUSES:
+                p_obj.reverted_from = 'pending_review'      # set back since its review: that decision is not coming back
             p_obj.revert_reason = reason
     elif p_obj.review_status == 'eligible':
         _reset_page(p_obj, level if level is not None else (p_obj.wiki_level or 1))
@@ -1291,11 +1297,14 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                     back = p_obj.reverted_from
                     log_action(contest.id, "page_restored", p_obj.page_title, old="reverted", new=back,
                                details={"proofreader": proofreader_name,
-                                        "reason": "dates_changed" if p_obj.revert_reason == OUTSIDE_WINDOW else "back_on_wiki"},
+                                        "reason": {OUTSIDE_WINDOW: "dates_changed", "excluded": "exclusion_removed"}.get(p_obj.revert_reason, "back_on_wiki")},
                                username=SYNC_ACTOR)
                     if back == 'needs_fix' and lp.get("latest_time") and p_obj.reviewed_at and lp["latest_time"] > p_obj.reviewed_at:
                         back = 'pending_review'         # corrected in the meantime: back to the reviewers
                     p_obj.review_status, p_obj.base_points = back, book_pts
+                    if p_obj.reverted_from == 'pending_review':     # (also a page set back since its review: reviewed afresh)
+                        p_obj.reviewed_by = p_obj.reviewed_at = p_obj.jury_note = None
+                        p_obj.bonus_points = 0
                     _clear_revert(p_obj)
                 elif p_obj.review_status == HELD:
                     # nothing to decide any more (e.g. someone else proofread it since): listed as usual
@@ -1676,6 +1685,16 @@ def compute_jury_statistics(contest: Contest) -> list:
         d = j_map.setdefault(canonical_username(j).lower(), {"username": j, "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0})
         d["reviewed"] += n
         d[st] += n
+    if (contest.review_assignment or 'open') == 'equal':
+        # equal share: how many pages wait with each reviewer, so an admin sees where the queue is stuck
+        for d in j_map.values():
+            d["waiting"] = 0
+        for name, n in (db.session.query(func.lower(ContestPage.assigned_to), func.count(ContestPage.id))
+                        .filter(ContestPage.contest_id == contest.id, ContestPage.review_status == 'pending_review',
+                                ContestPage.assigned_to.isnot(None)).group_by(func.lower(ContestPage.assigned_to)).all()):
+            d = j_map.get(canonical_username(name).lower())
+            if d:
+                d["waiting"] = n
     res = list(j_map.values())
     res.sort(key=lambda x: x["reviewed"], reverse=True)
     return res
@@ -1745,7 +1764,11 @@ def add_security_headers(resp):
 
 @app.errorhandler(404)
 def handle_not_found(e):
-    return err("not_found", 404) if request.path.startswith("/api/") else e
+    if request.path.startswith("/api/"):
+        return err("not_found", 404)
+    if len(request.path) > 1 and request.path.endswith("/") and "//" not in request.path:
+        return redirect(request.path.rstrip("/") or "/")         # ".../contest/bn/x/" is the page ".../contest/bn/x"
+    return _notice("This page does not exist. The address may be mistyped, or the page was removed.", 404)
 
 
 @app.errorhandler(500)
@@ -1753,7 +1776,7 @@ def handle_server_error(e):
     """Unexpected errors: the traceback is in the server log; the API answers with JSON the UI can show."""
     if request.path.startswith("/api/"):
         return err("server_error", 500)
-    return _plain("Something went wrong on the ProofSource server. Please try again; if it keeps "
+    return _notice("Something went wrong on the ProofSource server. Please try again; if it keeps "
                   "happening, tell the tool maintainers (details are in the server log).", 500)
 
 
@@ -1763,7 +1786,7 @@ def _too_large():
 
 @app.errorhandler(413)
 def handle_too_large(e):
-    return _too_large() if request.path.startswith("/api/") else _plain("The upload is too large.", 413)
+    return _too_large() if request.path.startswith("/api/") else _notice("The upload is too large.", 413)
 
 
 @app.errorhandler(ValueError)
@@ -1961,6 +1984,10 @@ def render_spa(init: dict):
     init["i18n_version"] = TRANSLATIONS_VERSION
     # the page loads English plus the visitor's own language (remembered in a cookie); the rest is fetched on demand
     pick = request.cookies.get("ws_lang", "")
+    if pick not in TRANSLATIONS:
+        # a first visit: the browser's own language if the tool speaks it ("bn-BD" -> bn), else English
+        pick = next((p for p in (v.split("-")[0].lower() for v, _q in request.accept_languages) if p in TRANSLATIONS), "en")
+    init["lang_hint"] = pick
     langs = ["en"] + ([pick] if pick in TRANSLATIONS and pick != "en" else [])
     init["session"] = session_info()        # saves the page a request to /api/session
     init["csrf_token"] = init["session"]["csrf_token"]
@@ -2048,9 +2075,15 @@ def contest_user_page(lang, slug, username):
     return render_spa(init)
 
 
-def _plain(msg: str, status: int):
-    """Plain-text error page: nothing from the URL is ever rendered as HTML."""
-    return Response(msg, status=status, mimetype="text/plain")
+def _notice(msg: str, status: int):
+    """A small page for an error outside the app (a failed login, a wrong address): the fixed text given here
+    and a way back to the tool. Nothing from the URL is ever rendered."""
+    page = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">'
+            '<meta name="robots" content="noindex"><title>ProofSource</title></head>'
+            '<body style="font-family:system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.25rem;line-height:1.55">'
+            '<h1 style="font-size:1.25rem">ProofSource</h1><p>%s</p><p><a href="%s">Back to ProofSource</a></p></body></html>')
+    return Response(page % (html.escape(msg), html.escape((request.script_root or "") + "/")), status=status, mimetype="text/html")
 
 
 def _pkce_pair():
@@ -2062,7 +2095,7 @@ def _pkce_pair():
 @app.route("/login")
 def oauth_login():
     if not oauth2_configured():
-        return _plain("OAuth 2.0 client ID / secret not configured on server "
+        return _notice("OAuth 2.0 client ID / secret not configured on server "
                       "(set OAUTH2_CLIENT_ID and OAUTH2_CLIENT_SECRET).", 500)
     state = secrets.token_urlsafe(24)
     session["oauth_state"] = state
@@ -2085,7 +2118,7 @@ def oauth_login():
 def oauth_callback():
     if request.args.get("error"):
         # Never echo the query string back: it is attacker-controlled (reflected XSS).
-        return _plain("Login was cancelled or refused by Wikimedia. Please go back and try again.", 400)
+        return _notice("Login was cancelled or refused by Wikimedia. Please go back and try again.", 400)
     code = request.args.get("code")
     state = request.args.get("state") or ""
     expected = session.pop("oauth_state", None)
@@ -2093,7 +2126,7 @@ def oauth_callback():
     if not code:
         return redirect(url_for("index"))
     if not expected or not secrets.compare_digest(state.encode("utf-8"), str(expected).encode("utf-8")):
-        return _plain("OAuth state mismatch (session expired?). Please go back and click Login again.", 400)
+        return _notice("OAuth state mismatch (session expired?). Please go back and click Login again.", 400)
     try:
         req = {"grant_type": "authorization_code", "code": code, "redirect_uri": OAUTH2_REDIRECT_URI}
         if verifier:
@@ -2102,7 +2135,7 @@ def oauth_callback():
         username = _fetch_username(js["access_token"])
     except Exception:
         log.exception("OAuth callback failed")
-        return _plain("Login failed while talking to Wikimedia. Please go back and try again.", 400)
+        return _notice("Login failed while talking to Wikimedia. Please go back and try again.", 400)
 
     try:
         old = get_login_record()
@@ -2121,7 +2154,7 @@ def oauth_callback():
     except Exception:
         db.session.rollback()
         log.exception("Could not store the login of %s", username)
-        return _plain("Wikimedia confirmed your account, but ProofSource could not save the login. "
+        return _notice("Wikimedia confirmed your account, but ProofSource could not save the login. "
                       "Please try again in a minute; if it keeps happening, tell the tool maintainers "
                       "(details are in the server log).", 500)
     session.clear()            # new session (prevents fixation); a fresh CSRF token is issued lazily
@@ -2561,7 +2594,8 @@ def contest_payload(c: Contest, current_user):
     now = utcnow()
     is_adm = is_contest_admin(c, current_user)
     is_jry = is_reviewer(c, current_user)
-    can_app = can_approve_contest(c, current_user) if c.approval_status in ('pending', 'rejected') and current_user and not c.hub_id else False
+    can_app = can_approve_contest(c, current_user) if c.approval_status in ('pending', 'rejected') and current_user and not c.hub_id \
+        and not c.closed_at else False         # (a closed contest is reopened first)
 
     bstats = book_stats_map(c.id)
     books_data = []
@@ -2638,7 +2672,7 @@ def contest_payload(c: Contest, current_user):
             "jury_gets_points": c.jury_gets_points, "reject_action": c.reject_action,
             "admins": c.admins, "juries": c.juries,
             "juries_list": split_users(c.juries), "admins_list": split_users(c.admins),
-            "excluded_users": c.excluded_users or "",
+            "excluded_users": (c.excluded_users or "") if is_adm else "",       # only the settings form shows it
             "review_enabled": c.is_review_enabled, "bulk_review_enabled": bool(c.bulk_review_enabled),
             "announcement_en": c.announcement_en or "", "announcement_bn": c.announcement_bn or "",
             "link": security.safe_http_url(c.link or ""),
@@ -2659,15 +2693,19 @@ def contest_payload(c: Contest, current_user):
             "last_backup_iso": iso(c.last_backup_at) if is_adm else None,
             "backup_reminder": backup_reminder(c, now) if is_adm else None,
             "needs_sync": stale and c.approval_status == "approved" and not c.closed_at and (is_adm or not sync_admin_only(c)),
-            "can_sync": not c.closed_at and (is_adm or not sync_admin_only(c)),
+            # (before the start there is nothing to read for a visitor; an admin may still check the books)
+            # (Sync answers "not approved" until the contest is approved: no button that can only refuse)
+            "can_sync": c.approval_status == "approved" and not c.closed_at and (is_adm or (not sync_admin_only(c) and now >= c.start_time)),
             "closed": bool(c.closed_at), "closed_iso": iso(c.closed_at), "closed_by": c.closed_by or "",
             "submission_mode": mode,
             "submission_choice": (c.hub.submission_policy or "project") if c.hub else "project",
             "is_enrolled": enrolled_me, "enrolled_count": len(enrolled),
             "my_eligible_count": my_eligible,
             "can_enroll": mode == "enroll" and c.approval_status == "approved" and now <= last_moment(c.end_time) and not c.closed_at,
-            "can_submit": mode == "manual" and c.approval_status == "approved" and now <= last_moment(c.end_time) + SUBMIT_GRACE
+            # (nothing can be submitted before the start; after the end there is a day's grace, shown to the user)
+            "can_submit": mode == "manual" and c.approval_status == "approved" and c.start_time <= now <= last_moment(c.end_time) + SUBMIT_GRACE
                           and not c.closed_at,
+            "submit_until_iso": iso(last_moment(c.end_time) + SUBMIT_GRACE) if mode == "manual" else None,
             "sync_running": bool(c.sync_started_at and (now - c.sync_started_at).total_seconds() < 600),
             "look": contest_look(c),
         },
@@ -2683,7 +2721,7 @@ def contest_payload(c: Contest, current_user):
         "reverted": reverted,
         "held": held,
         "held_waiting": sum(1 for h in held if h["status"] == HELD),
-        "can_decide_credit": bool(is_jry and not c.closed_at),
+        "can_decide_credit": bool(is_jry and not c.closed_at and c.approval_status == "approved"),
         "enrolled": enrolled,
         "books": books_data,
         "leaderboard": leaderboard,
@@ -2729,6 +2767,8 @@ def api_close_contest(cid):
     if close == bool(c.closed_at):
         return jsonify({"success": True, "closed": close, "unchanged": True})
     if close:
+        if c.approval_status != "approved":         # nothing to make final yet, and it could not be approved any more
+            return err("contest_awaiting_approval")
         c.closed_at, c.closed_by = utcnow(), user
         c.sync_started_at = None
         log_action(c.id, "contest_closed", c.slug, new=iso(c.closed_at))
@@ -3328,7 +3368,9 @@ def _user_pages_query(c: Contest, username: str):
     """A participant's own contest work: pages they proofread, plus pages they validated only when
     validation earns points (never a jury's in-tool work when juries get no validation points)."""
     cond = and_(ContestPage.proofreader == username, ContestPage.review_status.in_(LISTED_STATUSES + ('reverted',)))
-    if validation_visible(c, username) and (submission_mode(c) != "enroll" or is_enrolled(c, username)):
+    # (an excluded user's and a bot's validations earn nothing on the leaderboard: none listed here either)
+    out = canonical_username(username).lower() in excluded_user_keys(c) | identify_bot_users(c.wiki_domain, [username])
+    if not out and validation_visible(c, username) and (submission_mode(c) != "enroll" or is_enrolled(c, username)):
         # includes validation-only rows ('unproofread' + validator: proofread before the contest)
         vcond = and_(ContestPage.validator == username, ContestPage.wiki_level == 4)
         if not c.jury_gets_points:
@@ -3391,8 +3433,9 @@ def api_contest_user_pages(cid, username):
             "proofread_rev_id": p.proofread_rev_id, "proofread_iso": iso(p.proofread_time),
             "review_status": ("accepted" if acc else p.review_status) if is_proof else "validated",
             "total_points": ((p.base_points + p.bonus_points) if acc else 0) if is_proof else c.validate_points,
-            "reviewed_by": p.reviewed_by if c.is_review_enabled else None,
-            "jury_note": p.jury_note if c.is_review_enabled else None,
+            # (a page back in the queue shows no verdict: the earlier note is not about what waits now)
+            "reviewed_by": p.reviewed_by if c.is_review_enabled and p.review_status != 'pending_review' else None,
+            "jury_note": p.jury_note if c.is_review_enabled and p.review_status != 'pending_review' else None,
             "revert_reason": (p.revert_reason or "ineligible") if p.review_status == 'reverted' and is_proof else None,
         }
 
@@ -3611,11 +3654,17 @@ def my_review_stats(c: Contest, reviewer: str) -> dict:
     done = ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.reviewed_by == reviewer,
                                     ContestPage.review_status.in_(['accepted', 'needs_fix', 'rejected'])).count()
     assigned = 0
+    me = (reviewer or "").strip().lower()
     if c.review_assignment == 'equal':
         assigned = ContestPage.query.filter(ContestPage.contest_id == c.id,
-                                            func.lower(ContestPage.assigned_to) == (reviewer or "").strip().lower(),
+                                            func.lower(ContestPage.assigned_to) == me,
                                             ContestPage.review_status == 'pending_review').count()
-    return {"done": done, "assigned_pending": assigned, "mode": c.review_assignment or 'open'}
+    # what the review panel opens with: pages waiting in this reviewer's own view, never their own work
+    waiting = ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.review_status == 'pending_review',
+                                       ContestPage.proofreader.isnot(None), func.lower(ContestPage.proofreader) != me)
+    if review_scope(c, reviewer) == 'mine':
+        waiting = waiting.filter(func.lower(ContestPage.assigned_to) == me)
+    return {"done": done, "assigned_pending": assigned, "waiting": waiting.count(), "mode": c.review_assignment or 'open'}
 
 
 def _review_query(c: Contest, reviewer: str, book_id=None, status="pending_review", contributor=None, scope='all'):
@@ -3648,6 +3697,8 @@ def api_jury_next_page(cid):
     reviewer = get_current_user()
     if not is_reviewer(c, reviewer):
         return jsonify({"has_page": False, "error_code": "unauthorized", "error": "Unauthorized"}), 403
+    if c.approval_status != "approved":
+        return err("contest_awaiting_approval")
     if not c.is_review_enabled:
         return jsonify({"has_page": False, "error_code": "review_disabled", "queue": []})
 
@@ -4847,11 +4898,13 @@ def api_update_central(slug):
     try:
         _central_fields_from(data, h, lock_started=not as_bool(data.get("confirm_start_change"), False))
         if "projects" in data:
-            projects = _parse_projects(data["projects"])
+            sent = projects = _parse_projects(data["projects"])
             if isinstance(data.get("projects_base"), list):
-                projects = _merge_projects(h, projects, _parse_projects(data["projects_base"]))
+                projects = _merge_projects(h, sent, _parse_projects(data["projects_base"]))
             if not projects:
-                raise ValueError("projects_required")   # as when it was created: a central contest has a project
+                # as when it was created: a central contest has a project. (A list that is empty only after
+                # another admin's change was merged in: the form is out of date.)
+                raise ValueError("projects_changed" if sent else "projects_required")
             if began and \
                     {c.wiki_domain for c in h.contests} - {p["wiki_domain"] for p in projects}:
                 raise ValueError("project_locked")    # projects can be added, not taken away, once begun
@@ -4883,6 +4936,8 @@ def api_approve_central(slug):
         return err("invalid_value", 400)
     if decision == h.approval_status:
         return jsonify({"success": True, "approval_status": decision, "unchanged": True})
+    if decision == "rejected" and any(c.closed_at for c in h.contests):
+        return err("contest_closed", 409)       # as for a single contest: closed results are final
     h.approval_status = decision
     h.approved_by = user
     for c in h.contests:

@@ -10,7 +10,7 @@
 ![Flask](https://img.shields.io/badge/Flask-3.0-236798)
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.x-006699)
 ![Vue](https://img.shields.io/badge/Vue-3-4D8AC0)
-![Tests](https://img.shields.io/badge/tests-133%20passing-2e7d32)
+![Tests](https://img.shields.io/badge/tests-440%2B%20passing-2e7d32)
 
 </div>
 
@@ -20,7 +20,7 @@ ProofSource is a web tool for running **proofreading contests on Wikisource** (a
 - **Hosting:** Wikimedia Toolforge (Kubernetes webservice, `python3.11`, uWSGI)
 - **Stack:** Python 3.11 · Flask 3.0 · Flask-SQLAlchemy 3.1 (SQLAlchemy 2.x) · **ToolsDB (MariaDB)** in production, SQLite for local development · Vue 3 (self-hosted, single HTML template) · Tailwind CSS built at development time (original Wikisource-blue theme, Codex-style components; no CDN)
 - **Login:** MediaWiki **OAuth 2.0** (meta.wikimedia.org)
-- **UI languages:** 26 (English by default, then Bangla, then alphabetical), through one central translation table; four of them (Arabic, Hebrew, Persian, Urdu) are right-to-left
+- **UI languages:** 26 (in the menu English first, then Bangla, then alphabetical; a first visit opens in the browser's language when the tool has it, else in English), through one central translation table; four of them (Arabic, Hebrew, Persian, Urdu) are right-to-left
 
 > 📖 For end users, see [README.md](README.md).
 
@@ -76,7 +76,7 @@ This repository maps directly to `~/www/python/src` on Toolforge:
     ├── backup_engine.py      # JSON/CSV export, signed backups, validated restore, DB snapshots
     ├── security.py           # CSRF, security headers/CSP, token encryption, rate limiting, URL checks
     ├── db_config.py          # Database URL resolution (DATABASE_URL / ToolsDB / SQLite) + pool options
-    ├── manage.py             # CLI: check-db, copy-db (SQLite -> ToolsDB), snapshot
+    ├── manage.py             # CLI: check-db, copy-db (SQLite -> ToolsDB), snapshot, sync, rescan, check-i18n
     ├── requirements.txt      # Python dependencies
     ├── deploy/
     │   └── uwsgi.ini         # Toolforge uWSGI config (copied to ~/www/python/uwsgi.ini)
@@ -134,6 +134,8 @@ Set with `toolforge envvars create NAME VALUE`. Secrets are never stored in code
 5. Access tokens are refreshed automatically with the refresh token when expired.
 6. The authorization request uses **PKCE** (S256) in addition to the `state` check.
 7. Wiki edits use `Authorization: Bearer <token>` against each wiki's `api.php`.
+8. **Back to where the visitor was:** the login links store the current path in `sessionStorage` (`ps_after_login`, set by `rememberPlace`). The callback always redirects to `/`; the first script of the page then goes on to the stored path when the session is logged in, the path is a `/contest/…` or `/central/…` address and less than 10 minutes have passed. Nothing about the destination travels through the OAuth request.
+9. A login that cannot be completed (cancelled or refused on Meta, `state` mismatch, failed token exchange, login record not saved) answers with a small fixed page (`_notice`, §5.6a), never with text taken from the request.
 
 Toolforge requirement: `~/www/python/uwsgi.ini` with `buffer-size = 65535`; otherwise uWSGI drops the long callback request ("upstream connect error … connection termination").
 
@@ -180,6 +182,7 @@ Uses the page's **full revision history** (oldest → newest, read to the end, s
 
 9. **A page the tool itself raised is no claim**: older versions raised a page below Proofread when a reviewer accepted it (after a rejection had set it back). Such a revision (its edit summary starts with `ACCEPT_SUMMARY`) leaves the last claim as it is. The same summary, with this contest's title, tells the sync that the first validation was made in the tool (`validation_summary`, §5.3).
 10. A page whose credited proofreader's user name is hidden on the wiki earns nobody anything (`hidden_user`), decided and accepted pages included.
+11. **After the end, the work done inside the contest stands**: a claim outside the window on a page that has a standing claim from inside it is passed over when it changed no text, or when it is by the standing claim's own proofreader. Somebody set the page back to Not proofread after the end and its status was only put right again, so the page stays with whoever earned it. New text by somebody else after the end still earns nobody (`reverted`); a page first proofread after the end is `first_proofread_outside_window`.
 
 ### 5.2 Sync (`sync_book_with_wikisource`, `sync_contest_books`)
 - Lists pages with `generator=allpages` in the Page namespace (prefix `Book/`).
@@ -189,6 +192,7 @@ Uses the page's **full revision history** (oldest → newest, read to the end, s
 - A per-contest lock (`sync_started_at`, 10 min) prevents two workers syncing the same contest. It is taken with one conditional `UPDATE`, so two workers starting at the same moment cannot both get it.
 - Changing the contest/book window clears `last_rev_id` (`forget_page_revs`), so the next sync re-checks every page.
 - **Moving the end.** Contest admins (central admins for a central contest) may move the end earlier or later at any time, also into the past or after the end, while the contest is not closed; once it has begun the start moves only after a warning is accepted (`confirm_start_change`). A book's own window is kept inside the contest's (`IndexBook.window` clamps it). A listed page whose only claims now fall outside the window becomes `reverted` with `revert_reason='outside_window'` (it keeps its bonus; reverted pages count nothing). If the window later covers it again and it is the same proofread revision of the same proofreader, it returns to its previous status (`reverted_from`) instead of going back to review (`page_restored`, details `dates_changed`).
+- **An exclusion taken back.** The same holds for every reason in `KEEPS_DECISION` (`outside_window`, `ineligible`, `excluded`): when a user, or a page of a book, is excluded and included again, the pages come back with their decision, reviewer, note and bonus (`page_restored`, details `exclusion_removed`), as long as it is the same proofread revision. A page that had been set back on the wiki (`not_proofread`) takes the reason that holds now once it is excluded or Proofread again, and its `reverted_from` becomes `pending_review`: that decision does not come back, the page is reviewed afresh.
 - `GET /api/contests/<id>` returns **cached** data instantly; the frontend calls `POST /sync` in the background when data is stale (> 5 min).
 - **Time slices:** a sync inside a web request stops after `PROOFSOURCE_SYNC_SECONDS` and answers `partial: true` (the contest's `last_synced_at` is cleared, so it counts as stale). Books are taken oldest-synced first (`index_books.last_synced_at`) and pages already read keep their `last_rev_id`, so the next call continues instead of starting again; the frontend simply calls `/sync` until it is no longer partial. Adding or editing a book uses the same limit.
 - **Pages that earn nothing** (proofread, but not inside the rules) have no row; their revision id is kept in `index_books.skipped_revs`, so their history is read again only when they are edited or the rules change (`forget_page_revs`, used by every window/exclusion change and by `rescan`).
@@ -220,26 +224,26 @@ Uses the page's **full revision history** (oldest → newest, read to the end, s
 - All statistics are **SQL aggregates** (GROUP BY), never loading all rows; tested to 100 000 pages (dashboard ≈ 0.3 s).
 
 ### 5.4 Review
-- Queue: excludes the reviewer's own pages (backend-enforced) and pages locked by another reviewer (10-minute lock).
+- Queue: excludes the reviewer's own pages (backend-enforced) and pages locked by another reviewer (10-minute lock). It exists only for an approved contest: before that `jury/next-page` answers `contest_awaiting_approval` and `can_decide_credit` is false.
 - Decisions: `accepted`, `needs_fix`, `rejected`, `pending_review`. Duplicate submissions are ignored, unless the wiki edit that belongs to the decision failed: then the same decision tries it again. Nothing is stored once the contest is closed, even by a request that began before.
 - `in_app_validate`: accepting also edits the page to Validated on Wikisource (Bearer token). `instant_revert`: rejecting sets the page back to Not Proofread.
-- **Equal distribution** (`review_assignment = equal`, `assign_pending`): target = ceil(total reviewable / reviewers). Already-reviewed pages count toward each reviewer's share. Pending pages are assigned in book/page order, keeping consecutive runs per reviewer. Runs after every sync and re-balances when the mode, reviewer list or review flag changes. Reviewers see only their pages; admins can switch to "All".
+- **Equal distribution** (`review_assignment = equal`, `assign_pending`): target = ceil(total reviewable / reviewers). Already-reviewed pages count toward each reviewer's share. Pending pages are assigned in book/page order, keeping consecutive runs per reviewer. Runs after every sync and re-balances when the mode, reviewer list or review flag changes. Reviewers see only their pages; admins can switch to "All". The number on the Review button is `my_review_stats.waiting`: the pending pages the panel opens with (`review_scope`: the reviewer's own share in equal share, also for an admin who is in the reviewers list), never the reviewer's own pages. The reviewer statistics carry `waiting` per reviewer in this mode (the pages assigned to them that are still pending), shown as a column.
 - **Bulk review** (if enabled): select pages in the queue (Shift+click range); admins can select all pages matching a filter (e.g. one participant). Processed in chunks; each page commits separately, so partial failure keeps successes.
 - Instant next page: the next page is prefetched (`peek=1`) and shown immediately; `/jury/lock` locks it; the UI rolls back if the server refuses.
 
 ### 5.5 Central contests (central control panel)
 - A `Hub` owns shared rules: dates, points per page, validation points, and three policies (`custom_points_policy`, `bonus_policy`, `review_policy`: `yes` / `no` / `project`).
 - On create/config, `sync_children` creates **one child Contest per selected project** with its project admins. `apply_central_rules` forces dates, points and the policies onto each child; `locked_fields` tells the UI which fields a child admin cannot change.
-- Created by the tool admin or a sysop of any selected wiki → approved immediately; otherwise pending until one of them approves. Approval cascades to children.
+- Created by the tool admin or a sysop of any selected wiki → approved immediately; otherwise pending until one of them approves. Approval cascades to children. A rejection (of a single or a central contest) is confirmed in the UI first and is not final: `can_approve` is also true for a `rejected` contest, which is served only to its admins and approvers (`can_see_contest`, `can_see_central`; 404 for everyone else) and shows them a notice (`contestRejectedHelp`). A central contest with a closed project cannot be rejected (`409 contest_closed`).
 - A project with recorded pages cannot be removed from a central contest, and none can once the contest has begun (projects can still be added).
 - Central page: combined leaderboard (same username across wikis = one person), included projects, statistics, WikiTable result generator.
 
 ### 5.6 Permissions
 | Role | Determined by | Can |
 |---|---|---|
-| Tool admin (super admin) | `PROOFSOURCE_SUPER_ADMINS` (permanent) + `tool_admins` table | everything; deletes contests on request; DB snapshots; manages the tool-admin list |
-| Wiki sysop | wiki `sysop/bureaucrat/steward` group | auto-approved contests on that wiki; approves pending contests |
-| Contest admin | creator or `admins` list | configure, books, backup/restore, audit log, request deletion |
+| Tool admin (super admin) | `PROOFSOURCE_SUPER_ADMINS` (permanent) + `tool_admins` table | everything; deletes contests on request (trash); manages the tool-admin list and the appearance defaults; DB snapshots through the API only (`/api/admin/snapshots`: the interface has no button for them) |
+| Wiki sysop | wiki `sysop/bureaucrat/steward` group | auto-approved contests on that wiki; approves or rejects pending contests, and can approve a rejected one later |
+| Contest admin | creator or `admins` list | configure, books, close/reopen, backup/restore, audit log, request deletion |
 | Reviewer (jury) | `juries` list | review queue, bulk review (if enabled) |
 | Participant | logged-in user | reserve a random page, view own pages |
 
@@ -255,6 +259,8 @@ Every permission is checked in the backend; the UI only hides buttons. Tool admi
 - **Exports:** CSV cells that a spreadsheet would run as a formula (`=`, `+`, `-`, `@` first) are prefixed with an apostrophe (`backup_engine.csv_safe`).
 - **Abuse limits:** forced syncs, page reservations (login required), previews, restores, backups and contest creation are rate-limited per user; numeric/enum inputs are validated (400, never 500); text fields are length-capped.
 - **Robust parsing:** the page-quality parser is linear-time (the old regex could be frozen by one crafted wiki page).
+- **Need to know:** the contest payload carries `excluded_users` only for the contest's admins (an empty string for everyone else), and likewise the deletion request, the backup dates and the backup reminder.
+- **Error pages:** outside the API, a wrong address (404), a failed or cancelled login, an oversized upload (413) and a server error (500) answer with `_notice`: a small page with one fixed English sentence and a "Back to ProofSource" link. Nothing from the URL is ever rendered. The API answers the same cases with JSON (`not_found`, `server_error`, `upload_too_large`).
 
 ### 5.6b The list of Wikisource wikis
 - Nothing in the tool names the wikis it supports. `wiki_engine.list_wikisources()` reads Meta-Wiki's site matrix (`action=sitematrix`), keeps the open, public sites whose code is `wikisource` plus the multilingual `wikisource.org`, and caches the result per worker for 24 hours. A newly created Wikisource therefore appears in the contest form by itself, at the latest a day after it is created.
@@ -275,7 +281,7 @@ Every permission is checked in the backend; the UI only hides buttons. Tool admi
 
 ### 5.8b Rule changes re-check stored pages
 
-A sync skips pages whose latest revision it has already read, so a page decided by older rules would keep that decision forever. `app.RULES_VERSION` is raised with every rule change that can decide a page differently; `contests.rules_version` stores the version a contest's pages were decided with. When a sync of an open contest finds an older (or empty) version it calls `forget_page_revs` once and stores the new version, so all pages are read again (over several time-sliced syncs if needed). New contests start at the current version; a restored backup is checked again. Closed contests are never touched; reopening one catches up.
+A sync skips pages whose latest revision it has already read, so a page decided by older rules would keep that decision forever. `app.RULES_VERSION` is raised with every rule change that can decide a page differently; `contests.rules_version` stores the version a contest's pages were decided with. When a sync of an open contest finds an older (or empty) version it calls `forget_page_revs` once and stores the new version, so all pages are read again (over several time-sliced syncs if needed). New contests start at the current version; a restored backup is checked again. Closed contests are never touched; reopening one catches up. The version is 3 now. Version 1 brought the rules for pages proofread again (the last proofreader earns the page; self-reopened pages are held for a decision); version 3 the rule that a page set back after the end and marked Proofread again without new text, or by its own proofreader, stays with its proofreader (§5.1, item 11).
 
 ### 5.9 Renamed accounts
 A wiki shows every revision of a renamed account under the new name. ProofSource keeps one identity per person, the new name:
@@ -285,11 +291,11 @@ A wiki shows every revision of a renamed account under the new name. ProofSource
 - Old links `/user/<old name>` and the notice routes resolve the current name (`renamed_name`). A root tool admin from `PROOFSOURCE_SUPER_ADMINS` keeps the rights under a new name taken from a rename **log** entry (never an inferred one). (Renames the backup already contains, up to its `last_rename`, are not applied again.) A restored backup has every known rename applied again, and the central rules re-applied.
 
 ### 5.x Closing a contest
-`Contest.closed_at` / `closed_by` (POST `/api/contests/<id>/close` `{closed: bool}`, contest admins + tool admins, logged as `contest_closed` / `contest_reopened`). While closed: `sync_contest_books` / `sync_book_with_wikisource` return without touching anything, the routes that change results (books, enroll, submit, jury submit, bulk review, batch revert, restore) answer `409 contest_closed`, `locked_fields` returns `CLOSED_LOCKED_FIELDS` so the config route ignores result-changing fields, central-contest rule changes skip the project, and `manage.py rescan` skips it. Reopening clears `last_synced_at` so the next visit catches up.
+`Contest.closed_at` / `closed_by` (POST `/api/contests/<id>/close` `{closed: bool}`, contest admins + tool admins, logged as `contest_closed` / `contest_reopened`). While closed: `sync_contest_books` / `sync_book_with_wikisource` return without touching anything, the routes that change results (books, enroll, submit, jury submit, bulk review, batch revert, restore) answer `409 contest_closed`, `locked_fields` returns `CLOSED_LOCKED_FIELDS` so the config route ignores result-changing fields, central-contest rule changes skip the project, and `manage.py rescan` skips it. Reopening clears `last_synced_at` so the next visit catches up. Only an approved contest can be closed (`contest_awaiting_approval` otherwise). While it is closed `can_approve` is false and `/approve` answers `409 contest_closed`, so a closed contest is reopened before its approval changes; for the same reason a central contest with a closed project cannot be rejected.
 
 ## 6. HTTP routes (summary)
 
-Pages (all render `index.html` with `window.PS_INITIAL` for instant direct links): `/`, `/contest/<lang>/<slug>`, `/contest/<lang>/<slug>/me`, `/contest/<lang>/<slug>/user/<name>`, `/central/<slug>` (`/hub/<slug>` → 301).
+Pages (all render `index.html` with `window.PS_INITIAL` for instant direct links): `/`, `/contest/<lang>/<slug>`, `/contest/<lang>/<slug>/me`, `/contest/<lang>/<slug>/user/<name>`, `/central/<slug>` (`/hub/<slug>` → 301). A contest or central address that does not exist (any more) still renders the app, which shows `contestNotFound` and the home page; any other unknown address gets the small error page (`_notice`, §5.6a), after a trailing slash has been taken off (`/contest/bn/x/` redirects to `/contest/bn/x`).
 
 Auth: `/login`, `/auth/callback`, `/logout`, `GET /api/session`.
 
@@ -299,7 +305,7 @@ Submission: `POST …/enroll`, `GET …/my-eligible`, `POST …/submit`.
 
 Tool admins: `GET/POST /api/admin/tool-admins`, `DELETE /api/admin/tool-admins/<name>`. Appearance (tool admins only): `GET/POST /api/admin/appearance` sets the tool-wide defaults, body = `{"phone": {setting: value}, "desktop": {…}, "open": [designs visitors may choose]}`, any part of it (settings: `LOOK` in `app.py`); `POST /api/contests/<id>/appearance` sets one contest's own, same form, for the settings in `LOOK_CONTEST` (`""` = follow the tool).
 
-Contests: `GET/POST /api/contests`, `GET /api/contests/<id>`, `POST …/sync`, `POST …/config`, `POST …/approve`, `POST …/books`, `POST …/books/<bid>/update|remove`, `POST …/reserve-page`, `GET …/user/<name>/pages`, `GET /api/contests/by-slug/<lang>/<slug>`.
+Contests: `GET/POST /api/contests`, `GET /api/contests/<id>`, `POST …/sync`, `POST …/config`, `POST …/approve`, `POST …/close`, `POST …/books`, `POST …/books/<bid>/update|remove`, `POST …/reserve-page`, `GET …/user/<name>/pages`, `GET /api/contests/by-slug/<lang>/<slug>`.
 
 Review: `GET …/jury/next-page` (filters: book_id, status, contributor, scope, page_id, peek), `POST …/jury/lock|preview|submit`, `GET …/bulk/candidates`, `POST …/bulk/review`, `POST …/batch-revert`.
 
@@ -320,10 +326,16 @@ Errors return `{"success": false, "error_code": "...", "error": "..."}`; the fro
 ## 7. Frontend (`templates/index.html`)
 
 - Single Vue 3 app (no JavaScript build step; Vue and DOMPurify are vendored in `static/vendor`). Views: `home` (status tabs, search, language/project filter, central contests as a collapsible tree), `contest`, `edit_config` / `create`, `jury` (review panel), `userpages`, `central`, `central_form`.
-- **i18n**: the strings live in `translations/<code>.json` (`en.json` is the fallback and the reference). `app.py` reads them once (`TRANSLATIONS`). `render_spa` loads only English plus the visitor's language (cookie `ws_lang`) as scripts, `/i18n/<code>.js` → `window.PS_I18N`, and injects the language list (`languages`) and a content hash (`i18n_version`); any other language is fetched on demand from `/i18n/<code>.json?v=<hash>` (immutable cache when the hash matches) when the visitor picks it in the header menu, so the page stays small. `applyLang` sets `<html lang dir>` (right-to-left for ar/fa/he/ur) and the cookie. Digits follow the language (`NUMSYS`: Bangla/Assamese ০–৯, Marathi/Sanskrit देवनागरी, Persian ۰–۹, everything else 0–9) and dates use `Intl.DateTimeFormat` for the language's month names (Gregorian, Latin digits unless the language writes its own). No hard-coded UI text. To add a language, copy `en.json` to `<code>.json`, translate it, and add the code to `_LANGS` in `i18n_tools.py` (use the wording of that language's own Wikisource/ProofreadPage for page levels, Index and Page); a test checks that the menu and the files agree. `python3 manage.py check-i18n` (and `tests/test_i18n.py`) verify that every language has the same keys and `{placeholders}`, that every key the page uses exists, and that every error code the server can send has a message.
+- **i18n**: the strings live in `translations/<code>.json` (`en.json` is the fallback and the reference). `app.py` reads them once (`TRANSLATIONS`). `render_spa` loads only English plus the visitor's language (cookie `ws_lang`; on a first visit the first language of the browser's `Accept-Language` that the tool has, given to the page as `lang_hint`, else English) as scripts, `/i18n/<code>.js` → `window.PS_I18N`, and injects the language list (`languages`) and a content hash (`i18n_version`); any other language is fetched on demand from `/i18n/<code>.json?v=<hash>` (immutable cache when the hash matches) when the visitor picks it in the header menu, so the page stays small. `applyLang` sets `<html lang dir>` (right-to-left for ar/fa/he/ur) and the cookie. Digits follow the language (`NUMSYS`: Bangla/Assamese ০–৯, Marathi/Sanskrit देवनागरी, Persian ۰–۹, everything else 0–9) and dates use `Intl.DateTimeFormat` for the language's month names (Gregorian, Latin digits unless the language writes its own). The template has no hard-coded UI text. A few texts are fixed in `app.py` and not translated: the draft of the talk-page message (`NOTICE_TEXT`: Bangla on bn.wikisource, English elsewhere), the small error pages (`_notice`, English), the column headings of the CSV exports and the edit summaries written to the wiki (English). To add a language, copy `en.json` to `<code>.json`, translate it, and add the code to `_LANGS` in `i18n_tools.py` (use the wording of that language's own Wikisource/ProofreadPage for page levels, Index and Page); a test checks that the menu and the files agree. `python3 manage.py check-i18n` (and `tests/test_i18n.py`) verify that every language has the same keys and `{placeholders}`, that every key the page uses exists, and that every error code the server can send has a message.
 - Theme: **light by default**, whatever the browser or OS prefers, until a tool admin sets another default or the visitor chooses (see *Appearance*); applied before first paint. Dark mode uses the same tokens as light mode (`static/src/app.css`), and the template's `dark:slate-*` utilities are mapped onto them.
-- The configuration page is split into tabs (`cfgTab`): General, Rules & points, Review, Books, Backup. The first three are one form saved with one button; in the Books tab each book is a row that opens to edit and is saved on its own, and new books go through a checked list (`bookAdd`: suggestions from `index-search`, existence and page count from `index-info`, shared points and dates) and are added one by one with `POST …/books`.
+- The configuration page is split into tabs (`cfgTabs`, `cfgTab`): General, Rules & points, Review, Books, and for an existing contest Appearance (`look`, tool admins only), Close (`status`) and Backup (both for the contest's admins). The first three are one form saved with one button; in the Books tab each book is a row that opens to edit and is saved on its own, and new books go through a checked list (`bookAdd`: suggestions from `index-search`, existence and page count from `index-info`, shared points and dates) and are added one by one with `POST …/books`.
 - Saving a contest configuration (create or edit) first opens a compact summary to confirm.
+- The browser tab names what is open (`docTitle`: "<title> – ProofSource" on the contest, user-page, review and configuration screens and on a central contest).
+- Contest page: under the reviewer chips a line lists the contest admins (`contestAdminsShort`: the first six, each linked to their talk page, then "+N"). A rejected contest shows its notice, with the approve button for those who may use it; a contest without books shows `noBooksYet`, with an **Add Book** button for its admins (`openBooksConfig` opens the Books tab). "Pages requiring your revision" shows three pages and the rest on request (`allNeedsFix`), with one line on what to do (`needsFixHow`). A closed contest shows neither this list nor the Review button nor the edit links; before the start there is no Submit and, for visitors, no Sync (`can_submit`, `can_sync`). Until a contest is approved it has no Sync and no Review button (both could only be refused), and a rejected contest shows no countdown.
+- User page (`userpages`): the books are sorted by the user's pages and five are shown first (`myBooks`, `allMyBooks`); a page that was put aside shows its `revert_reason`, one's own needs-fix pages an edit link, and the note is preceded by its reviewer's name (a page back in the queue carries neither: `reviewed_by` and `jury_note` are sent only once it is decided again; the review panel shows the old note as "Earlier note" beside the empty field). An empty list offers a sync (`syncThenMyPages` waits for the sync, then loads the list again).
+- Review panel: the second tab is the editor only with `jury_mode = in_app_validate`. Otherwise it is called Wikitext (`wikitextView`), its fields are read-only and a link opens the page for editing on the wiki.
+- Questions are asked in the tool's own dialog (`confirmBox`), never with the browser's `confirm`/`prompt`: rejecting a contest (`rejectContestConfirm`) and the reason of a deletion request (`confirmBox.input`) included.
+- Home: the search matches a contest's title and its project (label and domain); "How it works" links to `README_bn.md` when the interface is in Bangla, else to the README. The results tab has a Copy button for the generated wiki table (`copyText`), as the central page has.
 - Buttons: the main action is solid blue (`.ps-btn-primary`); every other `.ps-btn` uses the Codex *normal progressive* look (pale blue fill, blue outline and text). The sync button carries a "Sync" label except on phones narrower than 380 px. The header logo sits in a thin rounded outline (`.ps-logo-tile`).
 - Icons for the home-page totals (desktop only) are taken from the Wikimedia Codex icon set (`@wikimedia/codex-icons`, MIT): `cdxIconLive`, `cdxIconArticleCheck`, `cdxIconLogoWikisource`, inlined as SVG.
 - The reviewer chips on the contest page are measured (`fitJuries`): as many as fit on one line beside the dates on wide screens, two lines on tablets, then "+N". Phones use a two-column grid of equal-width chips (long names are cut with an ellipsis): two rows, the last cell being "+N".
@@ -350,7 +362,7 @@ Errors return `{"success": false, "error_code": "...", "error": "..."}`; the fro
 
 ## 8. Testing
 
-- `python3 -m unittest discover -s tests` (network fully mocked): OAuth flow, counting rules, sync safety, review rules, equal distribution, bulk review, central contests, my-pages visibility, backup/restore/tamper, audit append-only, migration of an old database, deletion workflow, and `tests/test_security.py` (CSRF, headers/CSP, wiki allowlist, XSS, signed backups, exact tool-admin match, login expiry, token encryption + PKCE, ReDoS, rate limits, review locks).
+- `python3 -m unittest discover -s tests` (more than 440 tests, network fully mocked; one of them parses the page's inline scripts with `node` and is skipped where node is missing): OAuth flow, counting rules, sync safety, review rules, equal distribution, bulk review, central contests, my-pages visibility, backup/restore/tamper, audit append-only, migration of an old database, deletion workflow, and `tests/test_security.py` (CSRF, headers/CSP, wiki allowlist, XSS, signed backups, exact tool-admin match, login expiry, token encryption + PKCE, ReDoS, rate limits, review locks). `tests/test_deep_review.py` covers the newest rules: an exclusion taken back, a page set back after the end, the number on the Review button, buttons the server would refuse and what only admins receive.
 - The same suite runs against MariaDB: `PROOFSOURCE_TEST_DATABASE_URL='mysql+pymysql://user:pw@localhost/db?charset=utf8mb4' python3 -m unittest discover -s tests`.
 - Load test (local, SQLite): 1k / 10k / 50k / 100k pages; 4 concurrent reviewers; restore of 50k pages ≈ 4 s.
 - Browser tests were run with Playwright + Chromium: direct links, i18n, shortcuts, bulk selection, mobile (375 px) without horizontal overflow.

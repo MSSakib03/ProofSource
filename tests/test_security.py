@@ -103,9 +103,10 @@ class XSSTests(Base):
     def test_oauth_error_is_not_reflected(self):
         r = self.c.get("/auth/callback?error=<script>alert(1)</script>&error_description=<img src=x onerror=alert(1)>")
         self.assertEqual(r.status_code, 400)
-        self.assertEqual(r.mimetype, "text/plain")
-        self.assertNotIn(b"<script>", r.data)
+        self.assertNotIn(b"<script>", r.data)       # a fixed message and a link back: nothing from the URL
         self.assertNotIn(b"onerror", r.data)
+        self.assertNotIn(b"alert", r.data)
+        self.assertIn(b'<a href="/">Back to ProofSource</a>', r.data)
 
     def test_central_link_must_be_http(self):
         self.login("MS Sakib")
@@ -254,8 +255,8 @@ class LoginResilienceTests(Base):
         with mock.patch.object(A, "purge_expired_logins", side_effect=RuntimeError("db down")):
             r = self._login_flow()
         self.assertEqual(r.status_code, 500)
-        self.assertEqual(r.mimetype, "text/plain")
         self.assertIn(b"could not save the login", r.data)
+        self.assertIn(b'<a href="/">Back to ProofSource</a>', r.data)
 
     def test_unexpected_api_error_is_json(self):
         with mock.patch.object(A, "compute_contest_leaderboard", side_effect=RuntimeError("boom")):

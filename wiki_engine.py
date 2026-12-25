@@ -848,6 +848,10 @@ def resolve_claims(claims: list, current_level: int, trusted=None) -> dict:
                 if not second or not _same(second["proofreader"], c["proofreader"]):
                     second = c
         elif not c["in_window"]:
+            if standing and (not c["content_changed"] or _same(c["proofreader"], standing["proofreader"])):
+                # after the end the page was set back and only its status put right again (by anybody), or its own
+                # proofreader did it again: the work done inside the contest stands, as it would inside the dates
+                continue
             # proofread again by somebody else only after the end: nobody earns it
             return {"eligible": False, "reason": "reverted" if standing else "first_proofread_outside_window"}
         else:
