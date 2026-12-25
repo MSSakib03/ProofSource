@@ -481,6 +481,63 @@ def excluded_user_keys(contest) -> set:
     return {canonical_username(u).lower() for u in split_users(contest.excluded_users)}
 
 
+def parse_conflicts(raw) -> list:
+    """Conflicts of interest as [(reviewer, [user, ...])], from one "Reviewer > User, User" per line (">" can
+    never be part of a username). ValueError when a line names nobody on one of its sides. Lines of the same
+    reviewer are joined; a reviewer named against themself is dropped (nobody reviews their own pages anyway)."""
+    def name(u):
+        return canonical_username(re.sub(r"^\s*user\s*:", "", u, flags=re.I))
+    out = {}
+    for line in str(raw or "").splitlines():
+        if not line.strip():
+            continue
+        left, _, right = line.partition(">")
+        who, users = name(left), [n for n in map(name, split_users(right)) if n]
+        if not who or not users or ">" in right or "," in who:
+            raise ValueError("invalid_conflicts")
+        row = out.setdefault(who.lower(), (who, []))[1]
+        for u in users:
+            if not same_user(u, who) and not any(same_user(u, x) for x in row):
+                row.append(u)
+    return [r for r in out.values() if r[1]]
+
+
+def format_conflicts(rows) -> str:
+    return "\n".join(f"{who} > {', '.join(users)}" for who, users in rows)
+
+
+def clean_conflicts(raw) -> str:
+    """The stored form of what an admin typed. ValueError when it cannot be used: a rule is never cut or
+    dropped silently."""
+    text = format_conflicts(parse_conflicts(raw))
+    if len(text) > LEN_USERS:
+        raise ValueError("invalid_conflicts")
+    return text
+
+
+def _conflict_rows(c) -> list:
+    try:
+        return parse_conflicts(c.review_conflicts)
+    except ValueError:              # (a backup edited by hand)
+        return []
+
+
+def conflict_keys(c, reviewer: str) -> set:
+    """Whose pages this person may not review here besides their own, as lower-case canonical names. A conflict
+    holds both ways: when the two are both reviewers, neither reviews the other."""
+    out = set()
+    for who, users in _conflict_rows(c):
+        if same_user(who, reviewer):
+            out |= {u.lower() for u in users}
+        elif any(same_user(u, reviewer) for u in users):
+            out.add(who.lower())
+    return out
+
+
+def has_conflict(c, reviewer: str, user: str) -> bool:
+    return bool(user) and canonical_username(user).lower() in conflict_keys(c, reviewer)
+
+
 def same_user(a, b) -> bool:
     return bool(a) and bool(b) and canonical_username(a).lower() == canonical_username(b).lower()
 
@@ -582,7 +639,7 @@ def _set_validator(p_obj, name, in_tool: bool = False):
 CLOSED_LOCKED_FIELDS = [
     # everything that changes who scores what; a closed contest keeps its results as they are
     "start_time", "end_time", "proofread_points", "validate_points", "max_bonus_points", "wiki_domain",
-    "jury_mode", "jury_gets_points", "reject_action", "juries", "excluded_users", "review_enabled",
+    "jury_mode", "jury_gets_points", "reject_action", "juries", "excluded_users", "review_conflicts", "review_enabled",
     "bulk_review_enabled", "allow_custom_points", "review_assignment", "submission_mode", "hub_slug", "books",
 ]
 
@@ -900,6 +957,13 @@ def apply_user_rename(wiki_domain: str, old: str, new: str, when=None, only: Con
             if ch:
                 setattr(c, f, val)
                 n += 1
+        rows, hit = [], False
+        for who, users in _conflict_rows(c):
+            hit = hit or old in [who] + users
+            rows.append((new if who == old else who, [new if u == old else u for u in users]))
+        if hit:
+            c.review_conflicts = format_conflicts(rows)
+            n += 1
         pages = ContestPage.query.filter(ContestPage.contest_id == c.id)
         n += pages.filter(named(ContestPage.proofreader),
                           or_(ContestPage.proofread_time.is_(None), ContestPage.proofread_time <= when)
@@ -2449,6 +2513,10 @@ def api_create_contest():
     link = str(data.get("link") or "").strip()
     if link and not security.safe_http_url(link):
         return err("invalid_link")
+    try:
+        conflicts = clean_conflicts(data.get("review_conflicts"))
+    except ValueError as e:
+        return err(str(e))
     limited = rate_limit("create", 10, 3600, current_user)
     if limited:
         return limited
@@ -2469,7 +2537,7 @@ def api_create_contest():
         reject_action=data.get("reject_action", "hold_batch"),
         created_by=current_user, admins=admins_raw,
         juries=clip(data.get("juries"), LEN_USERS) or with_user(current_user),
-        excluded_users=clip(data.get("excluded_users"), LEN_USERS),
+        excluded_users=clip(data.get("excluded_users"), LEN_USERS), review_conflicts=conflicts,
         approval_status='approved' if auto_approved else 'pending',
         approved_by=current_user if auto_approved else None,
         review_enabled=as_bool(data.get("review_enabled"), True),
@@ -2723,6 +2791,8 @@ def contest_payload(c: Contest, current_user):
             "admins": c.admins, "juries": c.juries,
             "juries_list": split_users(c.juries), "admins_list": split_users(c.admins),
             "excluded_users": (c.excluded_users or "") if is_adm else "",       # only the settings form shows it
+            "review_conflicts": (c.review_conflicts or "") if is_adm else "",   # (private: who is related to whom)
+            "unassigned_pages": _unassigned_count(c) if is_adm else 0,
             "review_enabled": c.is_review_enabled, "bulk_review_enabled": bool(c.bulk_review_enabled),
             "announcement_en": c.announcement_en or "", "announcement_bn": c.announcement_bn or "",
             "link": security.safe_http_url(c.link or ""),
@@ -2856,7 +2926,8 @@ def api_sync_contest(cid):
 
 
 CONFIG_FIELDS_TEXT = ["title", "description", "wiki_domain", "jury_mode", "reject_action", "admins", "juries",
-                      "excluded_users", "announcement_en", "announcement_bn", "review_assignment", "submission_mode"]
+                      "excluded_users", "announcement_en", "announcement_bn", "review_assignment", "submission_mode",
+                      "review_conflicts"]
 CONFIG_FIELDS_INT = ["proofread_points", "validate_points", "max_bonus_points"]
 CONFIG_FIELDS_BOOL = ["jury_gets_points", "review_enabled", "bulk_review_enabled", "allow_custom_points"]
 BOOL_DEFAULTS = {"review_enabled": True, "allow_custom_points": True}
@@ -2882,6 +2953,11 @@ def api_update_contest_config(cid):
         return err("invalid_value")
     if "title" in data and not clip(data.get("title"), LEN_TITLE):
         return err("title_required")
+    if data.get("review_conflicts") is not None:
+        try:
+            data["review_conflicts"] = clean_conflicts(data["review_conflicts"])
+        except ValueError as e:
+            return err(str(e))
     domain_changed = False
     started = utcnow() >= c.start_time
     if "wiki_domain" in data and data["wiki_domain"] is not None:
@@ -3011,7 +3087,7 @@ def api_update_contest_config(cid):
 
     if "submission_mode" in changes and apply_submission_mode(c):
         db.session.commit()
-    if {"review_assignment", "juries", "review_enabled", "submission_mode"} & set(changes):
+    if {"review_assignment", "juries", "review_enabled", "submission_mode", "review_conflicts"} & set(changes):
         assign_pending(c, rebalance=True)
 
     skipped = add_books_from_multiline(c, raw_books)[1] if raw_books.strip() else []
@@ -3628,6 +3704,19 @@ def api_user_notice_send(cid, username):
 #  Review
 # =====================================================================
 
+def _unassigned_count(c: Contest) -> int:
+    """Equal share: waiting pages that no reviewer may take (their own, or a conflict of interest)."""
+    if c.review_assignment != 'equal' or not c.is_review_enabled:
+        return 0
+    return ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.review_status == 'pending_review',
+                                    ContestPage.assigned_to.is_(None)).count()
+
+
+def not_reviewable_by(c: Contest, reviewer: str) -> list:
+    """Proofreaders (lower case) whose pages never reach this reviewer: themself and their conflicts of interest."""
+    return sorted(conflict_keys(c, reviewer) | {(reviewer or "").strip().lower()})
+
+
 def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     """
     Equal-distribution mode: every reviewer ends up with about the same number of pages
@@ -3644,9 +3733,15 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     jl = {key(j): canonical_username(j) for j in juries}
     pending_q = ContestPage.query.filter(ContestPage.contest_id == contest.id,
                                          ContestPage.review_status == 'pending_review')
+    # whose pages each reviewer never gets: their own, and those of the people they have a conflict of interest with
+    barred = {k: conflict_keys(contest, k) | {k} for k in jl}
     if rebalance:
         pending_q.update({"assigned_to": None}, synchronize_session=False)
-        db.session.flush()
+    else:
+        for k, users in barred.items():         # given out before the rule was made
+            pending_q.filter(func.lower(ContestPage.assigned_to) == k, func.lower(ContestPage.proofreader).in_(sorted(users))) \
+                .update({"assigned_to": None}, synchronize_session=False)
+    db.session.flush()
 
     load = {k: 0 for k in jl}
     for name, n in (db.session.query(ContestPage.reviewed_by, func.count(ContestPage.id))
@@ -3658,8 +3753,7 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
             load[key(name)] += n
     for name, n in (db.session.query(ContestPage.assigned_to, func.count(ContestPage.id))
                     .filter(ContestPage.contest_id == contest.id, ContestPage.review_status == 'pending_review',
-                            ContestPage.assigned_to.isnot(None),
-                            func.lower(ContestPage.assigned_to) != func.lower(func.coalesce(ContestPage.proofreader, "")))
+                            ContestPage.assigned_to.isnot(None))
                     .group_by(ContestPage.assigned_to).all()):
         if name and key(name) in load:
             load[key(name)] += n
@@ -3667,28 +3761,28 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     unassigned = (ContestPage.query.filter(ContestPage.contest_id == contest.id,
                                            ContestPage.review_status == 'pending_review',
                                            or_(ContestPage.assigned_to.is_(None),
-                                               ~func.lower(ContestPage.assigned_to).in_(list(load.keys())),
-                                               func.lower(ContestPage.assigned_to) == func.lower(ContestPage.proofreader)))
+                                               ~func.lower(ContestPage.assigned_to).in_(list(load.keys()))))
                   .order_by(ContestPage.book_id, ContestPage.page_number).all())
     if not unassigned:
+        db.session.commit()
         return {"assigned": 0}
-    # reviewers' own pages first: only others can take them, and later nobody would have room left to balance it
-    unassigned.sort(key=lambda p: key(p.proofreader or "") not in load)
+    allowed = {u: [j for j in load if u not in barred[j]] for u in {key(p.proofreader or "") for p in unassigned}}
+    # the pages that the fewest reviewers can take first: later those would have no room left to balance it
+    unassigned.sort(key=lambda p: len(allowed[key(p.proofreader or "")]))
     total = sum(load.values()) + len(unassigned)
     target = -(-total // len(load))   # ceil
     last_owner = {}
     assigned = 0
     for p in unassigned:
-        own = key(p.proofreader or "")
+        candidates = allowed[key(p.proofreader or "")]
         prev = last_owner.get(p.book_id)
-        if prev and prev != own and load[prev] < target:
+        if prev in candidates and load[prev] < target:
             pick = prev
         else:
-            candidates = [j for j in load if j != own]
             if not candidates:
-                # its proofreader is the only reviewer: nobody can be given it (they may not review their own
-                # page, and it would count as waiting with them for ever). It stays free for an admin, and
-                # goes to the next reviewer who is added.
+                # every reviewer is its proofreader or has a conflict of interest: it would count as waiting
+                # with somebody who can never do it. It stays free for an admin, and goes to the next
+                # reviewer who may take it.
                 p.assigned_to = None
                 continue
             pick = min(candidates, key=lambda j: (load[j], j))
@@ -3719,9 +3813,10 @@ def my_review_stats(c: Contest, reviewer: str) -> dict:
         assigned = ContestPage.query.filter(ContestPage.contest_id == c.id,
                                             func.lower(ContestPage.assigned_to) == me,
                                             ContestPage.review_status == 'pending_review').count()
-    # what the review panel opens with: pages waiting in this reviewer's own view, never their own work
+    # what the review panel opens with: pages waiting in this reviewer's own view, never what they may not review
     waiting = ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.review_status == 'pending_review',
-                                       ContestPage.proofreader.isnot(None), func.lower(ContestPage.proofreader) != me)
+                                       ContestPage.proofreader.isnot(None),
+                                       ~func.lower(ContestPage.proofreader).in_(not_reviewable_by(c, reviewer)))
     if review_scope(c, reviewer) == 'mine':
         waiting = waiting.filter(func.lower(ContestPage.assigned_to) == me)
     return {"done": done, "assigned_pending": assigned, "waiting": waiting.count(), "mode": c.review_assignment or 'open'}
@@ -3733,7 +3828,7 @@ def _review_query(c: Contest, reviewer: str, book_id=None, status="pending_revie
         ContestPage.contest_id == c.id,
         ContestPage.review_status.in_(LISTED_STATUSES),
         ContestPage.proofreader.isnot(None),
-        func.lower(ContestPage.proofreader) != (reviewer or "").strip().lower(),
+        ~func.lower(ContestPage.proofreader).in_(not_reviewable_by(c, reviewer)),
         or_(ContestPage.locked_by_jury.is_(None), ContestPage.locked_by_jury == reviewer,
             ContestPage.jury_lock_expires.is_(None), ContestPage.jury_lock_expires < now))
     if book_id:
@@ -3779,7 +3874,7 @@ def api_jury_next_page(cid):
         next_page = ContestPage.query.filter(
             ContestPage.id == specific_page_id, ContestPage.contest_id == cid,
             ContestPage.review_status.in_(LISTED_STATUSES),
-            func.lower(ContestPage.proofreader) != (reviewer or "").lower()).first()
+            ~func.lower(ContestPage.proofreader).in_(not_reviewable_by(c, reviewer))).first()
     else:
         if after_book:
             nq = fq.filter(or_(ContestPage.book_id > after_book,
@@ -3856,6 +3951,8 @@ def _review_obstacle(c: Contest, page: ContestPage, reviewer: str):
         return err("page_not_reviewable")
     if same_user(page.proofreader, reviewer):
         return err("own_page_review")
+    if has_conflict(c, reviewer, page.proofreader):         # (for an admin too, and whatever the distribution)
+        return err("conflict_review", 403)
     if c.review_assignment == 'equal' and page.assigned_to and not same_user(page.assigned_to, reviewer) \
             and not is_contest_admin(c, reviewer):
         return err("not_assigned_to_you", 403)
@@ -4015,6 +4112,8 @@ def api_credit_decision(cid, pid):
         return err("invalid_decision")
     if any(x and same_user(user, x.get("user")) for x in (d.get("first"), d.get("second"))):
         return err("own_page_review")          # nobody decides a dispute they are part of
+    if any(x and has_conflict(c, user, x.get("user")) for x in (d.get("first"), d.get("second"))):
+        return err("conflict_review", 403)
     old_user, old_status = page.proofreader, page.review_status
     if choice == "none":
         _drop_page(c, page, NO_CREDIT)
@@ -4140,6 +4239,9 @@ def api_bulk_review(cid):
             continue
         if same_user(page.proofreader, reviewer):
             skipped_own.append(pid)
+            continue
+        if has_conflict(c, reviewer, page.proofreader):
+            failed.append({"id": pid, "error_code": "conflict_review"})
             continue
         if c.review_assignment == 'equal' and page.assigned_to and not same_user(page.assigned_to, reviewer) \
                 and not is_contest_admin(c, reviewer):

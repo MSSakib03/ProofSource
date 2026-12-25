@@ -79,6 +79,7 @@ class Contest(db.Model):
     admins = db.Column(db.Text, default="")
     juries = db.Column(db.Text, default="")
     excluded_users = db.Column(db.Text, default="")
+    review_conflicts = db.Column(db.Text, default="")     # conflicts of interest, one "Reviewer > User, User" per line
     approval_status = db.Column(db.String(30), default='pending', index=True)
     approved_by = db.Column(db.String(100), nullable=True)
     last_synced_at = db.Column(db.DateTime, nullable=True)

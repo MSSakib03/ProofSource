@@ -488,6 +488,20 @@
                 <span><strong>{{ t('distEqual') }}</strong> — {{ t('distEqualDesc') }}</span>
               </label>
             </div>
+            <!-- conflicts of interest: whose pages a reviewer never gets -->
+            <fieldset v-if="form.review_enabled" :disabled="isLocked('review_conflicts')" class="sm:col-span-2 min-w-0 space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
+              <legend class="contents"><span class="ps-label">{{ t('coiTitle') }}</span></legend>
+              <p class="text-xs text-slate-600 dark:text-slate-400">{{ t('coiHelp') }}</p>
+              <datalist id="ps-coi-reviewers"><option v-for="u in pvList(form.juries)" :key="u" :value="u"></option></datalist>
+              <div v-for="(r, i) in coiRows" :key="i" class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2 sm:items-end rounded-lg border border-slate-200 dark:border-slate-800 p-3 sm:border-0 sm:p-0">
+                <label class="block min-w-0"><span class="block text-xs mb-1">{{ t('juryMember') }}</span>
+                  <input v-model="r.who" @input="coiSync" type="text" list="ps-coi-reviewers" class="ps-input" data-coi-who /></label>
+                <label class="block min-w-0"><span class="block text-xs mb-1">{{ t('coiUsers') }}</span>
+                  <input v-model="r.users" @input="coiSync" type="text" :placeholder="t('excludedUsersPlaceholder')" class="ps-input" /></label>
+                <button type="button" @click="coiRows.splice(i, 1); coiSync()" class="ps-btn ps-btn-quiet-danger justify-self-start">{{ t('remove') }}</button>
+              </div>
+              <button type="button" @click="coiRows.push({ who: '', users: '' })" class="ps-btn ps-btn-sm">+ {{ t('coiAdd') }}</button>
+            </fieldset>
             <div v-if="view === 'edit_config' && active && active.contest.hub_slug && !isLocked('allow_custom_points')" class="space-y-2 sm:col-span-2">
               <label class="flex items-center gap-2 text-xs cursor-pointer">
                 <input type="checkbox" v-model="form.allow_custom_points" />
@@ -1276,6 +1290,7 @@
           <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-bold text-sm text-slate-800 dark:text-slate-200">
             {{ t('juryStatistics') }}
           </div>
+          <p v-if="active.contest.unassigned_pages" class="px-4 py-2 text-xs text-amber-700 dark:text-amber-400 border-b border-slate-200 dark:border-slate-800">{{ t('coiUnassigned').replace('{n}', fmtNum(active.contest.unassigned_pages)) }}</p>
           <div class="overflow-x-auto w-full">
             <table class="ps-stack ps-lb w-full min-w-[500px] text-start border-collapse text-sm">
               <thead><tr class="ps-thead">
@@ -2098,6 +2113,7 @@
           <dd><span v-for="u in pvList(form.excluded_users)" :key="'x' + u" class="ps-chip !py-0 me-1 mb-1">{{ u }}</span></dd></template>
         </dl>
         <dl v-if="form.review_enabled" class="ps-pv border-t border-slate-200 dark:border-slate-800 pt-3">
+          <template v-if="form.review_enabled && form.review_conflicts"><dt>{{ t('coiTitle') }}</dt><dd class="whitespace-pre-line [overflow-wrap:anywhere]">{{ form.review_conflicts }}</dd></template>
           <dt>{{ t('reviewDistribution') }}</dt><dd>{{ form.review_assignment === 'equal' ? t('distEqual') : t('distOpen') }}</dd>
           <dt>{{ t('juryReviewMode') }}</dt><dd>{{ form.jury_mode === 'in_app_validate' ? t('pv_inApp') : t('pv_acceptOnly') }}<span v-if="form.jury_gets_points" class="text-slate-500"> · {{ t('pv_juryPoints') }}</span></dd>
           <dt>{{ t('pv_rejected') }}</dt><dd>{{ form.reject_action === 'instant_revert' ? t('pv_instant') : t('pv_hold') }}</dd>
@@ -2675,7 +2691,7 @@ createApp({
       juryBookId: null, juryStatusFilter: 'pending_review', juryContributor: '',
       juryPage: null, juryLoading: false, juryFailed: false, juryQueue: [], juryQueueTotal: 0, juryPrefetch: null,
       juryPaneTab: safeLoad('ws_jury_pane') || 'preview', zoom: 100, juryNote: '', juryBonus: 0,
-      audit: { entries: [], total: 0, page: 1, per: 50, action: '', shown: '' }, auditActions: AUDIT_ACTIONS,
+      audit: { entries: [], total: 0, page: 1, per: 50, action: '', shown: '' }, auditActions: AUDIT_ACTIONS, coiRows: [],
       bulk: { running: false, progress: 0, result: null, touchWiki: false },
       restore: { checked: false, problems: [], counts: null, exported_at: null, text: '' },
       confirmBox: { open: false, title: '', message: '', danger: false, onYes: () => {} },
@@ -2752,7 +2768,7 @@ createApp({
       const groups = {
         general: ['title', 'wiki_domain', 'slug', 'description', 'link', 'start_time', 'end_time', 'admins', 'announcement_en', 'announcement_bn'],
         rules: ['proofread_points', 'validate_points', 'max_bonus_points', 'excluded_users', 'submission_mode'],
-        review: ['juries', 'review_enabled', 'bulk_review_enabled', 'review_assignment', 'jury_mode', 'jury_gets_points', 'reject_action', 'allow_custom_points']
+        review: ['juries', 'review_conflicts', 'review_enabled', 'bulk_review_enabled', 'review_assignment', 'jury_mode', 'jury_gets_points', 'reject_action', 'allow_custom_points']
       };
       const out = {};
       for (const [tab, keys] of Object.entries(groups)) out[tab] = keys.some(k => this.form[k] !== this.formBase[k]);
@@ -2789,7 +2805,7 @@ createApp({
         ['admins', t('admins'), txt], ['announcement_en', t('announcementEn'), txt], ['announcement_bn', t('announcementBn'), txt],
         ['proofread_points', t('proofreadPoints'), num], ['validate_points', t('validatePoints'), num], ['max_bonus_points', t('maxBonusPoints'), num],
         ['excluded_users', t('excludedUsersLabel'), txt], ['submission_mode', t('submissionMode'), v => t('mode_' + v)],
-        ['juries', t('juries'), txt], ['review_enabled', t('contestReviewType'), v => v ? t('withReview') : t('withoutReview')],
+        ['juries', t('juries'), txt], ['review_conflicts', t('coiTitle'), (v, o) => txt(String(v || '').replace(/\n/g, ' · '), String(o || '').replace(/\n/g, ' · '))], ['review_enabled', t('contestReviewType'), v => v ? t('withReview') : t('withoutReview')],
         ['bulk_review_enabled', t('enableBulkReview'), yes], ['review_assignment', t('reviewDistribution'), v => v === 'equal' ? t('distEqual') : t('distOpen')],
         ['jury_mode', t('juryReviewMode'), v => v === 'in_app_validate' ? t('modeInAppValidate') : t('modeAcceptOnly')],
         ['jury_gets_points', t('juryGetsPoints'), yes], ['reject_action', t('rejectedHandling'), v => v === 'instant_revert' ? t('instantRevert') : t('holdBatchRevert')],
@@ -2972,6 +2988,7 @@ createApp({
     },
     lang() { this.fitUserMenu(); this.fitJuries(); this.fitLb(); },
     'active.contest.juries_list'() { this.fitJuries(); },
+    form(f) { this.coiRows = String(f.review_conflicts || '').split('\n').filter(Boolean).map(l => { const i = l.indexOf('>'); return { who: l.slice(0, i).trim(), users: l.slice(i + 1).trim() }; }); },
     'active.contest.title'() { this.fitJuries(); },
     countdownText() { this.fitJuries(); }
   },
@@ -3921,7 +3938,7 @@ createApp({
         slug: '', title: '', description: '', wiki_domain: 'bn.wikisource.org',
         start_time: now.toISOString().slice(0, 16), end_time: next.toISOString().slice(0, 16),
         proofread_points: 3, validate_points: 0, max_bonus_points: 0, jury_mode: 'accept_reject', jury_gets_points: false,
-        reject_action: 'hold_batch', admins: this.currentUser || '', juries: this.currentUser || '', excluded_users: '', books: '',
+        reject_action: 'hold_batch', admins: this.currentUser || '', juries: this.currentUser || '', excluded_users: '', review_conflicts: '', books: '',
         review_enabled: true, bulk_review_enabled: false, review_assignment: 'open', allow_custom_points: true, announcement_en: '', announcement_bn: '',
         submission_mode: 'auto', link: ''
       };
@@ -4323,6 +4340,11 @@ createApp({
       this.notify(gaps ? this.t('syncPartial') : this.t('syncDone'), gaps ? 'info' : 'success', gaps ? 0 : 1600);
     },
     syncContestNow() { if (this.active) return this.backgroundSync(this.active.contest.id, true); },      // (awaited by "sync, then my pages")
+    /* the conflict-of-interest rows of the form; what is sent is one "Reviewer > User, User" per line. A row filled
+       on one side only is sent as it is: the server says what is missing. */
+    coiSync() {
+      this.form.review_conflicts = this.coiRows.map(r => [r.who.trim(), r.users.trim()]).filter(r => r[0] || r[1]).map(r => r.join(' > ')).join('\n');
+    },
     openEditConfig(keepDraft = false) {
       if (!(keepDraft && this.view === 'edit_config')) this.fieldErr = {};
       const c = this.active.contest;
@@ -4332,7 +4354,7 @@ createApp({
         slug: c.slug, title: c.title, description: c.description, wiki_domain: c.wiki_domain,
         start_time: c.start_time, end_time: c.end_time, proofread_points: c.proofread_points, validate_points: c.validate_points,
         max_bonus_points: c.max_bonus_points || 0, jury_mode: c.jury_mode, jury_gets_points: c.jury_gets_points,
-        reject_action: c.reject_action, admins: c.admins, juries: c.juries, excluded_users: c.excluded_users || '', books: '',
+        reject_action: c.reject_action, admins: c.admins, juries: c.juries, excluded_users: c.excluded_users || '', review_conflicts: c.review_conflicts || '', books: '',
         review_enabled: c.review_enabled, bulk_review_enabled: c.bulk_review_enabled,
         review_assignment: c.review_assignment || 'open', allow_custom_points: c.allow_custom_points,
         announcement_en: c.announcement_en || '', announcement_bn: c.announcement_bn || '',
