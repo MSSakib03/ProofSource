@@ -295,6 +295,15 @@ class RejectedCentralTests(Base):
         for who in (None, "Zed"):
             self.assertEqual(self.seen_by(who), [404, 404, 404], who)
 
+    def test_the_home_list_shows_the_same(self):
+        for who, seen in (("Org", True), ("CoC", True), ("PA", True), ("PB", True), ("Sysop", True), (None, False), ("Zed", False)):
+            client = A.app.test_client()
+            if who:
+                self.login(who, client)
+            d = client.get("/api/contests").json
+            self.assertEqual(sorted(c["id"] for c in d["contests"]), self.kids if seen else [], who)
+            self.assertEqual([h["slug"] for h in d["centrals"]], ["indic"] if seen else [], who)
+
     def test_seeing_is_not_managing(self):
         pb = self.login("PB", A.app.test_client())
         r = pb.post(f"/api/contests/{self.kids[0]}/config", json={"description": "x"})     # PB is the admin of the other project

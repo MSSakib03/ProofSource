@@ -2318,11 +2318,8 @@ def api_list_contests():
     result = []
     for c in contests:
         is_adm = is_contest_admin(c, current_user)
-        if c.approval_status in ('rejected', 'pending') and not is_adm:
-            # approval check only when needed (it calls the wiki API)
-            if not can_approve_contest(c, current_user):
-                if c.approval_status == 'rejected':
-                    continue
+        if c.approval_status == 'rejected' and not can_see_contest(c, current_user):
+            continue        # (the list and the contest's own address agree on who sees a rejected contest)
         can_approve = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user and not c.hub_id else False
         cnt = counts.get(c.id, {"listed": 0, "accepted": 0, "pending": 0})
         result.append({
