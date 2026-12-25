@@ -684,23 +684,25 @@ def find_contest_by_slug(slug: str):
 
 
 def live_contest(cid: int) -> Contest:
-    """A contest that is not in the trash (a trashed one is gone for everybody but the tool admin)."""
+    """The contest a request is about: not in the trash (a trashed one is gone for everybody but the tool
+    admin), and not a rejected one that this person cannot see. Every route of a contest goes through here,
+    so a hidden contest answers "not found" everywhere, not only on its own page."""
     c = db.session.get(Contest, cid) if cid <= MAX_ID else None
     if c is None or c.deleted_at:
+        abort(404)
+    if c.approval_status == "rejected" and not can_see_contest(c, get_current_user()):
         abort(404)
     return c
 
 
 def can_see_contest(c: Contest, user: str) -> bool:
-    """A rejected contest exists only for its admins and for those who can approve it."""
-    return c.approval_status != "rejected" or is_contest_admin(c, user) or can_approve_contest(c, user)
+    """A rejected contest exists only for its admins and for those who can approve it; a project of a central
+    contest for everybody who can see that central contest (its page lists the projects and links to them)."""
+    return c.approval_status != "rejected" or is_contest_admin(c, user) or can_approve_contest(c, user) \
+        or bool(c.hub_id and c.hub and can_see_central(c.hub, user))
 
 
-def visible_contest(cid: int) -> Contest:
-    c = live_contest(cid)
-    if not can_see_contest(c, get_current_user()):
-        abort(404)
-    return c
+visible_contest = live_contest
 
 
 def live_hub(slug: str) -> Hub:
@@ -1433,6 +1435,52 @@ def _release_sync_lock(contest_id: int) -> None:
     db.session.commit()
 
 
+def settle_kept_books(contest: Contest) -> int:
+    """A book removed with its points kept is no longer read from the wiki, but the rules of the contest go on
+    holding for the pages it left behind: an excluded user (or an excluded page) has nothing in the contest,
+    and neither has a page proofread outside the dates. Without this the leaderboard (which never shows an
+    excluded user) and every other number would disagree, and such a page would stay in the review queue.
+    What is put aside here returns, with the decision it had, when the rule is taken back; never a page that
+    was below Proofread when the wiki was last read (it had stopped counting for that reason as well).
+    Nothing here needs the wiki. Returns the number of pages that changed."""
+    changed = 0
+    gone = excluded_user_keys(contest)
+    for b in contest.books:
+        if b.is_active:
+            continue
+        start_t, end_t = b.window(contest)
+        end_t = last_moment(end_t)
+        off = parse_excluded_pages_spec(b.excluded_pages)
+        pts = get_book_points(contest, b)
+        rows = ContestPage.query.filter(ContestPage.book_id == b.id, ContestPage.proofreader.isnot(None),
+                                        ContestPage.review_status.in_(LISTED_STATUSES + ('reverted',))).all()
+        for p in rows:
+            reason = ("excluded" if p.page_number in off or canonical_username(p.proofreader).lower() in gone
+                      else OUTSIDE_WINDOW if p.proofread_time and not start_t <= p.proofread_time <= end_t else None)
+            if p.review_status != 'reverted':
+                if reason:
+                    _drop_page(contest, p, reason)
+                    changed += 1
+            elif p.revert_reason in ("excluded", OUTSIDE_WINDOW) and p.reverted_from in LISTED_STATUSES:
+                if reason:
+                    p.revert_reason = reason        # (the other of the two rules holds now)
+                    continue
+                if (p.wiki_level or 0) < 3:
+                    continue
+                back = p.reverted_from
+                log_action(contest.id, "page_restored", p.page_title, old="reverted", new=back,
+                           details={"proofreader": p.proofreader,
+                                    "reason": "exclusion_removed" if p.revert_reason == "excluded" else "dates_changed"},
+                           username=SYNC_ACTOR)
+                p.review_status, p.base_points = back, pts
+                if back == 'pending_review':
+                    p.reviewed_by = p.reviewed_at = p.jury_note = None
+                    p.bonus_points = 0
+                _clear_revert(p)
+                changed += 1
+    return changed
+
+
 def sync_book_if_free(contest: Contest, book: IndexBook, full: bool, deadline: float = None) -> None:
     """Sync one book right away unless a sync of this contest is already running; then that sync (or the next
     one) picks the book up, so two workers never insert the same pages."""
@@ -1442,7 +1490,10 @@ def sync_book_if_free(contest: Contest, book: IndexBook, full: bool, deadline: f
         return
     book_id = book.id
     try:
-        sync_book_with_wikisource(contest, book, full=full, deadline=deadline or sync_deadline())
+        if book.is_active:
+            sync_book_with_wikisource(contest, book, full=full, deadline=deadline or sync_deadline())
+        elif not contest.closed_at and settle_kept_books(contest):      # (its own dates or excluded pages changed)
+            db.session.commit()
     except Exception:
         db.session.rollback()
         contest.last_synced_at = None       # not read (completely): the next visit tries again
@@ -1487,6 +1538,8 @@ def sync_contest_books(contest: Contest, full: bool = False, deadline: float = N
             # (a large contest finishes this over several time-sliced syncs, as usual)
             forget_page_revs(contest_id=contest.id)
             contest.rules_version = RULES_VERSION
+            db.session.commit()
+        if settle_kept_books(contest):
             db.session.commit()
         books = sorted((b for b in contest.books if b.is_active), key=lambda b: (b.last_synced_at or datetime.min, b.id))
         ids = [b.id for b in books]
@@ -2265,11 +2318,8 @@ def api_list_contests():
     result = []
     for c in contests:
         is_adm = is_contest_admin(c, current_user)
-        if c.approval_status in ('rejected', 'pending') and not is_adm:
-            # approval check only when needed (it calls the wiki API)
-            if not can_approve_contest(c, current_user):
-                if c.approval_status == 'rejected':
-                    continue
+        if c.approval_status == 'rejected' and not can_see_contest(c, current_user):
+            continue        # (the list and the contest's own address agree on who sees a rejected contest)
         can_approve = can_approve_contest(c, current_user) if c.approval_status == 'pending' and current_user and not c.hub_id else False
         cnt = counts.get(c.id, {"listed": 0, "accepted": 0, "pending": 0})
         result.append({
@@ -3507,6 +3557,8 @@ def _notice_access(c: Contest):
         return None, err("login_required", 401)
     if not (is_reviewer(c, user) or is_contest_admin(c, user)):
         return None, err("unauthorized", 403)
+    if c.approval_status != "approved":
+        return None, err("contest_awaiting_approval")       # nothing is posted on a wiki for a contest that is not approved
     return user, None
 
 
@@ -3606,7 +3658,8 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
             load[key(name)] += n
     for name, n in (db.session.query(ContestPage.assigned_to, func.count(ContestPage.id))
                     .filter(ContestPage.contest_id == contest.id, ContestPage.review_status == 'pending_review',
-                            ContestPage.assigned_to.isnot(None))
+                            ContestPage.assigned_to.isnot(None),
+                            func.lower(ContestPage.assigned_to) != func.lower(func.coalesce(ContestPage.proofreader, "")))
                     .group_by(ContestPage.assigned_to).all()):
         if name and key(name) in load:
             load[key(name)] += n
@@ -3614,7 +3667,8 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     unassigned = (ContestPage.query.filter(ContestPage.contest_id == contest.id,
                                            ContestPage.review_status == 'pending_review',
                                            or_(ContestPage.assigned_to.is_(None),
-                                               ~func.lower(ContestPage.assigned_to).in_(list(load.keys()))))
+                                               ~func.lower(ContestPage.assigned_to).in_(list(load.keys())),
+                                               func.lower(ContestPage.assigned_to) == func.lower(ContestPage.proofreader)))
                   .order_by(ContestPage.book_id, ContestPage.page_number).all())
     if not unassigned:
         return {"assigned": 0}
@@ -3630,7 +3684,13 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
         if prev and prev != own and load[prev] < target:
             pick = prev
         else:
-            candidates = [j for j in load if j != own] or list(load)
+            candidates = [j for j in load if j != own]
+            if not candidates:
+                # its proofreader is the only reviewer: nobody can be given it (they may not review their own
+                # page, and it would count as waiting with them for ever). It stays free for an admin, and
+                # goes to the next reviewer who is added.
+                p.assigned_to = None
+                continue
             pick = min(candidates, key=lambda j: (load[j], j))
         p.assigned_to = jl[pick]
         load[pick] += 1
@@ -3893,6 +3953,8 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
     old_status = page.review_status
     page.review_status = decision
     _settle_validation(page)
+    if saved and reject_edit:
+        _set_validator(page, None)      # set back on the wiki: no validation is left on it (a full read finds the same)
     page.reviewed_by = reviewer
     page.reviewed_at = utcnow()
     page.jury_note = (note or "")[:500]
@@ -4127,6 +4189,8 @@ def api_batch_revert(cid):
     reviewer = get_current_user()
     if not is_contest_admin(c, reviewer):
         return err("unauthorized", 403)
+    if c.approval_status != "approved":
+        return err("contest_awaiting_approval")             # (as every other action that edits the wiki)
     creds = get_oauth_creds()
     data = json_body()
     after_id = to_int(data.get("after_id"), 0, 0, 2**62)
@@ -4661,8 +4725,10 @@ def can_approve_central(h: Hub, user: str, domains=None) -> bool:
 
 
 def can_see_central(h: Hub, user: str) -> bool:
-    """As can_see_contest: a rejected one exists only for its admins and for those who can approve it."""
-    return h.approval_status != "rejected" or is_central_admin(h, user) or can_approve_central(h, user)
+    """As can_see_contest: a rejected one exists only for its admins and for those who can approve it; and for
+    the admins of its projects, whose own project page links to it."""
+    return h.approval_status != "rejected" or is_central_admin(h, user) or can_approve_central(h, user) \
+        or any(is_listed_admin(c, user) for c in h.contests)
 
 
 def _parse_projects(raw) -> list:
