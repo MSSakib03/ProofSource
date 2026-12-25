@@ -206,6 +206,7 @@ Click **Create Contest** on the home page and fill in:
 | Excluded users | Bots are excluded automatically. |
 | Review | *With Review*, or *Without Review* (like a Proofread Week). |
 | Review distribution | *Open for all* or *Equal share*. |
+| Conflicts of interest | Whose pages a reviewer never gets, for example a relative's; another reviewer gets them. Holds both ways, in both distributions and for admins too. Only admins see the list. |
 | Review mode | Accept/reject in the tool only, or validate directly on Wikisource. |
 | Submission | *Automatic*, *Semi-automatic (enrol)* or *Manual submission* (see [How your pages enter the contest](#how-your-pages-enter-the-contest)). Switching to automatic lists every page that is waiting; switching to semi-automatic lists the waiting pages of enrolled participants. |
 | Rejected pages | Revert in one batch after the contest, or immediately. |
@@ -237,7 +238,8 @@ If the contest is rejected, its page says so to its organisers: only its admins 
 With **Equal share**, pending pages are divided equally among reviewers, keeping consecutive pages of the same book together.
 - Turned on **before** the contest, new pages are shared out as they arrive.
 - Turned on **midway**, pages already reviewed count toward each reviewer's share. Example: 1000 pages and 5 reviewers means 200 each, so a reviewer who already did 20 gets 180 more.
-- Changing the reviewer list re-balances the pages.
+- Changing the reviewer list or the conflicts of interest re-balances the pages.
+- Nobody ever gets their own pages.
 - Each reviewer's **Review (n)** button counts the pages waiting in their own share, and **Reviewer Statistics** gets a **Pending** column: the pages waiting with each reviewer.
 - As an admin, switch between **Mine / All** in the review panel.
 
