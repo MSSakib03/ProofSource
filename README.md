@@ -229,7 +229,7 @@ If the contest is rejected, its page says so to its organisers: only its admins 
 - **Books:** every book is one row; **Edit** opens it to set custom points, excluded pages and a book-specific time window, then press **Save book**. Books are saved one at a time, not with **Save Configuration**.
   - Excluded pages: `1-5, 12` excludes pages 1 to 5 and page 12. Invalid input is rejected with a message.
   - An empty book window means the contest window applies. A book window must lie inside the contest dates.
-- **Removing a book:** *Retain Proofread Pages & Points* stops tracking but keeps earned points; *Delete Book & Deduct Points* removes its pages and points.
+- **Removing a book:** *Retain Proofread Pages & Points* stops tracking but keeps earned points; *Delete Book & Deduct Points* removes its pages and points. The rules of the contest still apply to the kept pages: if you later exclude a user or a page of that book, or move the dates, the pages concerned stop counting, and they count again when you take the change back.
 - **Changing the slug** keeps old links working; they redirect to the new one.
 - **Notice Board:** shown on the dashboard when filled in, completely hidden when empty. Supports `[[Page|text]]`, `[https://link text]` and `'''bold'''`.
 
