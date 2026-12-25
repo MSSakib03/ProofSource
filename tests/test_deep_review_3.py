@@ -4,7 +4,7 @@ pages of a book that was removed with its points kept, and a rejected central co
 seen by the same people. No network."""
 from datetime import timedelta
 
-from test_app import A, Base, db, Contest, ContestPage, utcnow  # noqa: F401 (sets up the path and mocks first)
+from test_app import A, Base, db, live, Contest, ContestPage, utcnow  # noqa: F401 (sets up the path and mocks first)
 from models import IndexBook
 
 FMT = "%Y-%m-%dT%H:%M"
@@ -202,6 +202,65 @@ class KeptBookTests(Base):
         self.assertEqual(self.rows("status", "bonus", "by", "note"), self.before)
         with A.app.app_context():
             self.assertEqual(A.AuditLog.query.filter_by(contest_id=self.cid, action="page_reverted").count(), 0)
+
+
+class KeptBookBelowProofreadTests(Base):
+    def test_a_page_that_was_set_back_on_the_wiki_does_not_return(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1), 2: ("Alice", 3, 2)})
+        sync = lambda: self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
+        sync()
+        A.fetch_live_book_pages_from_wiki = live({1: ("Alice", 1, 9), 2: ("Alice", 3, 2)})      # page 1 set back on the wiki
+        sync()
+        self.assertTrue(self.c.post(f"/api/contests/{cid}/config", json={"excluded_users": "Alice"}).json["success"])
+        sync()
+        with A.app.app_context():
+            bid = IndexBook.query.filter_by(contest_id=cid).first().id
+            self.assertEqual([(p.review_status, p.revert_reason, p.wiki_level) for p in ContestPage.query.filter_by(contest_id=cid).order_by(ContestPage.page_number)],
+                             [("reverted", "excluded", 1), ("reverted", "excluded", 3)])
+        self.assertTrue(self.c.post(f"/api/contests/{cid}/books/{bid}/remove", json={"mode": "keep_points"}).json["success"])
+        self.assertTrue(self.c.post(f"/api/contests/{cid}/config", json={"excluded_users": ""}).json["success"])
+        sync()
+        with A.app.app_context():
+            self.assertEqual([p.review_status for p in ContestPage.query.filter_by(contest_id=cid).order_by(ContestPage.page_number)],
+                             ["reverted", "pending_review"])
+
+
+class OwnPageIsNotAssignedTests(Base):
+    """Equal share: a page is never given to its own proofreader, who may not review it."""
+    def setUp(self):
+        super().setUp()
+        self.cid = self.make_contest(entries={1: ("Rev", 3, 1), 2: ("Rev", 3, 2), 3: ("Alice", 3, 3)},
+                                     juries="Rev", review_assignment="equal")
+        self.c.post(f"/api/contests/{self.cid}/sync", json={"force": True})
+
+    def given(self):
+        with A.app.app_context():
+            return [p.assigned_to for p in ContestPage.query.filter_by(contest_id=self.cid).order_by(ContestPage.page_number)]
+
+    def test_the_only_reviewer_is_not_given_their_own_pages(self):
+        self.assertEqual(self.given(), [None, None, "Rev"])
+        stats = {j["username"]: j["waiting"] for j in self.c.get(f"/api/contests/{self.cid}").json["jury_stats"]}
+        self.assertEqual(stats, {"Rev": 1})
+        rev = self.login("Rev", A.app.test_client())
+        mine = rev.get(f"/api/contests/{self.cid}/jury/next-page").json["my_stats"]
+        self.assertEqual((mine["assigned_pending"], mine["waiting"]), (1, 1))
+
+    def test_an_admin_can_still_review_them_and_a_new_reviewer_gets_them(self):
+        with A.app.app_context():
+            first = ContestPage.query.filter_by(contest_id=self.cid, page_number=1).first().id
+        r = self.c.post(f"/api/contests/{self.cid}/jury/submit", json={"page_id": first, "decision": "accepted"})
+        self.assertTrue(r.json.get("success"), r.json)
+        self.assertTrue(self.c.post(f"/api/contests/{self.cid}/config", json={"juries": "Rev, Rev2"}).json["success"])
+        given = self.given()
+        self.assertEqual(given[1], "Rev2")
+        self.assertNotIn(None, given[1:])
+
+    def test_pages_given_to_their_proofreader_before_are_taken_back(self):
+        with A.app.app_context():
+            ContestPage.query.filter_by(contest_id=self.cid, page_number=1).update({"assigned_to": "Rev"})
+            db.session.commit()
+        self.c.post(f"/api/contests/{self.cid}/sync", json={"force": True})
+        self.assertEqual(self.given(), [None, None, "Rev"])
 
 
 class RejectedCentralTests(Base):

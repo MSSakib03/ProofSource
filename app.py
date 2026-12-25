@@ -1440,8 +1440,9 @@ def settle_kept_books(contest: Contest) -> int:
     holding for the pages it left behind: an excluded user (or an excluded page) has nothing in the contest,
     and neither has a page proofread outside the dates. Without this the leaderboard (which never shows an
     excluded user) and every other number would disagree, and such a page would stay in the review queue.
-    What is put aside here returns, with the decision it had, when the rule is taken back. Nothing here
-    needs the wiki. Returns the number of pages that changed."""
+    What is put aside here returns, with the decision it had, when the rule is taken back; never a page that
+    was below Proofread when the wiki was last read (it had stopped counting for that reason as well).
+    Nothing here needs the wiki. Returns the number of pages that changed."""
     changed = 0
     gone = excluded_user_keys(contest)
     for b in contest.books:
@@ -1463,6 +1464,8 @@ def settle_kept_books(contest: Contest) -> int:
             elif p.revert_reason in ("excluded", OUTSIDE_WINDOW) and p.reverted_from in LISTED_STATUSES:
                 if reason:
                     p.revert_reason = reason        # (the other of the two rules holds now)
+                    continue
+                if (p.wiki_level or 0) < 3:
                     continue
                 back = p.reverted_from
                 log_action(contest.id, "page_restored", p.page_title, old="reverted", new=back,
@@ -3658,7 +3661,8 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
             load[key(name)] += n
     for name, n in (db.session.query(ContestPage.assigned_to, func.count(ContestPage.id))
                     .filter(ContestPage.contest_id == contest.id, ContestPage.review_status == 'pending_review',
-                            ContestPage.assigned_to.isnot(None))
+                            ContestPage.assigned_to.isnot(None),
+                            func.lower(ContestPage.assigned_to) != func.lower(func.coalesce(ContestPage.proofreader, "")))
                     .group_by(ContestPage.assigned_to).all()):
         if name and key(name) in load:
             load[key(name)] += n
@@ -3666,7 +3670,8 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
     unassigned = (ContestPage.query.filter(ContestPage.contest_id == contest.id,
                                            ContestPage.review_status == 'pending_review',
                                            or_(ContestPage.assigned_to.is_(None),
-                                               ~func.lower(ContestPage.assigned_to).in_(list(load.keys()))))
+                                               ~func.lower(ContestPage.assigned_to).in_(list(load.keys())),
+                                               func.lower(ContestPage.assigned_to) == func.lower(ContestPage.proofreader)))
                   .order_by(ContestPage.book_id, ContestPage.page_number).all())
     if not unassigned:
         return {"assigned": 0}
@@ -3682,7 +3687,13 @@ def assign_pending(contest: Contest, rebalance: bool = False) -> dict:
         if prev and prev != own and load[prev] < target:
             pick = prev
         else:
-            candidates = [j for j in load if j != own] or list(load)
+            candidates = [j for j in load if j != own]
+            if not candidates:
+                # its proofreader is the only reviewer: nobody can be given it (they may not review their own
+                # page, and it would count as waiting with them for ever). It stays free for an admin, and
+                # goes to the next reviewer who is added.
+                p.assigned_to = None
+                continue
             pick = min(candidates, key=lambda j: (load[j], j))
         p.assigned_to = jl[pick]
         load[pick] += 1
