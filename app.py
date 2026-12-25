@@ -3953,6 +3953,8 @@ def _apply_review(c: Contest, page: ContestPage, reviewer: str, decision: str, b
     old_status = page.review_status
     page.review_status = decision
     _settle_validation(page)
+    if saved and reject_edit:
+        _set_validator(page, None)      # set back on the wiki: no validation is left on it (a full read finds the same)
     page.reviewed_by = reviewer
     page.reviewed_at = utcnow()
     page.jury_note = (note or "")[:500]

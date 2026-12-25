@@ -263,6 +263,25 @@ class OwnPageIsNotAssignedTests(Base):
         self.assertEqual(self.given(), [None, None, "Rev"])
 
 
+class RejectedAndSetBackTests(Base):
+    def test_a_page_set_back_by_its_rejection_keeps_no_validator(self):
+        """As a full read of the wiki finds: the page is "Not proofread" now, nobody has validated it."""
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)}, reject_action="instant_revert", validate_points=2)
+        self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
+        with A.app.app_context():
+            p = ContestPage.query.filter_by(contest_id=cid).first()
+            p.validator, p.wiki_level, pid = "Val", 4, p.id
+            db.session.commit()
+        self.assertEqual(self.c.get(f"/api/contests/{cid}").json["stats"]["validated_pages"], 1)
+        self.login("Rev")
+        r = self.c.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": "rejected", "jury_note": "x"})
+        self.assertTrue(r.json.get("success"), r.json)
+        with A.app.app_context():
+            p = db.session.get(ContestPage, pid)
+            self.assertEqual((p.review_status, p.wiki_level, p.validator), ("rejected", 1, None))
+        self.assertEqual(self.c.get(f"/api/contests/{cid}").json["stats"]["validated_pages"], 0)
+
+
 class RejectedCentralTests(Base):
     """A rejected central contest and its projects are seen by the same people: the admins of the central
     contest, the admins of its projects, and those who can approve it."""
