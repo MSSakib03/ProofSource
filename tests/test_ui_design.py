@@ -30,7 +30,7 @@ class ButtonRules(unittest.TestCase):
             self.fail("hand-built coloured button: " + m.group(0)[:120])
 
     def test_review_decisions_share_one_size(self):
-        for cls in ("ps-btn-outline-danger", "ps-btn-outline-warn", "ps-btn-success"):
+        for cls in ("ps-btn-outline-danger", "ps-btn-success"):          # the panel: Reject and Accept
             self.assertRegex(self.page, r"ps-btn ps-btn-lg ps-btn-wrap " + cls)
 
     def test_close_buttons_use_an_icon_not_a_glyph(self):

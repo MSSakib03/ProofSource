@@ -599,10 +599,9 @@
 .ps-lbm .is-accepted { --lb-c: var(--ps-success); --lb-t: #047857; }
 .ps-lbm .is-pending { --lb-c: var(--q-proofread); --lb-t: #b45309; }
 .ps-lbm .is-needs_fix { --lb-c: #ea580c; --lb-t: #c2410c; }
-.ps-lbm .is-rejected { --lb-c: var(--ps-destructive); --lb-t: #be123c; }
 .ps-lbm .is-validated { --lb-c: #7c3aed; }
 .ps-lbm .is-reverted { --lb-c: var(--ps-text-subtle); }
-.dark .ps-lbm .is-accepted, .dark .ps-lbm .is-pending, .dark .ps-lbm .is-rejected { --lb-t: var(--lb-c); }
+.dark .ps-lbm .is-accepted, .dark .ps-lbm .is-pending { --lb-t: var(--lb-c); }
 .dark .ps-lbm .is-needs_fix { --lb-c: #fb923c; --lb-t: #fb923c; }
 .dark .ps-lbm .is-validated { --lb-c: #a78bfa; }
 

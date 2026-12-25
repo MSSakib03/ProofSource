@@ -98,7 +98,7 @@ The organizers choose one of three submission modes; the contest page shows whic
 
 ### My Pages
 **My Pages** opens your own page (`…/me`) with:
-- your rank, proofread, accepted and pending counts and total points; *Needs Fix* and *Rejected* appear when you have such pages
+- your rank, proofread, accepted and pending counts and total points; *Needs Fix* appears when you have such pages
 - a breakdown by book, the book with the most pages first; the first five are shown and **Show more** opens the rest
 - every page with its status and the reviewer's note, with the reviewer's name before it; a page that is waiting for review again shows no earlier verdict (on phones: page names are shortened, status and points share one line, and the note appears only when there is one)
 - under a page that was put aside, the reason (for example *Status set back on the wiki* or *Outside the contest dates*); under your own *Needs Fix* pages, an **Edit on Wiki** link
@@ -147,7 +147,7 @@ A revision without a quality tag (broken page markup) does not change the page's
 
 **Points:** in contests *with review*, points are added when a page is **accepted**. In contests *without review*, every eligible page counts directly. Validation earns points only if the contest gives validation points. Validation points are automatic: validated pages are never listed for review, and validating a page that was proofread *before* the contest still counts (the first Proofread → Validated change must happen inside the contest, by someone other than the proofreader). Example: 3 points per proofread and 1 per validation, 5 proofread + 3 validated = 18 points. After the contest has ended, the contest page says that the results are not final yet as long as pages are still waiting for review.
 
-**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs Fix, Rejected, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). In contests with review the CSV and wikitable exports show the bonus as well; the wikitable leaves out Pending, Needs Fix and Rejected. Automatically rejected pages are in neither.
+**Leaderboard columns:** *with review* — Proofread, Accepted, Pending, Needs Fix, Points; *without review* — Proofread, Points (no Accepted column, every eligible page is auto-accepted). A **Validated** column is added whenever validation earns points (and **Rejected** — **Rejected automatically** in contests with review — when a page stopped qualifying). In contests with review the CSV and wikitable exports show the bonus as well; the wikitable leaves out Pending, Needs Fix and Rejected. Automatically rejected pages are in neither.
 
 ---
 
@@ -156,7 +156,7 @@ A revision without a quality tag (broken page markup) does not change the page's
 If you are a reviewer, the contest page shows a **Review (n)** button. The number is the number of pages the panel opens with: the pages waiting for review, never your own; in *Equal share*, the pages waiting in your own share (also for an admin who is one of the reviewers).
 
 ### The review panel
-- **Filters:** book, participant and status (pending / accepted / needs fix / rejected / all).
+- **Filters:** book, participant and status (pending / accepted / needs fix / all).
 - **Page chips:** all pages in the filter are listed at the top; click one to open it.
 - **Views:** **Rendered View**, **Wikitext** and **Diff (1st vs Latest)** (the first revision against the latest). **Wikitext** is for reading: its fields are greyed, and **Edit on Wiki** opens the page for editing on the wiki. Only in a contest that validates directly on Wikisource is this tab the **Wikitext Editor**; what you change there is saved on Wikisource when you accept the page. The scanned page is on the right, with zoom.
 - **Quick Feedback:** one-click notes such as "Spelling errors", or write your own. When a page comes back after a fix, the note it got last time is shown next to the field as **Earlier note**; it is not filled in again.
@@ -247,7 +247,7 @@ With **Equal share**, pending pages are divided equally among reviewers, keeping
 - **Generate WikiTable Result Code:** the leaderboard and reviewer statistics as wiki tables, ready to paste on-wiki; the **Copy** button next to it copies the code.
 - **Download Leaderboard CSV**
 - A daily proofreading chart.
-- **Revert Rejected to Not Proofread:** with the batch rule, set rejected pages back to *Not proofread* after the contest (one click works through all of them).
+- **Set pages needing a fix to Not Proofread:** with the batch rule, set the pages the reviewers rejected (and nobody has edited since) back to *Not proofread* after the contest (one click works through all of them).
 
 ### Messages to participants
 On a participant's page, reviewers and admins see **Message about pages** when that person has pages that *need a fix* or were *not accepted*. A message is prefilled (with the reviewer's reasons), freely editable wikitext, and is posted on the participant's talk page on the wiki with your account. A page already mentioned is not offered again until it gets a new decision.

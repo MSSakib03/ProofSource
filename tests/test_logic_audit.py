@@ -1,8 +1,10 @@
 """Regression tests for the logic audit of the review and sync rules. No network."""
-from datetime import timedelta
+import unittest
+from datetime import datetime, timedelta
 
 from test_app import A, Base, db, Contest, ContestPage, utcnow  # noqa: F401 (sets up the path and mocks first)
 from models import IndexBook  # noqa: E402
+import wiki_engine  # noqa: E402
 
 
 def live(rev, latest=None, user="Alice", when=-timedelta(days=1)):
@@ -54,6 +56,65 @@ class CorrectedPagesReturnToReview(Base):
         A.fetch_live_book_pages_from_wiki = live(15, when=timedelta(minutes=5))
         self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
         self.assertEqual(self._status(pid), "pending_review")
+
+
+class RejectedMeansNeedsFix(Base):
+    """The panel says Reject; to everybody else the page needs a fix."""
+
+    _reviewed, _status = CorrectedPagesReturnToReview._reviewed, CorrectedPagesReturnToReview._status
+
+    def test_an_ordinary_correction_sends_a_rejected_page_back(self):
+        cid, pid = self._reviewed("rejected")
+        A.fetch_live_book_pages_from_wiki = live(11, latest=12)
+        self.c.post(f"/api/contests/{cid}/sync", json={"force": True})
+        self.assertEqual(self._status(pid), "pending_review")
+
+    def test_it_is_counted_listed_and_filtered_as_needs_fix(self):
+        cid, pid = self._reviewed("rejected")
+        d = self.c.get(f"/api/contests/{cid}").json
+        row = next(r for r in d["leaderboard"] if r["username"] == "Alice")
+        self.assertEqual((row["needs_fix"], "rejected" in row), (1, False))
+        mine = self.c.get(f"/api/contests/{cid}/user/Alice/pages?status=needs_fix").json
+        self.assertEqual([p["id"] for p in mine["pages"]], [pid])
+        with A.app.app_context():
+            queue = A._review_query(db.session.get(Contest, cid), "Rev", status="needs_fix").all()
+            self.assertEqual([p.id for p in queue], [pid])
+
+
+class BatchRevertLeavesCorrections(unittest.TestCase):
+    """A page edited after its review is not set back, even before a sync has seen the edit."""
+
+    def test_a_page_edited_after_the_review_is_skipped(self):
+        class Answer:
+            def __init__(self, data):
+                self.data = data
+
+            def json(self):
+                return self.data
+
+        class Session:
+            headers = {}
+            saved = []
+
+            def get(self, url, params=None, timeout=None):
+                if params.get("meta") == "userinfo":
+                    return Answer({"query": {"userinfo": {"name": "Rev", "rights": []}}})
+                page = {"revisions": [{"revid": 12, "timestamp": "2026-03-02T10:00:00Z", "slots": {"main": {
+                    "*": '<noinclude><pagequality level="3" user="Alice" /></noinclude>text<noinclude></noinclude>'}}}]}
+                return Answer({"query": {"pages": {"1": page}}})
+
+            def post(self, *a, **k):
+                self.saved.append(1)
+
+        real = wiki_engine.requests.Session
+        wiki_engine.requests.Session = Session
+        try:
+            res = wiki_engine.edit_wikisource_live("bn.wikisource.org", "Page:B/1", 1, "Rev", "", "", "", "s",
+                                                   oauth_creds={"access_token": "x"}, expect_level=3,
+                                                   unchanged_since=datetime(2026, 3, 1))
+        finally:
+            wiki_engine.requests.Session = real
+        self.assertEqual((res["saved_on_wiki"], res.get("skipped"), Session.saved), (False, True, []))
 
 
 class SmallRules(Base):
