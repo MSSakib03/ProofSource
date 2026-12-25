@@ -1262,11 +1262,13 @@ def edit_wikisource_live(
     fetch_existing_if_empty: bool = False,
     base_revid: int = None,
     expect_level: int = None,
+    unchanged_since: datetime = None,
 ) -> dict:
     """Saves a page on the wiki as the logged-in user.
     base_revid: the revision the reviewer was looking at. If the page has changed since, the text on the
       wiki is kept as it is (only the level changes): the reviewer's older copy never overwrites a newer edit.
-    expect_level: skip the page (saved_on_wiki False, skipped True) when its current level is another one."""
+    expect_level: skip the page (saved_on_wiki False, skipped True) when its current level is another one.
+    unchanged_since: (naive UTC) skip the page when it has been edited after that moment."""
     if not oauth_creds or not oauth_creds.get("access_token"):
         return {"saved_on_wiki": False, "error": "Please log in with MediaWiki Login first."}
 
@@ -1295,7 +1297,7 @@ def edit_wikisource_live(
             "action": "query",
             "titles": page_title,
             "prop": "revisions",
-            "rvprop": "ids|user|content",      # read as the reviewer, so what is saved is based on what is there now
+            "rvprop": "ids|timestamp|user|content",      # read as the reviewer, so what is saved is based on what is there now
             "rvlimit": 1,
             "rvslots": "main",
             "format": "json"
@@ -1315,6 +1317,10 @@ def edit_wikisource_live(
         if expect_level is not None and curr_parsed["level"] != expect_level:
             return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
                     "error": "The page is no longer at the expected level on the wiki."}
+        edited = (revs[0].get("timestamp") or "").rstrip("Z")
+        if unchanged_since and edited and datetime.fromisoformat(edited) > unchanged_since:
+            return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
+                    "error": "The page was edited after the review."}
         if level == 4 and curr_parsed["level"] < 3:
             # set back since the tool read it: nothing proofread to validate, and marking it Proofread in the
             # reviewer's name would take the page from its proofreader

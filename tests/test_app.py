@@ -719,7 +719,7 @@ class ValidationTests(Base):
         self.assertEqual(lines[1], "1,Alice,1,1,4")
         cid2 = self.make_contest(review=True, slug="t2", validate_points=0)
         head2 = self.c.get(f"/api/contests/{cid2}/export-csv").data.decode("utf-8-sig").splitlines()[0]
-        self.assertEqual(head2, "Rank,Participant,Proofread,Accepted,Pending,Needs Fix,Rejected,Bonus Points,Total Points")
+        self.assertEqual(head2, "Rank,Participant,Proofread,Accepted,Pending,Needs Fix,Bonus Points,Total Points")
 
 
 class ReproofreadTests(unittest.TestCase):

@@ -159,7 +159,7 @@ class NoticeTests(Base):
         self.assertEqual(d["count"], 2)
         self.assertEqual(set(d["page_ids"]), {self.ids[1], self.ids[2]})
         self.assertIn("সংশোধন প্রয়োজন", d["text"])
-        self.assertIn("গৃহীত হয়নি", d["text"])
+        self.assertNotIn("গৃহীত হয়নি", d["text"])          # one list: rejected pages need a fix too
         self.assertIn("# [[Page:Book.pdf/1|Book.pdf/১]]; ফুটনোট বাদ", d["text"].replace("\n", "\n"))
         self.assertNotIn("Bob", d["text"])
 

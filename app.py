@@ -782,6 +782,9 @@ def live_hub(slug: str) -> Hub:
 #   held            someone reopened the page and proofread it again themself: waits for the contest
 #                   admins/reviewers to decide who earns it (or nobody); 0 points, never reviewed
 LISTED_STATUSES = ('pending_review', 'accepted', 'needs_fix', 'rejected')
+# What the reviewer's "Reject" leaves ('rejected', which also follows reject_action on the wiki) and the older
+# 'needs_fix' are one thing to everybody else: the page needs a fix, and goes back to review once it is edited.
+NEEDS_FIX_STATUSES = ('needs_fix', 'rejected')
 HELD = 'held'
 NO_CREDIT = "no_credit"             # revert reason: the admins decided that nobody earns the page
 # Version of the counting rules. Raise it whenever a change to wiki_engine's rules can decide a page
@@ -1365,7 +1368,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                                details={"proofreader": proofreader_name,
                                         "reason": {OUTSIDE_WINDOW: "dates_changed", "excluded": "exclusion_removed"}.get(p_obj.revert_reason, "back_on_wiki")},
                                username=SYNC_ACTOR)
-                    if back == 'needs_fix' and lp.get("latest_time") and p_obj.reviewed_at and lp["latest_time"] > p_obj.reviewed_at:
+                    if back in NEEDS_FIX_STATUSES and lp.get("latest_time") and p_obj.reviewed_at and lp["latest_time"] > p_obj.reviewed_at:
                         back = 'pending_review'         # corrected in the meantime: back to the reviewers
                     p_obj.review_status, p_obj.base_points = back, book_pts
                     if p_obj.reverted_from == 'pending_review':     # (also a page set back since its review: reviewed afresh)
@@ -1387,7 +1390,7 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                         p_obj.review_status, p_obj.base_points = 'eligible', 0
                     log_action(contest.id, "page_restored", p_obj.page_title, old="reverted", new=p_obj.review_status,
                                details={"proofreader": proofreader_name}, username=SYNC_ACTOR)
-                elif p_obj.review_status == 'needs_fix':
+                elif p_obj.review_status in NEEDS_FIX_STATUSES:
                     # The proofreader fixed the page: back to the reviewers. A correction is an ordinary edit
                     # that leaves the page at Proofread, so the proofread revision stays the same; what tells
                     # is an edit made after the review. A re-read of an untouched page (rules changed) keeps
@@ -1397,13 +1400,6 @@ def sync_book_with_wikisource(contest: Contest, book: IndexBook, full: bool = Fa
                         p_obj.review_status = 'pending_review'
                         p_obj.proofread_time = when
                     p_obj.base_points = book_pts
-                elif p_obj.review_status == 'rejected':
-                    if anew:
-                        # proofread anew after the rejection (the page was set back and done again): reviewed
-                        # afresh, whether or not a sync happened to see it while it was not proofread
-                        p_obj.review_status = 'pending_review'
-                        p_obj.proofread_time = when
-                        p_obj.base_points = book_pts
                 elif p_obj.review_status == 'accepted' and anew:       # as after a rejection: the new work is reviewed
                     _list_page(p_obj, book_pts)
                     p_obj.proofread_time = when
@@ -1683,8 +1679,7 @@ def book_stats_map(contest_id: int) -> dict:
             .group_by(ContestPage.book_id, ContestPage.review_status).all())
     out = {}
     for book_id, st, n in rows:
-        d = out.setdefault(book_id, {"listed": 0, "accepted": 0, "pending": 0, "rejected": 0, "needs_fix": 0,
-                                     "reverted": 0})
+        d = out.setdefault(book_id, {"listed": 0, "accepted": 0, "pending": 0, "needs_fix": 0, "reverted": 0})
         if st in LISTED_STATUSES:
             d["listed"] += n
         if st == 'reverted':
@@ -1693,9 +1688,7 @@ def book_stats_map(contest_id: int) -> dict:
             d["accepted"] += n
         elif st == 'pending_review':
             d["pending"] += n
-        elif st == 'rejected':
-            d["rejected"] += n
-        elif st == 'needs_fix':
+        elif st in NEEDS_FIX_STATUSES:
             d["needs_fix"] += n
     return out
 
@@ -1707,8 +1700,7 @@ def compute_contest_leaderboard(contest: Contest) -> list:
                 func.count(ContestPage.id),
                 func.sum(case((acc, 1), else_=0)),
                 func.sum(case((ContestPage.review_status == 'pending_review', 1), else_=0)),
-                func.sum(case((ContestPage.review_status == 'needs_fix', 1), else_=0)),
-                func.sum(case((ContestPage.review_status == 'rejected', 1), else_=0)),
+                func.sum(case((ContestPage.review_status.in_(NEEDS_FIX_STATUSES), 1), else_=0)),
                 func.sum(case((acc, ContestPage.bonus_points), else_=0)),
                 func.sum(case((acc, ContestPage.base_points + ContestPage.bonus_points), else_=0)),
                 func.sum(case((ContestPage.review_status == 'reverted', 1), else_=0)))
@@ -1740,10 +1732,10 @@ def compute_contest_leaderboard(contest: Contest) -> list:
         key = u.strip().lower()
         if key not in stats:
             stats[key] = {"username": u, "submitted": 0, "accepted": 0, "validated": 0, "pending": 0,
-                          "needs_fix": 0, "rejected": 0, "bonus": 0, "points": 0, "reverted": 0}
+                          "needs_fix": 0, "bonus": 0, "points": 0, "reverted": 0}
         return stats[key]
 
-    for u, sub, acc_n, pen, nf, rej, bonus, pts, rev in rows:
+    for u, sub, acc_n, pen, nf, bonus, pts, rev in rows:
         if not u or u.lower() in blocked_low:
             continue
         s = ensure(u)
@@ -1752,7 +1744,6 @@ def compute_contest_leaderboard(contest: Contest) -> list:
         s["accepted"] += int(acc_n or 0)
         s["pending"] += 0 if not contest.is_review_enabled else int(pen or 0)
         s["needs_fix"] += int(nf or 0)
-        s["rejected"] += int(rej or 0)
         s["bonus"] += int(bonus or 0)
         s["points"] += int(pts or 0)
 
@@ -1797,11 +1788,11 @@ def compute_jury_statistics(contest: Contest) -> list:
             .group_by(ContestPage.reviewed_by, ContestPage.review_status).all())
     j_map = {}
     for j_name in split_users(contest.juries):
-        j_map[canonical_username(j_name).lower()] = {"username": canonical_username(j_name), "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0}
+        j_map[canonical_username(j_name).lower()] = {"username": canonical_username(j_name), "reviewed": 0, "accepted": 0, "needs_fix": 0}
     for j, st, n in rows:
-        d = j_map.setdefault(canonical_username(j).lower(), {"username": j, "reviewed": 0, "accepted": 0, "needs_fix": 0, "rejected": 0})
+        d = j_map.setdefault(canonical_username(j).lower(), {"username": j, "reviewed": 0, "accepted": 0, "needs_fix": 0})
         d["reviewed"] += n
-        d[st] += n
+        d["needs_fix" if st in NEEDS_FIX_STATUSES else st] += n
     if (contest.review_assignment or 'open') == 'equal':
         # equal share: how many pages wait with each reviewer, so an admin sees where the queue is stuck
         for d in j_map.values():
@@ -2724,7 +2715,7 @@ def contest_payload(c: Contest, current_user):
         effective_pages = max(0, b.total_pages - excl_in_range)
         if b.is_active:
             total_book_pages += effective_pages
-        st = bstats.get(b.id, {"listed": 0, "accepted": 0, "pending": 0, "rejected": 0, "needs_fix": 0, "reverted": 0})
+        st = bstats.get(b.id, {"listed": 0, "accepted": 0, "pending": 0, "needs_fix": 0, "reverted": 0})
         accepted = st["accepted"] + (0 if c.is_review_enabled else st["pending"])
         bs, be = b.window(c)
         books_data.append({
@@ -2732,7 +2723,7 @@ def contest_payload(c: Contest, current_user):
             "effective_pages": effective_pages, "points": get_book_points(c, b),
             "custom_points": b.custom_points, "excluded_pages": b.excluded_pages or "",
             "is_active": b.is_active, "listed": st["listed"], "accepted": accepted,
-            "pending": st["pending"] if c.is_review_enabled else 0, "rejected": st["rejected"],
+            "pending": st["pending"] if c.is_review_enabled else 0, "needs_fix": st["needs_fix"],
             "reverted": st["reverted"], "start_iso": iso(b.start_time), "end_iso": iso(b.end_time),
             "effective_start_iso": iso(bs), "effective_end_iso": iso(be),
         })
@@ -2756,7 +2747,8 @@ def contest_payload(c: Contest, current_user):
             my_eligible = _eligible_query(c, current_user).count()
         my_needs_fix = [
             {"id": p.id, "page_title": p.page_title, "proofreader": p.proofreader, "jury_note": p.jury_note}
-            for p in ContestPage.query.filter_by(contest_id=c.id, review_status='needs_fix', proofreader=current_user).limit(200).all()]
+            for p in ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.review_status.in_(NEEDS_FIX_STATUSES),
+                                              ContestPage.proofreader == current_user).limit(200).all()]
         my_pages_count = _user_pages_query(c, current_user).count()
 
     leaderboard = compute_contest_leaderboard(c)
@@ -3521,9 +3513,10 @@ def api_contest_user_pages(cid, username):
         if status == "accepted" and not c.is_review_enabled:
             q = q.filter(ContestPage.review_status.in_(["accepted", "pending_review"]))
         else:
-            q = q.filter(ContestPage.review_status == status)
+            q = q.filter(ContestPage.review_status.in_(NEEDS_FIX_STATUSES) if status == "needs_fix"
+                         else ContestPage.review_status == status)
     # pages waiting for the contestant's own correction come first, so they are never buried on a later page
-    q = q.order_by(case((ContestPage.review_status == "needs_fix", 0), else_=1), ContestPage.book_id.asc(), ContestPage.page_number.asc())
+    q = q.order_by(case((ContestPage.review_status.in_(NEEDS_FIX_STATUSES), 0), else_=1), ContestPage.book_id.asc(), ContestPage.page_number.asc())
     total = q.count()
     pages = q.offset((page_no - 1) * per).limit(per).all()
     titles = {b.id: b.title for b in c.books}
@@ -3538,7 +3531,7 @@ def api_contest_user_pages(cid, username):
     summary = {"rank": rank, "participants": len(board),
                "proofread": me["submitted"] if me else 0, "accepted": me["accepted"] if me else 0,
                "pending": me["pending"] if me else 0, "needs_fix": me["needs_fix"] if me else 0,
-               "rejected": me["rejected"] if me else 0, "bonus": me["bonus"] if me else 0,
+               "bonus": me["bonus"] if me else 0,
                "points": me["points"] if me else 0}
     if show_val:
         summary["validated"] = me["validated"] if me else 0
@@ -3571,18 +3564,16 @@ def api_contest_user_pages(cid, username):
 
 
 # =====================================================================
-#  Messages to proofreaders (talk page): pages that need a fix / were not accepted
+#  Messages to proofreaders (talk page): pages that need a fix
 # =====================================================================
 
 _BN_DIGITS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
 
 NOTICE_TEXT = {
     "bn": {"subject": "আপনার মুদ্রণ সংশোধন সম্পর্কে ({title})",
-           "needs_fix": "আপনার মুদ্রণ সংশোধন করা নিচের পাতাগুলোর সংশোধন প্রয়োজন।",
-           "rejected": "আপনার মুদ্রণ সংশোধন করা নিচের পাতাগুলো গৃহীত হয়নি।"},
+           "needs_fix": "আপনার মুদ্রণ সংশোধন করা নিচের পাতাগুলোর সংশোধন প্রয়োজন।"},
     "en": {"subject": "About your proofreading ({title})",
-           "needs_fix": "The following pages you proofread need to be fixed.",
-           "rejected": "The following pages you proofread were not accepted."},
+           "needs_fix": "The following pages you proofread need to be fixed."},
 }
 
 
@@ -3592,17 +3583,14 @@ def _short_page_label(page_title: str, lang: str) -> str:
 
 
 def pending_notice_pages(c: Contest, username: str) -> dict:
-    """Pages of this proofreader that still wait for a message: needs a fix / not accepted, and not
+    """Pages of this proofreader that still wait for a message: needs a fix, and not
     mentioned in a message since their latest review."""
     rows = (ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.proofreader == username,
-                                     ContestPage.review_status.in_(("needs_fix", "rejected")),
+                                     ContestPage.review_status.in_(NEEDS_FIX_STATUSES),
                                      or_(ContestPage.notified_at.is_(None),
                                          ContestPage.notified_at < ContestPage.reviewed_at))
             .order_by(ContestPage.book_id.asc(), ContestPage.page_number.asc()).all())
-    out = {"needs_fix": [], "rejected": []}
-    for p in rows:
-        out[p.review_status].append(p)
-    return out
+    return {"needs_fix": rows}
 
 
 def build_notice(c: Contest, groups: dict) -> dict:
@@ -3611,7 +3599,7 @@ def build_notice(c: Contest, groups: dict) -> dict:
     lang = "bn" if c.lang_code == "bn" else "en"
     tx = NOTICE_TEXT[lang]
     blocks, ids, size = [], [], 0
-    for status in ("needs_fix", "rejected"):
+    for status in ("needs_fix",):
         lines = [tx[status]]
         for p in groups[status]:
             reason = " ".join((p.jury_note or "").split())
@@ -3648,7 +3636,7 @@ def api_user_notice_draft(cid, username):
     groups = pending_notice_pages(c, username)
     draft = build_notice(c, groups)
     return jsonify({"username": username, "count": len(draft["page_ids"]),
-                    "waiting": len(groups["needs_fix"]) + len(groups["rejected"]) - len(draft["page_ids"]),
+                    "waiting": len(groups["needs_fix"]) - len(draft["page_ids"]),
                     "talk_title": "User talk:" + username, **draft})
 
 
@@ -3836,7 +3824,8 @@ def _review_query(c: Contest, reviewer: str, book_id=None, status="pending_revie
     if contributor:
         q = q.filter(func.lower(ContestPage.proofreader) == contributor.strip().lower())
     if status and status != "all":
-        q = q.filter(ContestPage.review_status == status)
+        q = q.filter(ContestPage.review_status.in_(NEEDS_FIX_STATUSES) if status == "needs_fix"
+                     else ContestPage.review_status == status)
     if scope == 'mine':
         # case-insensitive: the reviewer list may spell a name differently from the login ("sakib" / "Sakib")
         # (a page back in the queue belongs to whoever it is assigned to now, not to its earlier reviewer)
@@ -4313,7 +4302,7 @@ def api_batch_revert(cid):
         res = edit_wikisource_live(wiki_domain=c.wiki_domain, page_title=p.page_title, level=1, username=reviewer,
                                    header="", body="", footer="",
                                    summary=f"Batch revert rejected page via ProofSource ({c.title})",
-                                   oauth_creds=creds, fetch_existing_if_empty=True, expect_level=3)
+                                   oauth_creds=creds, fetch_existing_if_empty=True, expect_level=3, unchanged_since=p.reviewed_at)
         db.session.commit()
         p = db.session.get(ContestPage, pid)
         if p is None:
@@ -4351,7 +4340,7 @@ def api_export_csv(cid):
     val = bool(c.validate_points and c.validate_points > 0)
     cols = [("Rank", None), ("Participant", "username"), ("Proofread", "submitted")]
     if review:
-        cols += [("Accepted", "accepted"), ("Pending", "pending"), ("Needs Fix", "needs_fix"), ("Rejected", "rejected")]
+        cols += [("Accepted", "accepted"), ("Pending", "pending"), ("Needs Fix", "needs_fix")]
     if val:
         cols.append(("Validated", "validated"))
     if review:

@@ -865,10 +865,10 @@
                 <span v-if="active.contest.review_enabled" class="ps-qbar-proofread" :style="{ width: 100 * active.stats.pending_pages / active.stats.total_book_pages + '%' }"></span>
                 <span v-if="undecidedPages" class="ps-qbar-problem" :style="{ width: 100 * undecidedPages / active.stats.total_book_pages + '%' }"></span>
               </div>
-              <div class="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.8125rem] text-slate-600 dark:text-slate-400">
+              <div data-legend class="grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-1 sm:flex sm:flex-wrap sm:gap-x-3.5 text-[0.8125rem] text-slate-600 dark:text-slate-400">
                 <span class="inline-flex items-center gap-1.5"><span class="ps-dot" style="background: var(--q-validated)"></span>{{ t('accepted') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(active.stats.accepted_pages) }}</b></span>
-                <span v-if="active.contest.review_enabled" class="inline-flex items-center gap-1.5"><span class="ps-dot" style="background: var(--q-proofread)"></span>{{ t('pendingReview') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(active.stats.pending_pages) }}</b></span>
-                <span v-if="undecidedPages" class="inline-flex items-center gap-1.5"><span class="ps-dot" style="background: var(--q-problem)"></span>{{ t('needsFix') + ' / ' + t('rejected') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(undecidedPages) }}</b></span>
+                <span v-if="active.contest.review_enabled" class="inline-flex items-center gap-1.5"><span class="ps-dot" style="background: var(--q-proofread)"></span>{{ t(isPhone ? 'pending' : 'pendingReview') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(active.stats.pending_pages) }}</b></span>
+                <span v-if="active.contest.review_enabled" class="inline-flex items-center gap-1.5"><span class="ps-dot" style="background: var(--q-problem)"></span>{{ t('needsFix') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(undecidedPages) }}</b></span>
                 <span v-if="active.stats.total_book_pages" class="inline-flex items-center gap-1.5"><span class="ps-dot" style="background: var(--ps-interactive)"></span>{{ t('remaining') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(Math.max(0, active.stats.total_book_pages - active.stats.listed_pages)) }}</b></span>
               </div>
               <!-- after the end: what is still open, said once -->
@@ -954,10 +954,10 @@
             {{ t('leaderboard') }}<span class="ps-count">{{ fmtNum(active.leaderboard.length) }}</span>
           </button>
           <button role="tab" :aria-selected="contestSubTab === 'books'" @click="contestSubTab = 'books'" :class="contestSubTab === 'books' ? 'ps-tab is-active' : 'ps-tab'">
-            {{ t('indexBooks') }}<span class="ps-count">{{ fmtNum(active.books.length) }}</span>
+            {{ t(isPhone ? 'books' : 'indexBooks') }}<span class="ps-count">{{ fmtNum(active.books.length) }}</span>
           </button>
           <button role="tab" :aria-selected="contestSubTab === 'results'" @click="contestSubTab = 'results'" :class="contestSubTab === 'results' ? 'ps-tab is-active' : 'ps-tab'">
-            {{ t('resultsAndStats') }}
+            {{ t(isPhone ? 'resultsShort' : 'resultsAndStats') }}
           </button>
           <button v-if="active.reverted && active.reverted.length" role="tab" :aria-selected="contestSubTab === 'reverted'" @click="contestSubTab = 'reverted'" :class="contestSubTab === 'reverted' ? 'ps-tab is-active' : 'ps-tab'">
             {{ active.contest.review_enabled ? t('autoRejected') : t('revertedPages') }}<span class="ps-count">{{ fmtNum(active.stats.reverted_pages) }}</span>
@@ -966,7 +966,7 @@
             {{ t('heldPages') }}<span v-if="active.held_waiting" class="ps-count">{{ fmtNum(active.held_waiting) }}</span>
           </button>
           <button v-if="active.contest.is_admin" role="tab" :aria-selected="contestSubTab === 'audit'" @click="openAuditTab" :class="contestSubTab === 'audit' ? 'ps-tab is-active' : 'ps-tab'">
-            {{ t('auditTrail') }}
+            {{ t(isPhone ? 'logShort' : 'auditTrail') }}
           </button>
         </div>
 
@@ -1059,7 +1059,6 @@
                   <th class="text-end">{{ t('accepted') }}</th>
                   <th class="text-end">{{ t('pending') }}</th>
                   <th class="text-end">{{ t('needsFix') }}</th>
-                  <th class="text-end">{{ t('rejected') }}</th>
                 </template>
                 <th v-if="active.contest.validation_enabled" class="text-end">{{ t('validated') }}</th>
                 <th v-if="hasReverted" class="text-end" :title="t('revertedHelp')">{{ statusLabel('reverted') }}</th>
@@ -1082,7 +1081,6 @@
                   <td :data-label="t('accepted')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.accepted ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.accepted) }}</td>
                   <td :data-label="t('pending')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.pending ? 'text-amber-600 dark:text-amber-400' : 'ps-zero'">{{ fmtNum(r.pending) }}</td>
                   <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(r.needs_fix) }}</td>
-                  <td :data-label="t('rejected')" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(r.rejected) }}</td>
                 </template>
                 <td :data-label="t('validated')" v-if="active.contest.validation_enabled" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.validated ? 'text-violet-600 dark:text-violet-400 font-semibold' : 'ps-zero'">{{ fmtNum(r.validated || 0) }}</td>
                 <td :data-label="statusLabel('reverted')" v-if="hasReverted" class="ps-c-stat py-2.5 sm:py-1.5 px-4 text-end tabular-nums text-[0.8125rem]" :class="r.reverted ? 'text-slate-600 dark:text-slate-300' : 'ps-zero'">{{ fmtNum(r.reverted || 0) }}</td>
@@ -1291,7 +1289,6 @@
                   <th class="text-end">{{ t('reviewed') }}</th>
                   <th class="text-end">{{ t('accepted') }}</th>
                   <th class="text-end">{{ t('needsFix') }}</th>
-                  <th class="text-end">{{ t('rejected') }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1305,7 +1302,6 @@
                   <td :data-label="t('reviewed')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums font-bold">{{ fmtNum(j.reviewed) }}</td>
                   <td :data-label="t('accepted')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums" :class="j.accepted ? 'text-emerald-600 dark:text-emerald-400' : 'ps-zero'">{{ fmtNum(j.accepted) }}</td>
                   <td :data-label="t('needsFix')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums" :class="j.needs_fix ? 'text-orange-600 dark:text-orange-400' : 'ps-zero'">{{ fmtNum(j.needs_fix) }}</td>
-                  <td :data-label="t('rejected')" class="ps-c-stat py-2.5 px-4 text-end tabular-nums" :class="j.rejected ? 'text-rose-600 dark:text-rose-400' : 'ps-zero'">{{ fmtNum(j.rejected) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -1649,7 +1645,6 @@
           <div class="ps-stat is-success"><div class="ps-stat-l">{{ t('accepted') }}</div><div class="ps-stat-v text-emerald-600 dark:text-emerald-400">{{ fmtNum(upages.summary.accepted) }}</div></div>
           <div class="ps-stat is-warning"><div class="ps-stat-l">{{ t('pending') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.pending) }}</div></div>
           <div v-if="upages.summary.needs_fix" class="ps-stat is-needsfix"><div class="ps-stat-l">{{ t('needsFix') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.needs_fix) }}</div></div>
-          <div v-if="upages.summary.rejected" class="ps-stat is-danger"><div class="ps-stat-l">{{ t('rejected') }}</div><div class="ps-stat-v text-rose-600 dark:text-rose-400">{{ fmtNum(upages.summary.rejected) }}</div></div>
         </template>
         <div v-if="upages.show_validation" class="ps-stat is-validated"><div class="ps-stat-l">{{ t('validated') }}</div><div class="ps-stat-v text-violet-600 dark:text-violet-400">{{ fmtNum(upages.summary.validated) }}</div></div>
         <div class="ps-stat"><div class="ps-stat-l">{{ t('points') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.points) }}</div></div>
@@ -1671,7 +1666,7 @@
           <select v-model="upages.status" @change="filterUserPages" :aria-label="t('status')" class="ps-input !w-auto text-xs">
             <option value="all">{{ t('all') }}</option><option value="accepted">{{ upages.review_enabled ? t('accepted') : t('proofread') }}</option>
             <option v-if="upages.show_validation" value="validated">{{ t('validated') }}</option>
-            <template v-if="upages.review_enabled"><option value="pending_review">{{ t('pending') }}</option><option value="needs_fix">{{ t('needsFix') }}</option><option value="rejected">{{ t('rejected') }}</option></template>
+            <template v-if="upages.review_enabled"><option value="pending_review">{{ t('pending') }}</option><option value="needs_fix">{{ t('needsFix') }}</option></template>
             <option value="reverted">{{ statusLabel('reverted') }}</option>
           </select>
         </div>
@@ -1687,7 +1682,7 @@
             <tr v-for="p in upages.pages" :key="p.id + p.role" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
               <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[26rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(p.page_title)" target="_blank" rel="noopener" class="font-medium text-ws-cerulean dark:text-ws-nature hover:underline block break-words" :title="p.page_title"><span class="max-sm:hidden">{{ p.page_title }}</span><span class="sm:hidden">{{ shortPageTitle(p.page_title) }}</span></a>
                 <span v-if="p.revert_reason" class="block text-[0.6875rem] font-normal text-slate-600 dark:text-slate-400">{{ t('revert_' + p.revert_reason) }}</span>
-                <a v-if="p.review_status === 'needs_fix' && upages.isMe && !active.contest.closed" :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(p.page_title) + '&action=edit'" target="_blank" rel="noopener" class="block w-fit mt-0.5 text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature hover:underline max-sm:py-1">{{ t('openOnWiki') }} ↗</a>
+                <a v-if="['needs_fix', 'rejected'].includes(p.review_status) && upages.isMe && !active.contest.closed" :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(p.page_title) + '&action=edit'" target="_blank" rel="noopener" class="block w-fit mt-0.5 text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature hover:underline max-sm:py-1">{{ t('openOnWiki') }} ↗</a>
                 <span v-if="p.credit_note" class="block text-[0.625rem]" :class="['takeover', 'self_reclaimed'].includes(p.credit_note) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'">{{ creditNote(p) }}</span></td>
               <td data-label="" class="ps-c-inline py-2.5 px-4 whitespace-nowrap"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(p.review_status)">{{ statusLabel(p.review_status) }}</span></td>
               <td :data-label="t('points')" class="ps-c-inline py-2.5 px-4 text-end tabular-nums font-semibold">{{ fmtNum(p.total_points) }}</td>
@@ -1726,7 +1721,6 @@
               <option value="pending_review">{{ t('pending') }}</option>
               <option value="accepted">{{ t('accepted') }}</option>
               <option value="needs_fix">{{ t('needsFix') }}</option>
-              <option value="rejected">{{ t('rejected') }}</option>
               <option value="all">{{ t('all') }} ({{ t('reReview') }})</option>
             </select>
           </div>
@@ -1776,8 +1770,7 @@
                     selectMode && selectedIds.includes(q.id) ? 'ring-2 ring-ws-nature bg-ws-nature/20 text-ws-dark dark:text-ws-nature font-semibold' :
                     (!selectMode && juryPage && juryPage.id === q.id ? 'ring-2 ring-ws-cerulean font-bold ' : '') + (
                     q.review_status === 'accepted' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' :
-                    q.review_status === 'rejected' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' :
-                    q.review_status === 'needs_fix' ? 'bg-orange-500/15 text-orange-800 dark:text-orange-300' :
+                    ['needs_fix', 'rejected'].includes(q.review_status) ? 'bg-orange-500/15 text-orange-800 dark:text-orange-300' :
                     'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300')
                   ]"
                   class="px-2.5 py-1 rounded-md text-xs tabular-nums transition shrink-0 select-none">
@@ -1948,14 +1941,10 @@
               </select>
             </div>
 
-            <div class="grid grid-cols-3 sm:flex items-stretch gap-2 shrink-0">
+            <div class="grid grid-cols-2 sm:flex items-stretch gap-2 shrink-0">
               <button @click="submitJuryDecision('rejected')" :disabled="busy" title="Alt+R"
                       class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger xl:!whitespace-nowrap">
                 {{ t('reject') }} <span class="hidden md:inline">(Alt+R)</span>
-              </button>
-              <button @click="submitJuryDecision('needs_fix')" :disabled="busy" title="Alt+F"
-                      class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-warn xl:!whitespace-nowrap">
-                {{ t('needsFix') }} <span class="hidden md:inline">(Alt+F)</span>
               </button>
               <button @click="submitJuryDecision('accepted')" :disabled="busy" title="Alt+A"
                       class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-success xl:!whitespace-nowrap">
@@ -2417,7 +2406,6 @@ const LB_COLS = [
   { key: 'accepted', label: 'accepted', icon: 'M4 12.5l5 5L20 6.5' },
   { key: 'pending', label: 'pending', icon: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2' },
   { key: 'needs_fix', label: 'needsFix', icon: 'M4 20l1-4L16 5l3 3L8 19z' },
-  { key: 'rejected', label: 'rejected', icon: 'M6 6l12 12M18 6L6 18' },
   { key: 'validated', label: 'validated', icon: 'M2 12.5l4.5 4.5L15 7.5M11 16l1 1L22 7.5' },
   { key: 'reverted', label: 'reverted', icon: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3' }
 ];
@@ -2867,11 +2855,11 @@ createApp({
       const any = k => rows.some(r => r[k]);
       return LB_COLS.filter(x => x.key === 'submitted' || (x.key === 'validated' ? c.validation_enabled
         : x.key === 'reverted' ? any('reverted') : c.review_enabled && (x.key === 'accepted' || x.key === 'pending' || any(x.key))))
-        .map(x => x.key !== 'reverted' ? x : c.review_enabled ? { ...x, label: 'autoRejected' } : { ...x, icon: LB_COLS.find(y => y.key === 'rejected').icon });
+        .map(x => x.key !== 'reverted' ? x : c.review_enabled ? { ...x, label: 'autoRejected' } : { ...x, icon: 'M6 6l12 12M18 6L6 18' });
     },
     lbBarCols() {
       const review = this.active && this.active.contest.review_enabled;
-      return LB_COLS.filter(x => review ? ['accepted', 'pending', 'needs_fix', 'rejected'].includes(x.key) : x.key === 'submitted');
+      return LB_COLS.filter(x => review ? ['accepted', 'pending', 'needs_fix'].includes(x.key) : x.key === 'submitted');
     },
     /* one line of equal columns; when the widest count would not fit (narrow phone, large text), whole columns wrap */
     lbGrid() {
@@ -2928,11 +2916,11 @@ createApp({
     contestFacts() {
       const s = this.active.stats, c = this.active.contest, num = this.fmtNum, before = this.countdownState === 'upcoming';
       const f = (k, key, n, strong = false, rest = '') => { const [pre, post = ''] = this.t(key).split('{n}'); return { k, pre, n, post: rest + post, strong }; };
-      const out = [f('books', 'factBooks', num(s.total_books))];
+      const out = [f('books', 'factBooks', num(s.total_books), true)];
       if (!before) out.unshift(f('people', 'factParticipants', num(s.participants), true));
-      if (before) { if (s.total_book_pages) out.push(f('pages', 'lbPages', num(s.total_book_pages))); }
+      if (before) { if (s.total_book_pages) out.push(f('pages', 'lbPages', num(s.total_book_pages), true)); }
       else if (!this.isPhone) out.push(f('pages', 'lbPages', num(s.listed_pages), true, s.total_book_pages ? ' / ' + num(s.total_book_pages) : ''));
-      if (!before && c.validation_enabled) out.push({ k: 'validated', pre: this.t('validated') + ': ', n: num(s.validated_pages || 0), post: '' });
+      if (!before && c.validation_enabled) out.push({ k: 'validated', pre: this.t('validated') + ': ', n: num(s.validated_pages || 0), post: '', strong: true });
       return out;
     },
     countdownShort() {
@@ -3251,7 +3239,7 @@ createApp({
     safeUrl(u) { return safeUrl(u); },
     reviewStatusClass(st) {
       return { accepted: 'border-emerald-500/30 text-emerald-700 dark:text-emerald-300', pending_review: 'border-amber-500/30 text-amber-700 dark:text-amber-300',
-               needs_fix: 'border-orange-500/30 text-orange-800 dark:text-orange-300', rejected: 'border-rose-500/30 text-rose-700 dark:text-rose-300',
+               needs_fix: 'border-orange-500/30 text-orange-800 dark:text-orange-300', rejected: 'border-orange-500/30 text-orange-800 dark:text-orange-300',
                reverted: 'border-slate-400/60 text-slate-600 dark:text-slate-400 line-through decoration-slate-400/60',
                validated: 'border-violet-500/30 text-violet-700 dark:text-violet-300', held: 'border-ws-dark/40 text-ws-dark dark:text-ws-nature' }[st] || 'border-slate-300';
     },
@@ -3555,9 +3543,9 @@ createApp({
       const tg = e.target || {};
       // (not while typing: Alt with a letter writes characters on some keyboards)
       if (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || (tg.tagName === 'SELECT' && !tg.closest('.ps-decisions')) || tg.isContentEditable) return;
-      const map = { KeyA: 'accepted', KeyF: 'needs_fix', KeyR: 'rejected', KeyN: 'next' };
+      const map = { KeyA: 'accepted', KeyR: 'rejected', KeyN: 'next' };
       let action = map[e.code];
-      if (!action && e.key) action = { a: 'accepted', f: 'needs_fix', r: 'rejected', n: 'next' }[e.key.toLowerCase()];
+      if (!action && e.key) action = { a: 'accepted', r: 'rejected', n: 'next' }[e.key.toLowerCase()];
       if (!action) return;
       e.preventDefault();
       if (action === 'next') this.nextJuryPage(); else this.submitJuryDecision(action);
@@ -3597,7 +3585,7 @@ createApp({
     },
     auditVal(v) { return ['accepted', 'pending_review', 'needs_fix', 'rejected', 'reverted', 'eligible', 'held'].includes(v) ? this.statusLabel(v) : v === 'approved' ? this.t('approvedWord') : v === 'pending' ? this.t('pending') : this.shorten(v, 80); },
     statusLabel(st) {
-      return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('rejected'),
+      return { accepted: this.t('accepted'), pending_review: this.t('pending'), needs_fix: this.t('needsFix'), rejected: this.t('needsFix'),
                reverted: this.active && this.active.contest.review_enabled ? this.t('autoRejected') : this.t('reverted'), eligible: this.t('eligibleStatus'), validated: this.t('validated'), held: this.t('heldStatus') }[st] || this.t('lvlUnproofread');
     },
     toggleTheme() { this.setLook(this.device, 'theme', this.darkMode ? 'light' : 'dark'); },
@@ -4971,9 +4959,9 @@ createApp({
       wt += '|}\n';
       if (this.active.contest.review_enabled && this.active.jury_stats.length) {
         wt += `\n== ${this.t('juryStatistics')} ==\n`;
-        wt += `{| class="wikitable sortable"\n! ${this.t('juryMember')} !! ${this.t('totalReviewed')} !! ${this.t('accepted')} !! ${this.t('needsFix')} !! ${this.t('rejected')}\n`;
+        wt += `{| class="wikitable sortable"\n! ${this.t('juryMember')} !! ${this.t('totalReviewed')} !! ${this.t('accepted')} !! ${this.t('needsFix')}\n`;
         this.active.jury_stats.forEach((j) => {
-          wt += `|-\n| [[User:${j.username}|${this.wikiText(j.username)}]] || ${bold}${j.reviewed}${bold} || ${j.accepted} || ${j.needs_fix} || ${j.rejected}\n`;
+          wt += `|-\n| [[User:${j.username}|${this.wikiText(j.username)}]] || ${bold}${j.reviewed}${bold} || ${j.accepted} || ${j.needs_fix}\n`;
         });
         wt += '|}';
       }
