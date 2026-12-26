@@ -797,6 +797,13 @@
                 <span v-if="active.contest.submission_mode === 'enroll' && active.contest.is_enrolled" class="ps-chip !text-emerald-700 dark:!text-emerald-300" :title="t('enrolledHint')">✓ {{ t('enrolled') }}</span>
               </div>
               <div class="ps-head-tools">
+                <template v-if="!isPhone">
+                <button v-for="a in headActions" :key="a.k" type="button" @click="a.run()" :disabled="a.k === 'enroll' && busy" class="ps-btn" :class="a.tone" :title="a.hint" :data-act="a.k">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path :d="a.icon"></path></svg>
+                  <span>{{ a.label }}</span><span v-if="a.n" class="ps-n">{{ fmtNum(a.n) }}</span>
+                </button>
+                </template>
+                <span class="ps-head-tools">
                 <button v-if="active.contest.can_sync !== false && !active.contest.closed" @click="syncContestNow" :disabled="busy || syncing" class="ps-btn" data-sync-top :title="(busy || syncing) ? t('syncing') : t('syncWithWiki')" :aria-label="t('syncWithWiki')">
                   <svg class="w-4 h-4" :class="{'animate-spin': busy || syncing}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                   <span :class="active.contest.is_admin ? 'max-sm:hidden' : 'max-[359px]:hidden'" aria-hidden="true">{{ t('syncShort') }}</span>
@@ -804,6 +811,7 @@
                 <button v-if="active.contest.is_admin" @click="startEditConfig" class="ps-btn ps-btn-icon" :title="t('configure')" :aria-label="t('configure')">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                 </button>
+                </span>
               </div>
             </div>
             <div class="ps-head-main min-w-0 space-y-1.5 sm:space-y-1">
@@ -851,9 +859,12 @@
                 <span v-if="hd.review" class="inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"><span class="ps-dot" style="background: var(--q-problem)"></span>{{ t('needsFix') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(undecidedPages) }}</b></span>
                 <span v-if="hd.total && !isPhone" class="inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"><span class="ps-dot" style="background: var(--ps-interactive)"></span>{{ t('remaining') }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(Math.max(0, hd.total - hd.listed)) }}</b></span>
               </div>
-              <!-- after the end: what is still open, said once -->
-              <p v-if="hd.status === 'ended' && !hd.closed && hd.review && hd.pending > 0" class="text-[0.8125rem] mt-1.5 text-amber-800 dark:text-amber-300">{{ t('resultsProvisional').replace('{n}', fmtNum(hd.pending)) }}</p>
             </div>
+              <div v-if="view === 'central' && !isPhone && central" data-facts v-fit-row class="ps-factline">
+                <span v-for="f in centralFacts" :key="f.k">{{ f.label }} <b>{{ f.n }}<small v-if="f.of"> / {{ f.of }}</small></b></span>
+              </div>
+              <!-- after the end: what is still open, said once -->
+              <p v-if="countdownState !== 'upcoming' && hd.status === 'ended' && !hd.closed && hd.review && hd.pending > 0" class="text-[0.8125rem] mt-1.5 text-amber-800 dark:text-amber-300">{{ t('resultsProvisional').replace('{n}', fmtNum(hd.pending)) }}</p>
             </div>
 <!-- /part:core.headprog -->
             <p v-if="active.contest.status === 'ended' && active.contest.can_submit && active.contest.submit_until_iso" class="text-xs text-slate-600 dark:text-slate-400">{{ t('submitUntil').replace('{d}', formatDateTime(active.contest.submit_until_iso)) }}</p>
@@ -868,7 +879,7 @@
                 <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
               </button>
             </div>
-            <div v-if="headActions.length" class="ps-actions" v-fit-row>
+            <div v-if="isPhone && headActions.length" class="ps-actions" v-fit-row>
               <button v-for="a in headActions" :key="a.k" type="button" @click="a.run()" :disabled="a.k === 'enroll' && busy" class="ps-btn" :class="a.tone" :title="a.hint" :data-act="a.k">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path :d="a.icon"></path></svg>
                 <span>{{ a.label }}</span><span v-if="a.n" class="ps-n">{{ fmtNum(a.n) }}</span>
@@ -918,8 +929,8 @@
         <div class="text-sm font-bold text-amber-800 dark:text-amber-300">{{ t('myNeedsFixTitle') }} <span class="font-normal tabular-nums">({{ fmtNum(active.needs_fix_alerts.length) }})</span></div>
         <p class="text-xs text-amber-900 dark:text-amber-200">{{ t('needsFixHow') }}</p>
         <div v-for="nf in (allNeedsFix ? active.needs_fix_alerts : active.needs_fix_alerts.slice(0, 3))" :key="nf.id" class="flex items-center justify-between gap-3 text-xs bg-white dark:bg-slate-900 px-3 py-1.5 sm:py-2 rounded border border-amber-500/20">
-          <div class="min-w-0 break-words">
-            <bdi class="font-medium"><span class="max-sm:hidden">{{ nf.page_title }}</span><span class="sm:hidden">{{ shortPageTitle(nf.page_title) }}</span></bdi>
+          <div class="min-w-0 flex-1 break-words">
+            <bdi class="font-medium max-sm:block"><span class="max-sm:hidden">{{ nf.page_title }}</span><span class="sm:hidden ps-fit-title" v-fit-title="nf.page_title"></span></bdi>
             <span v-if="nf.jury_note" class="sm:ms-3 block sm:inline text-amber-700 dark:text-amber-400">— <bdi>{{ nf.jury_note }}</bdi></span>
           </div>
           <a :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(nf.page_title) + '&action=edit'"
@@ -1175,7 +1186,7 @@
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
               <tr v-for="r in active.reverted" :key="r.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(r.page_title)" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="r.page_title">{{ r.page_title }}</a></td>
+                <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(r.page_title)" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="r.page_title"><span class="max-sm:hidden">{{ r.page_title }}</span><span class="sm:hidden ps-fit-title" v-fit-title="r.page_title"></span></a></td>
                 <td :data-label="t('user')" class="py-2.5 px-4"><button @click="openUserPages(r.proofreader)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ r.proofreader }}</button></td>
                 <td :data-label="t('wasStatus')" class="py-2.5 px-4"><span class="ps-chip ps-chip-sm" :class="reviewStatusClass(r.reverted_from)">{{ statusLabel(r.reverted_from) }}</span></td>
                 <td :data-label="t('reason')" class="ps-c-text py-2.5 px-4 text-xs">{{ t('revert_' + r.reason) }}<span v-if="r.reason === 'not_proofread'" class="text-slate-500"> ({{ wikiLevelLabel(r.wiki_level) }})</span></td>
@@ -1197,7 +1208,7 @@
             </thead>
             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
               <tr v-for="h in active.held" :key="h.id" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(h.page_title) + '?action=history'" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="h.page_title">{{ h.page_title }}</a></td>
+                <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[18rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(h.page_title) + '?action=history'" target="_blank" rel="noopener" class="font-semibold hover:underline block truncate" :title="h.page_title"><span class="max-sm:hidden">{{ h.page_title }}</span><span class="sm:hidden ps-fit-title" v-fit-title="h.page_title"></span></a></td>
                 <td :data-label="t('heldEarlier')" class="ps-c-block py-2.5 px-4"><button @click="openUserPages(h.first.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.first.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.first.time) }}</span></td>
                 <td :data-label="t('heldReopener')" class="ps-c-block py-2.5 px-4"><button @click="openUserPages(h.second.user)" class="font-semibold text-ws-cerulean dark:text-ws-nature hover:underline">{{ h.second.user }}</button><span class="block text-xs text-slate-500">{{ formatDateTime(h.second.time) }}</span></td>
                 <td :data-label="t('heldDecision')" class="ps-c-block py-2.5 px-4">
@@ -1394,7 +1405,7 @@
             </div>
             <div class="ps-head-side flex flex-col gap-3 min-w-0">
               <ps-part name="core.headprog" v-if="hd"></ps-part>
-              <dl data-facts class="ps-facts">
+              <dl v-if="isPhone" data-facts class="ps-facts">
                 <div v-for="f in centralFacts" :key="f.k"><dt>{{ f.label }}</dt><dd>{{ f.n }}<small v-if="f.of"> / {{ f.of }}</small></dd></div>
               </dl>
             </div>
@@ -1628,34 +1639,42 @@
 <!-- part:userpages if view === 'userpages' && active && upages -->
     <div v-if="view === 'userpages' && active && upages" class="space-y-4 ps-view">
       <button @click="openContest(active.contest.id)" class="ps-link-btn !text-ws-dark dark:!text-ws-nature"><span class="inline-block rtl:-scale-x-100" aria-hidden="true">←</span> {{ active.contest.title }}</button>
-      <div class="ps-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="min-w-0">
-          <div class="ps-eyebrow">{{ upages.isMe ? t('myPages') : t('participantPages') }}</div>
-          <h1 class="ps-serif text-2xl leading-tight text-slate-900 dark:text-slate-50 break-words">{{ upages.username }}</h1>
-          <a :href="'https://' + active.contest.wiki_domain + '/wiki/Special:Contributions/' + encodeURIComponent(upages.username)" target="_blank" rel="noopener" class="text-xs text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('wikiContributions') }} ↗</a>
-          <div v-if="canNotifyUser" class="mt-2">
-            <button type="button" @click="openNotice" :disabled="busy" class="ps-btn max-w-full !whitespace-normal" :title="notice_.count ? t('noticeButtonHelp') : t('noticeNothing')">
+      <section class="ps-card overflow-hidden">
+        <div class="h-1 bg-ws-dark"></div>
+        <div class="px-3.5 py-3 sm:px-5 sm:py-3.5">
+          <div class="ps-head">
+            <div class="ps-head-top">
+              <div class="flex items-center gap-2 flex-wrap text-xs min-w-0"><span class="ps-chip !text-ws-cerulean dark:!text-ws-nature">{{ upages.isMe ? t('myPages') : t('participantPages') }}</span></div>
+              <div class="ps-head-tools">
+                <template v-if="canNotifyUser">
+                  <button type="button" @click="openNotice" :disabled="busy" class="ps-btn max-w-full !whitespace-normal" :title="notice_.count ? t('noticeButtonHelp') : t('noticeNothing')">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
               {{ t('noticeButton') }}<span v-if="notice_.count" class="ps-count">{{ fmtNum(notice_.count) }}</span>
             </button>
+                </template>
+              </div>
+            </div>
+            <div class="ps-head-main min-w-0 space-y-1.5">
+              <h1 class="ps-head-title ps-serif text-[1.4rem] sm:text-[1.75rem] leading-snug text-ws-dark dark:text-[#6fa3d8] break-words">{{ upages.username }}</h1>
+              <a :href="'https://' + active.contest.wiki_domain + '/wiki/Special:Contributions/' + encodeURIComponent(upages.username)" target="_blank" rel="noopener" class="inline-block text-[0.8125rem] sm:text-sm text-ws-cerulean dark:text-ws-nature hover:underline">{{ t('wikiContributions') }} ↗</a>
+            </div>
+            <div class="ps-head-side">
+              <div class="flex items-end justify-between gap-4" data-usertop>
+                <span v-if="upages.summary.rank" class="text-sm text-slate-600 dark:text-slate-400"><b class="ps-bignum">#{{ fmtNum(upages.summary.rank) }}</b>{{ t('rank') }} <span class="tabular-nums">/ {{ fmtNum(upages.summary.participants) }}</span></span>
+                <span class="text-sm text-slate-600 dark:text-slate-400 ms-auto">{{ t('points') }} <b class="ps-bignum !text-2xl !me-0 ms-1">{{ fmtNum(upages.summary.points) }}</b></span>
+              </div>
+              <div v-if="upages.review_enabled && upages.summary.proofread" class="ps-qbar !h-2" aria-hidden="true">
+                <span class="ps-qbar-validated" :style="{ width: 100 * upages.summary.accepted / upages.summary.proofread + '%' }"></span>
+                <span class="ps-qbar-proofread" :style="{ width: 100 * upages.summary.pending / upages.summary.proofread + '%' }"></span>
+                <span class="ps-qbar-problem" :style="{ width: 100 * (upages.summary.needs_fix || 0) / upages.summary.proofread + '%' }"></span>
+              </div>
+              <div data-legend v-fit-row class="flex flex-wrap justify-between sm:justify-start gap-x-2 sm:gap-x-3.5 gap-y-1 text-[0.8125rem] max-[359px]:text-xs text-slate-600 dark:text-slate-400">
+                <span v-for="c in userCounts" :key="c.k" class="inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap"><span v-if="c.dot" class="ps-dot" :style="{ background: c.dot }"></span>{{ c.label }} <b class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{{ fmtNum(c.n) }}</b></span>
+              </div>
+            </div>
           </div>
         </div>
-        <div v-if="upages.summary.rank" class="text-center px-5 py-2 rounded-xl bg-ws-nature/10 border border-ws-nature/25">
-          <div class="text-[0.6875rem] uppercase text-slate-600 dark:text-slate-400">{{ t('rank') }}</div>
-          <div class="text-2xl font-bold text-ws-dark dark:text-ws-nature tabular-nums">#{{ fmtNum(upages.summary.rank) }}</div>
-          <div class="text-[0.6875rem] text-slate-600 dark:text-slate-400">/ {{ fmtNum(upages.summary.participants) }}</div>
-        </div>
-      </div>
-      <div class="ps-stats">
-        <div class="ps-stat"><div class="ps-stat-l">{{ t('proofread') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.proofread) }}</div></div>
-        <template v-if="upages.review_enabled">
-          <div class="ps-stat is-success"><div class="ps-stat-l">{{ t('accepted') }}</div><div class="ps-stat-v text-emerald-600 dark:text-emerald-400">{{ fmtNum(upages.summary.accepted) }}</div></div>
-          <div class="ps-stat is-warning"><div class="ps-stat-l">{{ t('pending') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.pending) }}</div></div>
-          <div v-if="upages.summary.needs_fix" class="ps-stat is-needsfix"><div class="ps-stat-l">{{ t('needsFix') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.needs_fix) }}</div></div>
-        </template>
-        <div v-if="upages.show_validation" class="ps-stat is-validated"><div class="ps-stat-l">{{ t('validated') }}</div><div class="ps-stat-v text-violet-600 dark:text-violet-400">{{ fmtNum(upages.summary.validated) }}</div></div>
-        <div class="ps-stat"><div class="ps-stat-l">{{ t('points') }}</div><div class="ps-stat-v">{{ fmtNum(upages.summary.points) }}</div></div>
-      </div>
+      </section>
       <div v-if="Object.keys(upages.by_book).length > 1" class="ps-card p-4 space-y-2">
         <div class="text-xs font-bold text-slate-600 dark:text-slate-400">{{ t('byBook') }}</div>
         <div v-for="[title, n] in (allMyBooks ? myBooks : myBooks.slice(0, 5))" :key="title" class="flex items-center gap-3 text-xs">
@@ -1687,7 +1706,7 @@
             <tr v-if="upages.pages.length === 0"><td colspan="4" class="py-8 text-center text-slate-500">{{ upages.shown === 'all' ? t('noSubmissionsYet') : t('noPagesInFilter') }}
               <div v-if="upages.shown === 'all' && active.contest.can_sync !== false && !active.contest.closed" class="mt-3"><button type="button" @click="syncThenMyPages" :disabled="busy || syncing" class="ps-btn ps-btn-sm">{{ (busy || syncing) ? t('syncing') : t('syncWithWiki') }}</button></div></td></tr>
             <tr v-for="p in upages.pages" :key="p.id + p.role" class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-              <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[26rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(p.page_title)" target="_blank" rel="noopener" class="font-medium text-ws-cerulean dark:text-ws-nature hover:underline block break-words" :title="p.page_title"><span class="max-sm:hidden">{{ p.page_title }}</span><span class="sm:hidden">{{ shortPageTitle(p.page_title) }}</span></a>
+              <td data-label="" class="ps-c-title py-2.5 px-4 max-w-[26rem]"><a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(p.page_title)" target="_blank" rel="noopener" class="font-medium text-ws-cerulean dark:text-ws-nature hover:underline block break-words" :title="p.page_title"><span class="max-sm:hidden">{{ p.page_title }}</span><span class="sm:hidden ps-fit-title" v-fit-title="p.page_title"></span></a>
                 <span v-if="p.revert_reason" class="block text-[0.6875rem] font-normal text-slate-600 dark:text-slate-400">{{ t('revert_' + p.revert_reason) }}</span>
                 <a v-if="['needs_fix', 'rejected'].includes(p.review_status) && upages.isMe && !active.contest.closed" :href="'https://' + active.contest.wiki_domain + '/w/index.php?title=' + encodeURIComponent(p.page_title) + '&action=edit'" target="_blank" rel="noopener" class="block w-fit mt-0.5 text-[0.6875rem] font-semibold text-ws-cerulean dark:text-ws-nature hover:underline max-sm:py-1">{{ t('openOnWiki') }} ↗</a>
                 <span v-if="p.credit_note" class="block text-[0.625rem]" :class="['takeover', 'self_reclaimed'].includes(p.credit_note) ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500'">{{ creditNote(p) }}</span></td>
@@ -2421,6 +2440,22 @@ const LB_COLS = [
   { key: 'validated', label: 'validated', icon: 'M2 12.5l4.5 4.5L15 7.5M11 16l1 1L22 7.5' },
   { key: 'reverted', label: 'reverted', icon: 'M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3' }
 ];
+/* "পাতা:A long book name - Author (1927).pdf/৩০" on a phone: as many whole words as the line holds, then "…/৩০". */
+function fitTitle(el) {
+  if (!el.clientWidth) return;
+  let s = String(el._title || '').replace(/^[^:/]{1,30}:/, '');
+  const m = s.match(/\/\s*([^/]+)$/), num = m ? '/' + m[1].trim() : '';
+  s = (m ? s.slice(0, m.index) : s).replace(/\.(pdf|djvu|tiff?)$/i, '').replace(/_/g, ' ').trim();
+  const fits = text => { el.textContent = text; return el.scrollWidth <= el.clientWidth; };
+  if (fits(s + num)) return;
+  const words = s.split(/\s+/);
+  for (let k = words.length - 1; k > 0; k--) {
+    const head = words.slice(0, k).join(' ').replace(/[\s\-–—(,:;।]+$/, '');
+    if (head && fits(head + '...' + num)) return;
+  }
+  const letters = Array.from(words[0]);                        // one very long word: cut inside it, keep the number
+  while (letters.length > 1 && !fits(letters.join('') + '...' + num)) letters.pop();
+}
 /* One line, whatever the language, the numbers and the screen: first in smaller type (buttons: without icons), then
  * the counts under a progress bar become equal columns and the buttons take a second row. */
 function fitRow(el) {
@@ -2782,6 +2817,14 @@ createApp({
                start: c.start_iso, end: c.end_iso, closed: !!c.closed, status: c.status, rejected: c.status === 'rejected' };
     },
     /* under the central contest's progress bar; the pages are in the bar's own line on phones */
+    userCounts() {
+      const u = this.upages; if (!u) return [];
+      const x = u.summary, out = [{ k: 'proofread', label: this.t('proofread'), n: x.proofread, dot: 'var(--ps-text-placeholder)' }];
+      if (u.review_enabled) out.push({ k: 'accepted', label: this.t('accepted'), n: x.accepted, dot: 'var(--q-validated)' },
+        { k: 'pending', label: this.t('pending'), n: x.pending, dot: 'var(--q-proofread)' }, { k: 'needs_fix', label: this.t('needsFix'), n: x.needs_fix || 0, dot: 'var(--q-problem)' });
+      if (u.show_validation) out.push({ k: 'validated', label: this.t('validated'), n: x.validated, dot: '#8b5cf6' });
+      return out;
+    },
     centralFacts() {
       const x = this.central.stats, num = this.fmtNum, before = this.countdownState === 'upcoming';
       const out = [{ k: 'projects', label: this.t('projectsWordCap'), n: num(x.projects) }];
@@ -2924,8 +2967,8 @@ createApp({
     },
     /* rows that say "84 pages" in words need no icon for that count */
     lbLegend() { return ['icons', 'podium', 'race'].includes(this.lbDesign) ? this.lbCols.filter(c => c.key !== 'submitted') : this.lbTableCols; },
-    /* a phone has room for three counts beside the name and the points */
-    lbTableCols() { return this.lbDesign === 'table' && this.isPhone ? this.lbCols.slice(0, 3) : this.lbCols; },
+    /* a phone has room for four counts beside the name and the points */
+    lbTableCols() { return this.lbDesign === 'table' && this.isPhone ? this.lbCols.slice(0, 4) : this.lbCols; },
     /* points race: every row fills with its share of the first place's points (0 = off) */
     lbRaceMax() {
       if (this.look.race !== '1' && this.lbDesign !== 'race') return 0;
@@ -2936,7 +2979,7 @@ createApp({
       const rows = this.lbBoard, c = (this.view === 'central' ? this.central && this.central.central : this.active && this.active.contest) || {};
       const any = k => rows.some(r => r[k]);
       return LB_COLS.filter(x => x.key === 'submitted' || (x.key === 'validated' ? c.validation_enabled
-        : x.key === 'reverted' ? any('reverted') : c.review_enabled && (x.key === 'accepted' || x.key === 'pending' || any(x.key))))
+        : x.key === 'reverted' ? any('reverted') : c.review_enabled && (['accepted', 'pending', 'needs_fix'].includes(x.key) || any(x.key))))
         .map(x => x.key !== 'reverted' ? x : c.review_enabled ? { ...x, label: 'autoRejected' } : { ...x, icon: 'M6 6l12 12M18 6L6 18' });
     },
     lbBarCols() {
@@ -3111,6 +3154,13 @@ createApp({
       this.$nextTick(() => document.querySelectorAll('.ps-lbm-legend').forEach(box => {
         const items = [...box.querySelectorAll(':scope > span')], brs = [...box.querySelectorAll('.ps-br')];
         brs.forEach(b => b.classList.remove('is-on'));
+        box.style.fontSize = '';
+        box.classList.remove('is-grid');
+        if (box.closest('.d-table')) {                              // a small table's key is one line: smaller type if need be
+          for (let px = parseFloat(getComputedStyle(box).fontSize); px > 9 && box.scrollWidth > box.clientWidth; px -= .5) box.style.fontSize = px - .5 + 'px';
+          if (box.scrollWidth > box.clientWidth) box.classList.add('is-grid');   // still too long: equal columns
+          return;
+        }
         if (window.innerWidth >= 640 || items.length < 2) return;
         const cs = getComputedStyle(box), room = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap = 10;
         const w = items.map(el => el.getBoundingClientRect().width), n = items.length;
@@ -3212,7 +3262,7 @@ createApp({
       if (crowded()) this.wordmarkHidden = true;                            // last resort on extremely narrow screens
     },
     /* a web font that arrives late changes the widths the header was fitted to */
-    fitHead() { this.$nextTick(() => document.querySelectorAll('[data-legend], .ps-actions, .ps-projects').forEach(fitRow)); },
+    fitHead() { this.$nextTick(() => { document.querySelectorAll('[data-legend], .ps-actions, .ps-projects, .ps-factline').forEach(fitRow); document.querySelectorAll('.ps-fit-title').forEach(fitTitle); }); },
     renderNotice(raw, domain) {
       if (!raw || !raw.trim()) return '';
       const link = (page, label) => {
@@ -5044,6 +5094,8 @@ createApp({
   }
 }).component('PsPart', PsPart).component('LookForm', LookForm).component('WikiPicker', WikiPicker)      // global: the parts use them too
   .directive('dialogFocus', DIALOG_FOCUS)
+  .directive('fitTitle', { mounted: (el, b) => { el._title = b.value; el._w = -1; (el._ro = new ResizeObserver(() => { if (el.clientWidth !== el._w) { el._w = el.clientWidth; fitTitle(el); } })).observe(el); },
+                          updated: (el, b) => { el._title = b.value; fitTitle(el); }, unmounted: el => el._ro.disconnect() })
   .directive('fitRow', { mounted: el => { el._w = -1; (el._ro = new ResizeObserver(() => { if (el.clientWidth !== el._w) { el._w = el.clientWidth; fitRow(el); } })).observe(el); },
                          updated: el => fitRow(el), unmounted: el => el._ro.disconnect() })
   // a long chart opens at its newest day (its end, also from right to left)
