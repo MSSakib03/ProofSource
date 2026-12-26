@@ -2581,13 +2581,14 @@ def api_approve_contest(cid):
 # ---------- appearance: tool-wide defaults and a contest's own, set by tool admins; visitors change their own copy in the browser ----------
 LB_DESIGNS = ("classic", "bar", "icons", "compact", "table", "podium", "race")
 LOOK_DEVICES = ("phone", "desktop")        # every setting has a value for each
+PHONE_DESIGN = "table"                     # phones start with the small table
 # setting -> (value until a tool admin changes it, allowed values)
 LOOK = {
     "theme": ("light", ("light", "dark", "auto")),
     "size": ("m", ("s", "m", "l", "xl")),
     "digits": ("lang", ("lang", "latn")),
     "spacing": ("normal", ("normal", "tight")),
-    "design": ("classic", LB_DESIGNS),
+    "design": ("classic", LB_DESIGNS),                 # phones: PHONE_DESIGN
     "podium": ("auto", ("auto", "all", "none")),       # auto: only in the podium design
     "race": ("0", ("1", "0")),                         # the row fills with its share of the first place's points, in any design
     "my_rank": ("1", ("1", "0")),
@@ -2608,7 +2609,8 @@ def tool_look() -> dict:
     separate (row look_<setting>) counts for both until one of its own is saved."""
     names = [look_row(k, d) for k in LOOK for d in LOOK_DEVICES] + [f"look_{k}" for k in LOOK] + [LOOK_OPEN]
     rows = {s.name: s.value or "" for s in ToolSetting.query.filter(ToolSetting.name.in_(names)).all()}
-    out = {d: {k: next((rows[n] for n in (look_row(k, d), f"look_{k}") if rows.get(n) in ok), default)
+    out = {d: {k: next((rows[n] for n in (look_row(k, d), f"look_{k}") if rows.get(n) in ok),
+                    PHONE_DESIGN if (d, k) == ("phone", "design") else default)
                for k, (default, ok) in LOOK.items()} for d in LOOK_DEVICES}
     opened = rows.get(LOOK_OPEN)
     out["open"] = list(LB_DESIGNS) if opened is None else [d for d in LB_DESIGNS if d in opened.split(",")]
@@ -2699,6 +2701,14 @@ def api_contest_appearance(cid):
     return jsonify({"success": True, "look": contest_look(c)})
 
 
+def effective_page_count(b) -> int:
+    """The pages of a book that take part: all of them but the excluded ones."""
+    excl = parse_excluded_pages_spec(b.excluded_pages)
+    if b.total_pages > 0:
+        excl = [p for p in excl if 1 <= p <= b.total_pages]
+    return max(0, b.total_pages - len(excl))
+
+
 def contest_payload(c: Contest, current_user):
     now = utcnow()
     is_adm = is_contest_admin(c, current_user)
@@ -2710,9 +2720,7 @@ def contest_payload(c: Contest, current_user):
     books_data = []
     total_book_pages = 0
     for b in c.books:
-        excl_set = parse_excluded_pages_spec(b.excluded_pages)
-        excl_in_range = len([p for p in excl_set if 1 <= p <= b.total_pages]) if b.total_pages > 0 else len(excl_set)
-        effective_pages = max(0, b.total_pages - excl_in_range)
+        effective_pages = effective_page_count(b)
         if b.is_active:
             total_book_pages += effective_pages
         st = bstats.get(b.id, {"listed": 0, "accepted": 0, "pending": 0, "needs_fix": 0, "reverted": 0})
@@ -3077,8 +3085,13 @@ def api_update_contest_config(cid):
             c.last_synced_at = None
     db.session.commit()
 
-    if "submission_mode" in changes and apply_submission_mode(c):
-        db.session.commit()
+    if "submission_mode" in changes:
+        listed = apply_submission_mode(c)
+        taken = withdraw_listed_pages(c) if as_bool(data.get("withdraw_listed"), False) else 0
+        if taken:
+            log_action(c.id, "config_change", c.slug, details={"withdrawn_pages": taken}, username=get_current_user())
+        if listed or taken:
+            db.session.commit()
     if {"review_assignment", "juries", "review_enabled", "submission_mode", "review_conflicts"} & set(changes):
         assign_pending(c, rebalance=True)
 
@@ -3398,6 +3411,25 @@ def apply_submission_mode(c: Contest):
             return 0
         q = q.filter(func.lower(ContestPage.proofreader).in_(names))
     return _list_eligible(c, q.all())
+
+
+def withdraw_listed_pages(c: Contest) -> int:
+    """When admins choose so while leaving automatic submission: pages still waiting for review go back to
+    waiting for their proofreader (to submit them, or to enrol). Reviewed pages keep their decision."""
+    mode = submission_mode(c)
+    if mode == "auto":
+        return 0
+    q = ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.review_status == 'pending_review')
+    if mode == "enroll":
+        names = list(enrolled_names(c))
+        if names:
+            q = q.filter(func.lower(ContestPage.proofreader).notin_(names))
+    pages = q.all()
+    for p in pages:
+        p.review_status = 'eligible'
+        p.base_points = p.bonus_points = 0
+        p.assigned_to = p.locked_by_jury = p.jury_lock_expires = None
+    return len(pages)
 
 
 @app.route("/api/contests/<int:cid>/enroll", methods=["POST"])
@@ -4899,7 +4931,7 @@ CENTRAL_RULE_FIELDS = ("start_time", "end_time", "proofread_points", "validate_p
                        "max_bonus_points", "submission_mode")
 
 
-def _take_central_rules(c: Contest, dates_changed: bool, points_changed: bool, actor: str) -> bool:
+def _take_central_rules(c: Contest, dates_changed: bool, points_changed: bool, actor: str, withdraw: bool = False) -> bool:
     """Brings one project and its pages in line with the central rules (logged field by field). True when its
     review assignment must be re-balanced."""
     def rules():
@@ -4913,6 +4945,8 @@ def _take_central_rules(c: Contest, dates_changed: bool, points_changed: bool, a
         log_action(c.id, "config_change", "central", old={f: old[f] for f in diff}, new={f: new[f] for f in diff}, username=actor)
     if submission_mode(c) != old_mode:
         apply_submission_mode(c)
+        if withdraw and (taken := withdraw_listed_pages(c)):
+            log_action(c.id, "config_change", "central", details={"withdrawn_pages": taken}, username=actor)
     if not allows_bonus(c):
         # no bonus in this central contest: bonus points given before the change stop counting too
         (ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.bonus_points != 0)
@@ -4925,11 +4959,11 @@ def _take_central_rules(c: Contest, dates_changed: bool, points_changed: bool, a
     return c.is_review_enabled != old_review or submission_mode(c) != old_mode
 
 
-def propagate_central(h: Hub, dates_changed: bool, points_changed: bool, actor: str = "") -> list:
+def propagate_central(h: Hub, dates_changed: bool, points_changed: bool, actor: str = "", withdraw: bool = False) -> list:
     """Applies the central rules to every open project. Returns the projects whose review
     assignment must be re-balanced (call assign_pending after committing)."""
     # a closed project keeps its results; it takes the new rules when reopened
-    return [c for c in h.contests if not c.closed_at and _take_central_rules(c, dates_changed, points_changed, actor)]
+    return [c for c in h.contests if not c.closed_at and _take_central_rules(c, dates_changed, points_changed, actor, withdraw)]
 
 
 def _central_fields_from(data: dict, h: Hub, lock_started: bool = False):
@@ -5070,7 +5104,8 @@ def api_update_central(slug):
         db.session.rollback()
         return err(str(e))
     rebalance = propagate_central(h, dates_changed=(old[0], old[1]) != (h.start_time, h.end_time),
-                                  points_changed=(old[2], old[3]) != (h.proofread_points, h.custom_points_policy), actor=user)
+                                  points_changed=(old[2], old[3]) != (h.proofread_points, h.custom_points_policy), actor=user,
+                                  withdraw=as_bool(data.get("withdraw_listed"), False))
     log_action(None, "central_config", h.slug, details={k: v for k, v in data.items() if k not in ("projects", "projects_base")})
     db.session.commit()
     for c in rebalance:
@@ -5114,7 +5149,7 @@ def api_get_central(slug):
         abort(404)
     now = utcnow()
     combined, projects, daily = {}, [], {}
-    totals = {"listed": 0, "accepted": 0, "books": 0, "pending": 0, "reviewed": 0}
+    totals = {"listed": 0, "accepted": 0, "books": 0, "pending": 0, "reviewed": 0, "total_pages": 0}
     any_review = False
     _warm_bot_flags(h.contests)
     for c in sorted(h.contests, key=lambda x: x.wiki_domain):
@@ -5128,6 +5163,7 @@ def api_get_central(slug):
         totals["listed"] += listed
         totals["accepted"] += accepted
         totals["books"] += books
+        totals["total_pages"] += sum(effective_page_count(b) for b in c.books if b.is_active)
         if c.is_review_enabled:
             any_review = True
             pending = sum(v["pending"] for v in bstats.values())
@@ -5141,11 +5177,13 @@ def api_get_central(slug):
         for r in board:
             key = r["username"].strip().lower()   # SUL: one global account name on every wiki
             d = combined.setdefault(key, {"username": r["username"], "points": 0, "accepted": 0, "submitted": 0,
-                                          "validated": 0, "projects": {}})
+                                          "validated": 0, "pending": 0, "needs_fix": 0, "projects": {}})
             d["points"] += r["points"]
             d["accepted"] += r["accepted"]
             d["submitted"] += r["submitted"]
             d["validated"] += r["validated"]
+            d["pending"] += r["pending"]
+            d["needs_fix"] += r["needs_fix"]
             d["projects"][c.wiki_domain] = d["projects"].get(c.wiki_domain, 0) + r["points"]
         for row in compute_daily_activity(c):
             d = daily.setdefault(row["date"], {"date": row["date"], "proofread": 0, "accepted": 0})
@@ -5176,7 +5214,7 @@ def api_get_central(slug):
         "leaderboard": board,
         "stats": {"participants": len(board), "listed": totals["listed"], "accepted": totals["accepted"],
                   "reverted": totals.get("reverted", 0),
-                  "books": totals["books"], "projects": len(projects),
+                  "books": totals["books"], "projects": len(projects), "total_pages": totals["total_pages"],
                   "pending": totals["pending"], "reviewed": totals["reviewed"], "review_enabled": any_review,
                   "daily": sorted(daily.values(), key=lambda x: x["date"])},
     })

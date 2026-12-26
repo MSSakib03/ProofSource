@@ -360,7 +360,7 @@ class SecondPassTests(Base):
     def test_the_page_follows_the_review(self):
         with open(os.path.join(HERE, "..", "templates", "index.html"), encoding="utf-8") as f:
             html = f.read()
-        self.assertIn("active.contest.review_enabled && !active.contest.closed && active.contest.approval_status === 'approved'\" @click=\"openJuryWorkspace(null)\"", html)   # no Review on a closed or unapproved contest
+        self.assertIn("if (c.is_jury && c.review_enabled && !c.closed && c.approval_status === 'approved'", html)
         self.assertIn("active.needs_fix_alerts.length > 0 && !active.contest.closed", html)       # nor a request to fix pages
         self.assertIn("max-sm:top-16 sm:bottom-4", html)             # phones: messages never over the buttons at the bottom
         self.assertIn("dlg.failed = this.errText(r.data)", html)     # a list that did not load is not "nothing to submit"

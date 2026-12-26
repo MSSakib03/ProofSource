@@ -39,6 +39,30 @@ class SubmissionModeTests(Base):
         self.assertEqual(statuses(cid), {1: "pending_review", 2: "pending_review"})
         self.assertEqual(self.c.get(f"/api/contests/{cid}").json["contest"]["submission_mode"], "auto")
 
+    def test_leaving_automatic_submission_keeps_the_listed_pages_unless_asked(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1), 2: ("Bob", 3, 2)})
+        self.assertTrue(self.c.post(f"/api/contests/{cid}/config", json={"submission_mode": "manual"}).json["success"])
+        self.assertEqual(statuses(cid), {1: "pending_review", 2: "pending_review"})
+
+    def test_listed_pages_can_be_taken_out_and_come_back(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1), 2: ("Bob", 3, 2), 3: ("Carol", 3, 3)})
+        with A.app.app_context():
+            p = ContestPage.query.filter_by(contest_id=cid, page_number=3).one()
+            p.review_status = "accepted"
+            db.session.commit()
+        self.c.post(f"/api/contests/{cid}/config", json={"submission_mode": "manual", "withdraw_listed": True})
+        self.assertEqual(statuses(cid), {1: "eligible", 2: "eligible", 3: "accepted"})   # a decision stays
+        self.c.post(f"/api/contests/{cid}/config", json={"submission_mode": "auto"})
+        self.assertEqual(statuses(cid), {1: "pending_review", 2: "pending_review", 3: "accepted"})
+
+    def test_taking_out_for_enrolment_leaves_the_enrolled(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1), 2: ("Bob", 3, 2)})
+        with A.app.app_context():
+            db.session.add(Enrollment(contest_id=cid, username="Alice"))
+            db.session.commit()
+        self.c.post(f"/api/contests/{cid}/config", json={"submission_mode": "enroll", "withdraw_listed": True})
+        self.assertEqual(statuses(cid), {1: "pending_review", 2: "eligible"})
+
     def test_enroll_mode_lists_only_enrolled_participants(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1), 2: ("Bob", 3, 2)}, submission_mode="enroll")
         self.assertEqual(statuses(cid), {1: "eligible", 2: "eligible"})
