@@ -72,7 +72,7 @@ class LeaderboardDesignTests(Base):
         self.assertEqual(self.root.post(TOOL, json={"phone": {"design": ""}}).json["error_code"], "invalid_value")      # the tool has nothing to follow
         self.assertEqual(self.root.post(self.url, json={"phone": {"theme": "dark"}}).json["error_code"], "invalid_value")  # not a contest's business
         self.assertEqual(self.own()["phone"], {})
-        self.assertEqual(self.look()["phone"]["design"], "classic")
+        self.assertEqual(self.look()["phone"]["design"], "table")
 
     def test_a_closed_contest_can_change_its_looks_and_changes_are_recorded(self):
         self.root.post(f"/api/contests/{self.cid}/close", json={"closed": True})
@@ -109,10 +109,11 @@ class LeaderboardDesignTests(Base):
     def test_the_page_carries_the_defaults(self):
         one = {"theme": "light", "size": "m", "digits": "lang", "spacing": "normal", "design": "classic", "podium": "auto",
                "race": "0", "my_rank": "1", "legend": "1", "rows": "50"}
-        self.assertEqual(self.look(), {"phone": one, "desktop": one, "open": list(A.LB_DESIGNS)})
+        phone = {**one, "design": "table"}          # phones start with the small table
+        self.assertEqual(self.look(), {"phone": phone, "desktop": one, "open": list(A.LB_DESIGNS)})
         new = {"theme": "auto", "size": "l", "digits": "latn", "spacing": "tight", "podium": "all", "my_rank": "0", "legend": "0", "rows": "100"}
         self.assertEqual(self.root.post(TOOL, json={"phone": new}).status_code, 200)
-        self.assertEqual(self.look()["phone"], {**one, **new})      # visitors who are not signed in see it too
+        self.assertEqual(self.look()["phone"], {**phone, **new})      # visitors who are not signed in see it too
         self.assertEqual(self.look()["desktop"], one)
 
     def test_the_open_designs_are_a_list_in_the_known_order(self):
