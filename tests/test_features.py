@@ -315,6 +315,65 @@ class ProofreadAnyPageTests(Base):
         self.assertGreater(len({n // 10 for n in got}), 1)   # spread out, not one fixed page
 
 
+
+class ReviewedListTests(Base):
+    def decide(self, client, cid, page_number, decision):
+        with A.app.app_context():
+            pid = ContestPage.query.filter_by(contest_id=cid, page_number=page_number).one().id
+        return pid, client.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": decision})
+
+    def test_a_reviewer_sees_only_their_own_decisions_filtered_and_can_change_them(self):
+        cid = self.make_contest(entries={n: ("Alice", 3, n) for n in range(1, 5)})
+        rev = A.app.test_client(); self.login("Rev", rev)
+        self.decide(rev, cid, 1, "accepted")
+        pid, _ = self.decide(rev, cid, 2, "rejected")
+        self.decide(self.c, cid, 3, "accepted")        # Admin's, not Rev's
+        url = f"/api/contests/{cid}/jury/reviewed"
+        r = rev.get(url).json
+        self.assertEqual(r["counts"], {"accepted": 1, "rejected": 1})
+        self.assertEqual(sorted(p["page_number"] for p in r["pages"]), [1, 2])
+        r = rev.get(url + "?status=rejected").json
+        self.assertEqual([(p["page_number"], p["can_redo"]) for p in r["pages"]], [(2, True)])
+        self.assertEqual(rev.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": "accepted"}).status_code, 200)
+        self.assertEqual(rev.get(url).json["counts"], {"accepted": 2, "rejected": 0})
+
+    def test_own_decisions_can_be_changed_together_without_the_bulk_setting(self):
+        cid = self.make_contest(entries={n: ("Alice", 3, n) for n in range(1, 4)})
+        rev = A.app.test_client(); self.login("Rev", rev)
+        one, _ = self.decide(rev, cid, 1, "rejected")
+        with A.app.app_context():
+            db.session.get(ContestPage, one).jury_note = "header missing"
+            db.session.commit()
+        other, _ = self.decide(self.c, cid, 2, "rejected")
+        url = f"/api/contests/{cid}/bulk/review"
+        body = {"decision": "accepted", "page_ids": [one, other], "touch_wiki": False}
+        self.assertEqual(rev.post(url, json=body).json["error_code"], "bulk_disabled")
+        r = rev.post(url, json=dict(body, again=True)).json
+        self.assertEqual((r["done"], [f["id"] for f in r["failed"]]), ([one], [other]), r)
+        with A.app.app_context():
+            p = db.session.get(ContestPage, one)
+            self.assertEqual((p.review_status, p.jury_note or ""), ("accepted", ""))
+
+    def test_the_list_is_for_reviewers_only(self):
+        cid = self.make_contest(entries={1: ("Alice", 3, 1)})
+        other = A.app.test_client(); self.login("Alice", other)
+        self.assertEqual(other.get(f"/api/contests/{cid}/jury/reviewed").status_code, 403)
+
+    def test_an_own_decision_stays_changeable_after_the_page_is_assigned_to_another(self):
+        cid = self.make_contest(entries={n: ("Alice", 3, n) for n in range(1, 3)}, juries="J1, J2")
+        self.c.post(f"/api/contests/{cid}/config", json={"review_assignment": "equal"})
+        j1 = A.app.test_client(); self.login("J1", j1)
+        with A.app.app_context():
+            p = ContestPage.query.filter_by(contest_id=cid, assigned_to="J1").first()
+            n = p.page_number
+        pid, r = self.decide(j1, cid, n, "rejected")
+        self.assertEqual(r.status_code, 200, r.json)
+        with A.app.app_context():
+            db.session.get(ContestPage, pid).assigned_to = "J2"
+            db.session.commit()
+        self.assertTrue(j1.get(f"/api/contests/{cid}/jury/reviewed").json["pages"][0]["can_redo"])
+        self.assertEqual(j1.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": "accepted"}).status_code, 200)
+
 if __name__ == "__main__":
     unittest.main()
 

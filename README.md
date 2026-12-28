@@ -51,7 +51,7 @@ ProofSource finds every page that is proofread on Wikisource during a contest, l
 | | |
 |---|---|
 | 🔍 **Automatic tracking** | Pages proofread inside the contest window are detected from the wiki history. |
-| ✅ **Review workflow** | Accept, Needs Fix or Reject, with notes, quick feedback chips and optional bonus points. |
+| ✅ **Review workflow** | Accept or Reject (a rejected page shows as *Needs Fix*), with notes, quick feedback chips and optional bonus points. |
 | ⚖️ **Fair review distribution** | Open for all reviewers, or pages split equally among them in book order. |
 | 📝 **Three ways to submit** | Automatic, semi-automatic (participants enrol) or manual (participants pick and submit their pages). |
 | ↩️ **Nothing silently disappears** | A page set back to *Not proofread* stays on record as *Rejected* with 0 points. |
@@ -159,9 +159,10 @@ If you are a reviewer, the contest page shows a **Review (n)** button. The numbe
 - **Filters:** book, participant and status (pending / accepted / needs fix / all).
 - **Page chips:** all pages in the filter are listed at the top; click one to open it.
 - **Views:** **Rendered View**, **Wikitext** and **Diff (1st vs Latest)** (the first revision against the latest). **Wikitext** is for reading: its fields are greyed, and **Edit on Wiki** opens the page for editing on the wiki. Only in a contest that validates directly on Wikisource is this tab the **Wikitext Editor**; what you change there is saved on Wikisource when you accept the page. The scanned page is on the right, with zoom.
-- **Quick Feedback:** one-click notes such as "Spelling errors", or write your own. When a page comes back after a fix, the note it got last time is shown next to the field as **Earlier note**; it is not filled in again.
+- **Quick Feedback:** one-click notes such as "Spelling errors", or write your own. When a page comes back after a fix, the note it got last time is shown above the page; it is not filled in again.
 - **Bonus:** if the contest allows it, add bonus points when accepting.
-- **Decisions:** Accept, Needs Fix or Reject. The next page loads immediately.
+- **Decisions:** Accept or Reject; the participant sees a rejected page as *Needs Fix*. **Skip** (Alt+N) moves on without deciding. The next page loads immediately. The ready-made notes are in the language of the contest's wiki, whatever language you use the tool in.
+- **Reviewed by me:** the second tab lists your own decisions, *Accepted* and *Rejected*, with book and participant filters. The re-review button (↻ on phones) opens the page again with the earlier note above it; after deciding you are back in the list. **Select pages** there gives several of them the other verdict at once, even when bulk review is off.
 
 If the contest uses **"Validate directly on Wikisource"**, accepting also sets the page to *Validated* on Wikisource under your name. With **"Immediately revert"**, rejecting sets it back to *Not proofread*.
 
@@ -171,7 +172,6 @@ They work with any keyboard layout, including Bangla/Avro, and never fire while 
 | Shortcut | Action |
 |---|---|
 | <kbd>Alt</kbd> + <kbd>A</kbd> | Accept (and next) |
-| <kbd>Alt</kbd> + <kbd>F</kbd> | Needs Fix |
 | <kbd>Alt</kbd> + <kbd>R</kbd> | Reject |
 | <kbd>Alt</kbd> + <kbd>N</kbd> | Next Page |
 

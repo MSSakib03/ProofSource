@@ -3825,7 +3825,8 @@ def review_scope(c: Contest, reviewer: str, requested: str = None) -> str:
 
 
 def my_review_stats(c: Contest, reviewer: str) -> dict:
-    done = ContestPage.query.filter(ContestPage.contest_id == c.id, ContestPage.reviewed_by == reviewer,
+    done = ContestPage.query.filter(ContestPage.contest_id == c.id,
+                                    func.lower(ContestPage.reviewed_by) == (reviewer or "").strip().lower(),
                                     ContestPage.review_status.in_(['accepted', 'needs_fix', 'rejected'])).count()
     assigned = 0
     me = (reviewer or "").strip().lower()
@@ -3942,6 +3943,47 @@ def api_jury_next_page(cid):
     })
 
 
+@app.route("/api/contests/<int:cid>/jury/reviewed", methods=["GET"])
+def api_jury_reviewed(cid):
+    """The pages this reviewer has decided, newest first, to look at and decide again."""
+    c = live_contest(cid)
+    reviewer = get_current_user()
+    if not is_reviewer(c, reviewer):
+        return err("unauthorized", 403)
+    if c.approval_status != "approved":
+        return err("contest_awaiting_approval")
+    if not c.is_review_enabled:
+        return err("review_disabled")
+    me = (reviewer or "").strip().lower()
+    groups = {"accepted": ["accepted"], "rejected": list(NEEDS_FIX_STATUSES)}
+    q = ContestPage.query.filter(ContestPage.contest_id == c.id, func.lower(ContestPage.reviewed_by) == me,
+                                 ContestPage.review_status.in_(["accepted", *NEEDS_FIX_STATUSES]))
+    book_id = request.args.get("book_id", type=int)
+    if book_id:
+        q = q.filter(ContestPage.book_id == book_id)
+    contributor = (request.args.get("contributor") or "").strip()
+    if contributor:
+        q = q.filter(func.lower(ContestPage.proofreader) == contributor.lower())
+    counts = {k: q.filter(ContestPage.review_status.in_(v)).count() for k, v in groups.items()}
+    status = request.args.get("status")
+    if status in groups:
+        q = q.filter(ContestPage.review_status.in_(groups[status]))
+    total = q.count()
+    per = 50
+    page_no = to_int(request.args.get("page"), 1, 1, MAX_ID // per)
+    rows = (q.order_by(ContestPage.reviewed_at.desc(), ContestPage.id.desc())
+            .offset((page_no - 1) * per).limit(per).all())
+    titles = {b.id: b.title for b in c.books}
+    return jsonify({
+        "success": True, "total": total, "page": page_no, "per": per, "counts": counts,
+        "pages": [{
+            "id": p.id, "page_title": p.page_title, "book_title": titles.get(p.book_id, ""),
+            "page_number": p.page_number, "proofreader": p.proofreader, "review_status": p.review_status,
+            "reviewed_iso": iso(p.reviewed_at), "jury_note": p.jury_note or "", "bonus_points": p.bonus_points,
+            "can_redo": _review_obstacle(c, p, reviewer) is None,
+        } for p in rows]})
+
+
 @app.route("/api/contests/<int:cid>/jury/lock", methods=["POST"])
 def api_jury_lock(cid):
     """Lightweight lock used when the UI shows a prefetched page instantly."""
@@ -3975,8 +4017,9 @@ def _review_obstacle(c: Contest, page: ContestPage, reviewer: str):
     if has_conflict(c, reviewer, page.proofreader):         # (for an admin too, and whatever the distribution)
         return err("conflict_review", 403)
     if c.review_assignment == 'equal' and page.assigned_to and not same_user(page.assigned_to, reviewer) \
-            and not is_contest_admin(c, reviewer):
-        return err("not_assigned_to_you", 403)
+            and not is_contest_admin(c, reviewer) \
+            and not (page.review_status != 'pending_review' and same_user(page.reviewed_by, reviewer)):
+        return err("not_assigned_to_you", 403)          # (their own earlier decision they may always revisit)
     return None
 
 
@@ -4234,9 +4277,11 @@ def api_bulk_review(cid):
     reviewer = get_current_user()
     if not is_reviewer(c, reviewer):
         return err("unauthorized", 403)
-    if not (c.is_review_enabled and c.bulk_review_enabled):
-        return err("bulk_disabled", 403)
     data = json_body()
+    # reviewing one's own earlier decisions again in one go is open to every reviewer, whatever the bulk setting
+    redo = data.get("again") is True
+    if not c.is_review_enabled or not (c.bulk_review_enabled or redo):
+        return err("bulk_disabled", 403)
     decision = data.get("decision")
     if decision not in ("accepted", "rejected"):
         return err("invalid_decision")
@@ -4258,6 +4303,10 @@ def api_bulk_review(cid):
                 or (decision == "accepted" and (page.wiki_level or 0) < 3):
             failed.append({"id": pid, "error_code": "page_not_reviewable"})
             continue
+        mine = page.review_status != "pending_review" and same_user(page.reviewed_by, reviewer)
+        if redo and not mine:
+            failed.append({"id": pid, "error_code": "page_not_reviewable"})     # changed by somebody since it was listed
+            continue
         if same_user(page.proofreader, reviewer):
             skipped_own.append(pid)
             continue
@@ -4265,7 +4314,7 @@ def api_bulk_review(cid):
             failed.append({"id": pid, "error_code": "conflict_review"})
             continue
         if c.review_assignment == 'equal' and page.assigned_to and not same_user(page.assigned_to, reviewer) \
-                and not is_contest_admin(c, reviewer):
+                and not is_contest_admin(c, reviewer) and not mine:
             failed.append({"id": pid, "error_code": "not_assigned_to_you"})
             continue
         again = page.review_status == decision
@@ -4278,8 +4327,10 @@ def api_bulk_review(cid):
             failed.append({"id": pid, "error_code": "page_locked", "locked_by": page.locked_by_jury})
             continue
         try:
-            # no note in the request = each page keeps its own note (a bulk decision has no note of its own)
-            note = clip(data.get("jury_note"), LEN_NOTE) if "jury_note" in data else (page.jury_note or "")
+            # no note in the request = each page keeps its own note (a bulk decision has no note of its own),
+            # but what was said with the other verdict does not follow the page to this one
+            flipped = page.review_status != "pending_review" and (decision == "accepted") != (page.review_status == "accepted")
+            note = clip(data.get("jury_note"), LEN_NOTE) if "jury_note" in data else "" if flipped else (page.jury_note or "")
             res = _apply_review(c, page, reviewer, decision, page.bonus_points if again else 0, note, creds,
                                 touch_wiki=touch_wiki)
             if res is None:
