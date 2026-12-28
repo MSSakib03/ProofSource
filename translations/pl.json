@@ -209,6 +209,8 @@
  "actions": "Działania",
  "review": "Recenzuj",
  "reReview": "Recenzuj ponownie",
+ "noReviewedYet": "Nie ma tu jeszcze sprawdzonych stron.",
+ "backToReviewed": "Moje sprawdzone strony",
  "remove": "Usuń",
  "pages": "Strony",
  "noPendingPagesInBook": "Brak stron do recenzji w tym filtrze.",

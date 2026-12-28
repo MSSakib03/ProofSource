@@ -792,4 +792,17 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 .ps-lbm.d-table .ps-lbm-legend.is-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .ps-lbm.d-table .ps-lbm-legend.is-grid > span { white-space: normal; align-items: flex-start; min-width: 0; overflow-wrap: anywhere; line-height: 1.25; }
 @media (max-width: 639px) { .ps-stack td.ps-c-title { min-width: 0; max-width: 100%; } }
-#ps-main td a:has(> .ps-fit-title) { display: block; width: 100%; min-width: 0; }
+#ps-main a:has(> .ps-fit-title) { display: block; width: 100%; min-width: 0; }
+
+/* the review panel: the decision stays at the bottom of the screen while the page is read */
+.ps-decisionbar { position: sticky; bottom: 0; z-index: 20; box-shadow: 0 -4px 14px rgba(0, 0, 0, .1); }
+@media (max-height: 560px) { .ps-decisionbar { position: static; box-shadow: var(--ps-shadow); } }
+
+@media (max-width: 639px) {
+  /* the three lists of "reviewed by me" share one row, the count under the name */
+  .ps-donefilter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .ps-donefilter > button { white-space: normal; line-height: 1.25; }
+  .ps-donefilter > button > span { display: block; }
+  .ps-pane-head .ps-pane-tab { padding-inline: .5rem; font-size: .75rem; }
+  .ps-pane-head .ps-pane-tab svg { display: none; }
+}

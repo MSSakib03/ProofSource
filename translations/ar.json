@@ -209,6 +209,8 @@
  "actions": "الإجراءات",
  "review": "مراجعة",
  "reReview": "إعادة المراجعة",
+ "noReviewedYet": "لا توجد صفحات مراجَعة هنا بعد.",
+ "backToReviewed": "صفحاتي المراجَعة",
  "remove": "إزالة",
  "pages": "الصفحات",
  "noPendingPagesInBook": "لا توجد صفحات للمراجعة وفق هذا المرشح.",

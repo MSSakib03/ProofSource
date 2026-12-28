@@ -209,6 +209,8 @@
  "actions": "Aktionen",
  "review": "Prüfen",
  "reReview": "Erneut prüfen",
+ "noReviewedYet": "Hier gibt es noch keine geprüften Seiten.",
+ "backToReviewed": "Meine geprüften Seiten",
  "remove": "Entfernen",
  "pages": "Seiten",
  "noPendingPagesInBook": "Mit diesem Filter gibt es keine Seiten zur Prüfung.",

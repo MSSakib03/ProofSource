@@ -209,6 +209,8 @@
  "actions": "Azioni",
  "review": "Rivedi",
  "reReview": "Rivedi di nuovo",
+ "noReviewedYet": "Non ci sono ancora pagine controllate.",
+ "backToReviewed": "Le mie pagine controllate",
  "remove": "Rimuovi",
  "pages": "Pagine",
  "noPendingPagesInBook": "Nessuna pagina da rivedere con questo filtro.",

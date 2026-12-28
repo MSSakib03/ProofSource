@@ -209,6 +209,8 @@
  "actions": "Tindakan",
  "review": "Nilai",
  "reReview": "Nilai semula",
+ "noReviewedYet": "Belum ada halaman yang disemak di sini.",
+ "backToReviewed": "Halaman yang saya semak",
  "remove": "Buang",
  "pages": "Laman",
  "noPendingPagesInBook": "Tiada laman untuk dinilai dalam penapis ini.",

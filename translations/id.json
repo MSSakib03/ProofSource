@@ -209,6 +209,8 @@
  "actions": "Tindakan",
  "review": "Tinjau",
  "reReview": "Tinjau ulang",
+ "noReviewedYet": "Belum ada halaman yang ditinjau di sini.",
+ "backToReviewed": "Halaman yang saya tinjau",
  "remove": "Hapus",
  "pages": "Halaman",
  "noPendingPagesInBook": "Tidak ada halaman untuk ditinjau dalam filter ini.",

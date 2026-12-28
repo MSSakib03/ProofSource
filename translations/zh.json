@@ -209,6 +209,8 @@
  "actions": "操作",
  "review": "评审",
  "reReview": "重新评审",
+ "noReviewedYet": "这里还没有审核过的页面。",
+ "backToReviewed": "我审核过的页面",
  "remove": "移除",
  "pages": "页面",
  "noPendingPagesInBook": "当前过滤条件下没有可评审的页面。",

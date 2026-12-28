@@ -209,6 +209,8 @@
  "actions": "פעולות",
  "review": "סקירה",
  "reReview": "סקירה חוזרת",
+ "noReviewedYet": "אין כאן עדיין דפים שנבדקו.",
+ "backToReviewed": "הדפים שבדקתי",
  "remove": "הסרה",
  "pages": "דפים",
  "noPendingPagesInBook": "אין דפים לסקירה בסינון הזה.",

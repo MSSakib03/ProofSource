@@ -209,6 +209,8 @@
  "actions": "Actions",
  "review": "Relire",
  "reReview": "Relire à nouveau",
+ "noReviewedYet": "Aucune page relue ici pour l’instant.",
+ "backToReviewed": "Mes pages relues",
  "remove": "Retirer",
  "pages": "Pages",
  "noPendingPagesInBook": "Aucune page à relire avec ce filtre.",

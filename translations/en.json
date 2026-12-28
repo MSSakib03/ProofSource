@@ -209,6 +209,8 @@
  "actions": "Actions",
  "review": "Review",
  "reReview": "Re-review",
+ "noReviewedYet": "No reviewed pages here yet.",
+ "backToReviewed": "My reviewed pages",
  "remove": "Remove",
  "pages": "Pages",
  "noPendingPagesInBook": "No pages available for review in this filter.",

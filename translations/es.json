@@ -209,6 +209,8 @@
  "actions": "Acciones",
  "review": "Revisar",
  "reReview": "Volver a revisar",
+ "noReviewedYet": "Aún no hay páginas revisadas aquí.",
+ "backToReviewed": "Mis páginas revisadas",
  "remove": "Quitar",
  "pages": "Páginas",
  "noPendingPagesInBook": "No hay páginas para revisar con este filtro.",

@@ -209,6 +209,8 @@
  "actions": "İşlemler",
  "review": "İncele",
  "reReview": "Yeniden incele",
+ "noReviewedYet": "Burada henüz incelenen sayfa yok.",
+ "backToReviewed": "İncelediğim sayfalar",
  "remove": "Kaldır",
  "pages": "Sayfalar",
  "noPendingPagesInBook": "Bu filtrede incelenecek sayfa yok.",
