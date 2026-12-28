@@ -337,6 +337,23 @@ class ReviewedListTests(Base):
         self.assertEqual(rev.post(f"/api/contests/{cid}/jury/submit", json={"page_id": pid, "decision": "accepted"}).status_code, 200)
         self.assertEqual(rev.get(url).json["counts"], {"accepted": 2, "rejected": 0})
 
+    def test_own_decisions_can_be_changed_together_without_the_bulk_setting(self):
+        cid = self.make_contest(entries={n: ("Alice", 3, n) for n in range(1, 4)})
+        rev = A.app.test_client(); self.login("Rev", rev)
+        one, _ = self.decide(rev, cid, 1, "rejected")
+        with A.app.app_context():
+            db.session.get(ContestPage, one).jury_note = "header missing"
+            db.session.commit()
+        other, _ = self.decide(self.c, cid, 2, "rejected")
+        url = f"/api/contests/{cid}/bulk/review"
+        body = {"decision": "accepted", "page_ids": [one, other], "touch_wiki": False}
+        self.assertEqual(rev.post(url, json=body).json["error_code"], "bulk_disabled")
+        r = rev.post(url, json=dict(body, again=True)).json
+        self.assertEqual((r["done"], [f["id"] for f in r["failed"]]), ([one], [other]), r)
+        with A.app.app_context():
+            p = db.session.get(ContestPage, one)
+            self.assertEqual((p.review_status, p.jury_note or ""), ("accepted", ""))
+
     def test_the_list_is_for_reviewers_only(self):
         cid = self.make_contest(entries={1: ("Alice", 3, 1)})
         other = A.app.test_client(); self.login("Alice", other)

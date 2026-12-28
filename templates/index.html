@@ -1733,7 +1733,7 @@
           </button>
           <span v-if="juryStats && juryStats.mode === 'equal'" class="text-xs text-slate-600 dark:text-slate-400 shrink-0">{{ t('assignedRemaining') }}: <b class="text-slate-900 dark:text-slate-100 tabular-nums">{{ fmtNum(juryStats.assigned_pending) }}</b></span>
         </div>
-        <div class="ps-tabs px-3.5" role="tablist">
+        <div class="ps-tabs ps-jury-tabs px-3.5" role="tablist">
           <button type="button" role="tab" :aria-selected="juryTab === 'queue'" @click="setJuryTab('queue')" :class="juryTab === 'queue' ? 'ps-tab is-active' : 'ps-tab'">{{ t('review') }}<span v-if="juryStats" class="ps-count">{{ fmtNum(juryStats.waiting) }}</span></button>
           <button type="button" role="tab" data-tab-done :aria-selected="juryTab === 'done'" @click="setJuryTab('done')" :class="juryTab === 'done' ? 'ps-tab is-active' : 'ps-tab'">{{ t('myReviewed') }}<span v-if="juryStats" class="ps-count">{{ fmtNum(juryStats.done) }}</span></button>
         </div>
@@ -1830,11 +1830,28 @@
       </div>
 
       <div v-if="juryTab === 'done'" class="ps-card overflow-hidden min-w-0" data-reviewed>
+        <div v-if="done.pages.length || bulk.result" class="px-3.5 py-2 flex flex-wrap items-center gap-2 text-xs border-b border-slate-200 dark:border-slate-800" data-donebulk>
+          <button type="button" v-if="done.pages.length" data-select @click="toggleDoneSelect" :aria-pressed="done.select" :class="done.select ? 'ps-btn-primary' : ''" class="ps-btn ps-btn-sm">{{ done.select ? t('doneSelecting') : t('selectPages') }}</button>
+          <template v-if="done.select">
+            <span>{{ t('selected') }}: <b class="tabular-nums">{{ fmtNum(done.selected.length) }}</b></span>
+            <button type="button" data-select-shown @click="done.selected = done.pages.filter(p => p.can_redo).map(p => p.id)" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('selectVisible') }}</button>
+            <input v-model="done.note" type="text" :placeholder="t('feedbackNotePlaceholder')" class="ps-input ps-input-sm w-full sm:!w-auto sm:flex-1 min-w-0" />
+            <label v-if="done.status === 'rejected' && active.contest.jury_mode === 'in_app_validate'" class="inline-flex items-center gap-1"><input type="checkbox" v-model="bulk.touchWiki" /> {{ t('bulkTouchWiki') }}</label>
+            <button v-if="done.status === 'rejected'" type="button" data-bulk :disabled="!done.selected.length || bulk.running" @click="askBulk('accepted', true)" class="ps-btn ps-btn-sm ps-btn-success">{{ t('bulkAccept') }}</button>
+            <button v-else type="button" data-bulk :disabled="!done.selected.length || bulk.running" @click="askBulk('rejected', true)" class="ps-btn ps-btn-sm ps-btn-danger">{{ t('bulkReject') }}</button>
+          </template>
+          <div v-if="bulk.running" class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded overflow-hidden"><div class="h-full bg-ws-nature transition-all" :style="{ width: bulk.progress + '%' }"></div></div>
+          <div v-if="bulk.result" class="w-full" role="status">
+            {{ t('bulkDone') }}: {{ fmtNum(bulk.result.done) }} · {{ t('bulkUnchanged') }}: {{ fmtNum(bulk.result.unchanged) }}
+            <div v-for="f in bulk.result.failed.slice(0, 10)" :key="f.id" class="text-rose-600 dark:text-rose-400 text-[0.6875rem] break-words"><bdi>{{ f.page_title }}</bdi>: {{ errText(f) }}</div>
+          </div>
+        </div>
         <ul v-if="done.pages.length" class="divide-y divide-slate-200 dark:divide-slate-800">
-          <li v-for="p in done.pages" :key="p.id" class="px-3.5 py-2 flex items-center gap-3">
-            <a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(p.page_title)" target="_blank" rel="noopener" :title="p.page_title" class="min-w-0 flex-1 font-semibold text-[0.8125rem] text-ws-cerulean dark:text-ws-nature hover:underline"><span class="max-sm:hidden break-words">{{ p.page_title }}</span><span class="sm:hidden ps-fit-title" v-fit-title="p.page_title"></span></a>
+          <li v-for="p in done.pages" :key="p.id" class="px-3.5 py-2 flex items-center gap-3" :class="{ 'cursor-pointer': done.select && p.can_redo, 'bg-ws-nature/10': done.selected.includes(p.id) }" @click="done.select && p.can_redo && toggleDone(p.id)">
+            <input v-if="done.select" type="checkbox" class="shrink-0 w-4 h-4" :checked="done.selected.includes(p.id)" :disabled="!p.can_redo" :aria-label="p.page_title" @click.stop="toggleDone(p.id)" />
+            <a :href="'https://' + active.contest.wiki_domain + '/wiki/' + encodeURIComponent(p.page_title)" target="_blank" rel="noopener" :title="p.page_title" @click="done.select && $event.preventDefault()" class="min-w-0 flex-1 font-semibold text-[0.8125rem] text-ws-cerulean dark:text-ws-nature hover:underline"><span class="max-sm:hidden break-words">{{ p.page_title }}</span><span class="sm:hidden ps-fit-title" v-fit-title="p.page_title"></span></a>
             <span class="max-sm:hidden ps-chip ps-chip-sm shrink-0" :class="p.review_status === 'accepted' ? 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300' : 'border-orange-500/40 text-orange-800 dark:text-orange-300'">{{ p.review_status === 'accepted' ? t('accepted') : t('rejected') }}</span>
-            <button v-if="p.can_redo" type="button" data-redo @click="redoReview(p)" class="ps-btn ps-btn-sm shrink-0">{{ t('reReview') }}</button>
+            <button v-if="p.can_redo && !done.select" type="button" data-redo @click="redoReview(p)" :title="t('reReview')" :aria-label="t('reReview')" class="ps-btn ps-btn-sm shrink-0 max-sm:!w-9 max-sm:!px-0"><span class="sm:hidden text-base leading-none" aria-hidden="true">↻</span><span class="max-sm:hidden">{{ t('reReviewShort') }}</span></button>
           </li>
         </ul>
         <div v-else class="p-10 text-center text-sm text-slate-500" role="status">{{ done.loading ? t('loadingWord') : done.failed ? t('err_generic') : t('noReviewedYet') }}</div>
@@ -1863,7 +1880,7 @@
                 {{ wikiLevelLabel(juryPage.wiki_level) }}
               </span>
               <span v-if="juryPage.locked_by" class="ps-chip ps-chip-sm border-amber-500/40 text-amber-700 dark:text-amber-400">{{ t('err_page_locked') }}: {{ juryPage.locked_by }}</span>
-              <span v-if="juryPage.reviewed_by && !juryPage.prior" class="text-slate-500">
+              <span v-if="juryPage.reviewed_by && !(juryPage.prior && juryPage.prior.note)" class="text-slate-500">
                 ({{ t('reviewedBy') }}: {{ juryPage.reviewed_by }} — {{ statusLabel(juryPage.review_status) }})
               </span>
             </div>
@@ -1879,13 +1896,12 @@
           </div>
         </div>
 
-        <div v-if="juryPage.prior" data-prior class="ps-card p-3 space-y-1 border-s-4" :class="juryPage.prior.status === 'accepted' ? '!border-s-emerald-600' : '!border-s-orange-500'">
+        <div v-if="juryPage.prior && juryPage.prior.note" data-prior class="ps-card p-3 space-y-1 border-s-4" :class="juryPage.prior.status === 'accepted' ? '!border-s-emerald-600' : '!border-s-orange-500'">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ juryPage.prior.status && juryPage.prior.status !== 'accepted' ? t('rejectReason') : t('earlierNote') }}<template v-if="juryPage.prior.by"> · <bdi>{{ juryPage.prior.by }}</bdi></template></p>
-            <button v-if="juryPage.prior.note" type="button" data-use-note @click="juryNote = juryPage.prior.note" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('editNote') }}</button>
+            <button type="button" data-use-note @click="juryNote = juryPage.prior.note" class="ps-btn ps-btn-sm ps-btn-ghost">{{ t('editNote') }}</button>
           </div>
-          <p class="text-sm text-slate-900 dark:text-slate-100 break-words"><bdi>{{ juryPage.prior.note || '—' }}</bdi></p>
-          <p v-if="juryPage.prior.status && juryPage.prior.status !== 'accepted'" class="text-xs text-slate-600 dark:text-slate-400">{{ t('acceptClearsReason') }}</p>
+          <p class="text-sm text-slate-900 dark:text-slate-100 break-words"><bdi>{{ juryPage.prior.note }}</bdi></p>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
@@ -2785,7 +2801,7 @@ createApp({
       form: {}, formBase: {}, cfgTab: 'general', bookOpen: null, bookEdit: null, bookBase: '', isPhone: window.innerWidth < 640, showAllProjects: false, notice_: { open: false, count: 0, subject: '', text: '', page_ids: [], waiting: 0 }, trash: { items: [], days: 7 }, fieldErr: {}, lbCards: (window.PS_INITIAL || {}).phone_leaderboard !== false,
       bookAdd: { query: 'নির্ঘণ্ট:', suggestions: [], pending: [], points: null, start: '', end: '', seq: 0 },
       juryBookId: null, juryStatusFilter: 'pending_review', juryContributor: '', juryTab: 'queue', juryRedo: false,
-      done: { status: 'accepted', book: null, contributor: '', pages: [], total: 0, page: 1, counts: { accepted: 0, rejected: 0 }, loading: false, failed: false },
+      done: { select: false, selected: [], note: '', status: 'accepted', book: null, contributor: '', pages: [], total: 0, page: 1, counts: { accepted: 0, rejected: 0 }, loading: false, failed: false },
       juryPage: null, juryLoading: false, juryFailed: false, juryQueue: [], juryQueueTotal: 0, juryPrefetch: null,
       juryPaneTab: safeLoad('ws_jury_pane') || 'preview', zoom: 100, juryNote: '', juryBonus: 0,
       audit: { entries: [], total: 0, page: 1, per: 50, action: '', shown: '' }, auditActions: AUDIT_ACTIONS, coiRows: [],
@@ -4860,7 +4876,7 @@ createApp({
     async openJuryWorkspace(bookId = null) {
       NAV_SEQ++; this.keepDraft();
       this.view = 'jury'; this.juryBookId = bookId || null; this.juryStatusFilter = 'pending_review'; this.juryContributor = '';
-      this.juryTab = 'queue'; this.juryRedo = false; Object.assign(this.done, { status: 'accepted', book: null, contributor: '', pages: [], total: 0, counts: { accepted: 0, rejected: 0 } });
+      this.juryTab = 'queue'; this.juryRedo = false; Object.assign(this.done, { select: false, selected: [], note: '', status: 'accepted', book: null, contributor: '', pages: [], total: 0, counts: { accepted: 0, rejected: 0 } });
       this.juryScope = null; this.juryStats = null; this.bulk.result = null; this.bulk.touchWiki = false; this.juryPage = null; this.juryQueue = [];
       this.startLoad();
       await this.loadNextJuryPage(0);
@@ -4869,7 +4885,8 @@ createApp({
     async setJuryTab(tab) {
       const back = tab === 'queue' && (this.juryRedo || this.juryTab === 'done');
       this.keepDraft(); this.selectMode = false; this.selectedIds = [];
-      this.juryTab = tab; this.juryRedo = false;
+      this.juryTab = tab; this.juryRedo = false; this.bulk.result = null;
+      Object.assign(this.done, { select: false, selected: [], note: '' });
       if (tab === 'done') await this.loadReviewed();
       else if (back) { this.juryPage = null; await this.loadNextJuryPage(0); }
     },
@@ -4879,7 +4896,7 @@ createApp({
       if (d.book) p.set('book_id', d.book);
       if (d.contributor) p.set('contributor', d.contributor);
       d.loading = true; d.failed = false;
-      if (!more) { d.pages = []; d.total = 0; }
+      if (!more) { d.pages = []; d.total = 0; d.selected = []; }
       const r = await this.api(`/api/contests/${cid}/jury/reviewed?${p.toString()}`);
       if (seq !== this._doneSeq || !this.onContest(cid)) return;
       d.loading = false; d.failed = !r.ok;
@@ -4887,6 +4904,10 @@ createApp({
       const have = new Set(more ? d.pages.map(x => x.id) : []);
       Object.assign(d, { page: r.data.page, total: r.data.total, counts: r.data.counts, pages: (more ? d.pages : []).concat(r.data.pages.filter(x => !have.has(x.id))) });
     },
+    toggleDoneSelect() { Object.assign(this.done, { select: !this.done.select, selected: [], note: '' }); this.bulk.result = null; },
+    // the words typed beside the list (never the note of the page open in the panel)
+    againFields() { const note = this.done.note.trim(); return note ? { again: true, jury_note: note } : { again: true }; },
+    toggleDone(id) { const l = this.done.selected, i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); },
     /* one page of "my reviewed pages" opened in the panel; deciding it leads back to that list */
     async redoReview(p) {
       this.juryTab = 'queue'; this.juryRedo = true; this.juryPage = null; this.juryBookId = null; this.juryContributor = ''; this.juryStatusFilter = 'all'; this.juryLoading = true;
@@ -5075,17 +5096,19 @@ createApp({
     },
 
     // ---------- bulk review ----------
-    askBulk(decision) {
+    askBulk(decision, again = false) {
       const action = decision === 'accepted' ? this.t('bulkAccept') : this.t('bulkReject');
-      let msg = this.t('bulkConfirmMsg').replace('{n}', this.fmtNum(this.selectedIds.length)).replace('{action}', action);
+      let msg = this.t('bulkConfirmMsg').replace('{n}', this.fmtNum((again ? this.done.selected : this.selectedIds).length)).replace('{action}', action);
       if (decision === 'accepted' && this.active.contest.jury_mode === 'in_app_validate') msg += ' ' + (this.bulk.touchWiki ? '☑ ' : '☐ ') + this.t('bulkTouchWiki');
-      this.ask(this.t('bulkConfirmTitle'), msg, () => this.runBulk(decision), decision === 'rejected');
+      this.ask(this.t('bulkConfirmTitle'), msg, () => this.runBulk(decision, again), decision === 'rejected');
     },
-    async runBulk(decision) {
-      const ids = this.selectedIds.slice();
+    async runBulk(decision, again = false) {
+      const ids = (again ? this.done.selected : this.selectedIds).slice();
+      const extra = again ? this.againFields() : {};
       const total = { done: 0, skipped_own: 0, unchanged: 0, failed: [] };
       const cid = this.active.contest.id;   // fixed for the whole run, even if the user opens another contest
-      const names = Object.fromEntries(this.juryQueue.map(q => [q.id, ((this.active.books.find(b => b.id === q.book_id) || {}).title || '') + '/' + q.page_number]));
+      const names = Object.fromEntries(again ? this.done.pages.map(p => [p.id, p.page_title])
+        : this.juryQueue.map(q => [q.id, ((this.active.books.find(b => b.id === q.book_id) || {}).title || '') + '/' + q.page_number]));
       this.bulk.running = true; this.bulk.progress = 0; this.bulk.result = null;
       const touch = this.bulk.touchWiki && this.active.contest.jury_mode === 'in_app_validate';      // the choice is offered only there
       const size = touch ? 10 : 50;
@@ -5093,7 +5116,7 @@ createApp({
       for (let i = 0; i < ids.length; i += size) {
         const chunk = ids.slice(i, i + size);
         const r = await this.api(`/api/contests/${cid}/bulk/review`, {
-          method: 'POST', json: { decision, page_ids: chunk, touch_wiki: touch }
+          method: 'POST', json: { decision, page_ids: chunk, touch_wiki: touch, ...extra }
         });
         if (r.ok) {
           total.done += r.data.done.length; total.skipped_own += r.data.skipped_own.length;
@@ -5106,8 +5129,13 @@ createApp({
       } finally { this.bulk.running = false; }
       if (!this.onContest(cid) || this.view !== 'jury') return;
       this.bulk.result = total;
-      this.selectedIds = [];
-      await this.loadNextJuryPage(0);
+      if (again) {
+        Object.assign(this.done, { selected: [], select: false, note: '' });
+        await this.loadReviewed();
+      } else {
+        this.selectedIds = [];
+        await this.loadNextJuryPage(0);
+      }
       this.refreshContest();
     },
 

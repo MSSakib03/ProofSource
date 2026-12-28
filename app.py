@@ -4277,9 +4277,11 @@ def api_bulk_review(cid):
     reviewer = get_current_user()
     if not is_reviewer(c, reviewer):
         return err("unauthorized", 403)
-    if not (c.is_review_enabled and c.bulk_review_enabled):
-        return err("bulk_disabled", 403)
     data = json_body()
+    # reviewing one's own earlier decisions again in one go is open to every reviewer, whatever the bulk setting
+    redo = data.get("again") is True
+    if not c.is_review_enabled or not (c.bulk_review_enabled or redo):
+        return err("bulk_disabled", 403)
     decision = data.get("decision")
     if decision not in ("accepted", "rejected"):
         return err("invalid_decision")
@@ -4301,6 +4303,10 @@ def api_bulk_review(cid):
                 or (decision == "accepted" and (page.wiki_level or 0) < 3):
             failed.append({"id": pid, "error_code": "page_not_reviewable"})
             continue
+        mine = page.review_status != "pending_review" and same_user(page.reviewed_by, reviewer)
+        if redo and not mine:
+            failed.append({"id": pid, "error_code": "page_not_reviewable"})     # changed by somebody since it was listed
+            continue
         if same_user(page.proofreader, reviewer):
             skipped_own.append(pid)
             continue
@@ -4308,7 +4314,7 @@ def api_bulk_review(cid):
             failed.append({"id": pid, "error_code": "conflict_review"})
             continue
         if c.review_assignment == 'equal' and page.assigned_to and not same_user(page.assigned_to, reviewer) \
-                and not is_contest_admin(c, reviewer):
+                and not is_contest_admin(c, reviewer) and not mine:
             failed.append({"id": pid, "error_code": "not_assigned_to_you"})
             continue
         again = page.review_status == decision
@@ -4321,8 +4327,10 @@ def api_bulk_review(cid):
             failed.append({"id": pid, "error_code": "page_locked", "locked_by": page.locked_by_jury})
             continue
         try:
-            # no note in the request = each page keeps its own note (a bulk decision has no note of its own)
-            note = clip(data.get("jury_note"), LEN_NOTE) if "jury_note" in data else (page.jury_note or "")
+            # no note in the request = each page keeps its own note (a bulk decision has no note of its own),
+            # but what was said with the other verdict does not follow the page to this one
+            flipped = page.review_status != "pending_review" and (decision == "accepted") != (page.review_status == "accepted")
+            note = clip(data.get("jury_note"), LEN_NOTE) if "jury_note" in data else "" if flipped else (page.jury_note or "")
             res = _apply_review(c, page, reviewer, decision, page.bonus_points if again else 0, note, creds,
                                 touch_wiki=touch_wiki)
             if res is None:
