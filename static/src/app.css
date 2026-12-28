@@ -808,7 +808,7 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 }
 
 @media (max-width: 639px) {
-  .ps-jury-tabs > .ps-tab { flex: 1 1 0; min-width: 0; white-space: normal; line-height: 1.25; }
+  .ps-jury-tabs > .ps-tab { flex: 1 1 0; min-width: 0; padding-inline: .25rem; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 }
 
 @media (max-width: 639px) { .ps-donefilter > button { min-width: 0; padding-inline: .25rem; overflow-wrap: anywhere; } }

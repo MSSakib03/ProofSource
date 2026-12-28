@@ -1735,7 +1735,7 @@
         </div>
         <div class="ps-tabs ps-jury-tabs px-3.5" role="tablist">
           <button type="button" role="tab" :aria-selected="juryTab === 'queue'" @click="setJuryTab('queue')" :class="juryTab === 'queue' ? 'ps-tab is-active' : 'ps-tab'">{{ t('review') }}<span v-if="juryStats" class="ps-count">{{ fmtNum(juryStats.waiting) }}</span></button>
-          <button type="button" role="tab" data-tab-done :aria-selected="juryTab === 'done'" @click="setJuryTab('done')" :class="juryTab === 'done' ? 'ps-tab is-active' : 'ps-tab'">{{ t('myReviewed') }}<span v-if="juryStats" class="ps-count">{{ fmtNum(juryStats.done) }}</span></button>
+          <button type="button" role="tab" data-tab-done :aria-selected="juryTab === 'done'" @click="setJuryTab('done')" :class="juryTab === 'done' ? 'ps-tab is-active' : 'ps-tab'"><span class="max-sm:hidden">{{ t('myReviewed') }}</span><span class="sm:hidden">{{ t('reviewedShort') }}</span><span v-if="juryStats" class="ps-count">{{ fmtNum(juryStats.done) }}</span></button>
         </div>
 
         <!-- deciding one page of my list again -->
@@ -1890,9 +1890,6 @@
                target="_blank" rel="noopener" class="ps-btn ps-btn-sm">
               {{ t('wikiDiff') }} ↗
             </a>
-            <button v-if="!juryRedo" @click="nextJuryPage()" :disabled="busy" title="Alt+N" class="ps-btn ps-btn-sm ps-btn-ghost max-w-full !whitespace-normal">
-              {{ t('skipNext') }} <span class="hidden sm:inline">(Alt+N)</span>
-            </button>
           </div>
         </div>
 
@@ -2015,7 +2012,7 @@
         <!-- (a held Enter decides one page, never the ones after it) -->
         <div class="ps-card ps-decisions ps-decisionbar p-3 space-y-2" @keydown.enter="$event.repeat && $event.preventDefault()">
           <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" :aria-label="t('quickNotes')">
-            <button v-for="chip in quickChips" :key="chip" @click="appendJuryNote(chip)"
+            <button v-for="chip in quickChips" :key="chip" @click="appendJuryNote(chip)" :lang="chipLang" dir="auto"
                     class="text-xs px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-ws-nature/20 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition shrink-0">
               + {{ chip }}
             </button>
@@ -2032,7 +2029,10 @@
               </select>
             </div>
 
-            <div class="grid grid-cols-2 sm:flex items-stretch gap-2 shrink-0">
+            <div class="grid sm:flex items-stretch gap-2 shrink-0" :class="juryRedo ? 'grid-cols-2' : 'grid-cols-[auto_1fr_1fr]'">
+              <button v-if="!juryRedo" type="button" data-skip @click="nextJuryPage()" :disabled="busy" title="Alt+N" class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-ghost xl:!whitespace-nowrap">
+                {{ t('skip') }} <span class="hidden md:inline">(Alt+N)</span>
+              </button>
               <button @click="submitJuryDecision('rejected')" :disabled="busy" title="Alt+R"
                       class="ps-btn ps-btn-lg ps-btn-wrap ps-btn-outline-danger xl:!whitespace-nowrap">
                 {{ t('reject') }} <span class="hidden md:inline">(Alt+R)</span>
@@ -3078,7 +3078,9 @@ createApp({
       if (!this.active || !this.active.daily_activity || this.active.daily_activity.length === 0) return 1;
       return Math.max(1, ...this.active.daily_activity.map(d => d.proofread));
     },
-    quickChips() { return [1, 2, 3, 4, 5, 6, 7, 8].map(i => this.t('quickChip' + i)); },
+    // (they are read by the participant: the language of the contest's wiki, whatever the reviewer reads the tool in)
+    chipLang() { const w = ((this.active && this.active.contest.wiki_domain) || '').split('.')[0]; return LANGS.some(l => l.code === w) ? w : 'en'; },
+    quickChips() { this.i18nRev; const d = I18N[this.chipLang]; return d ? [1, 2, 3, 4, 5, 6, 7, 8].map(i => d['quickChip' + i] || I18N.en['quickChip' + i]) : []; },
     progressPct() {
       const h = this.hd;
       return h && h.total ? Math.min(100, Math.floor((h.listed / h.total) * 100)) : 0;      // 100% only when nothing is left
@@ -4874,6 +4876,7 @@ createApp({
       } else this.juryPage = null;
     },
     async openJuryWorkspace(bookId = null) {
+      this.loadLang(this.chipLang);
       NAV_SEQ++; this.keepDraft();
       this.view = 'jury'; this.juryBookId = bookId || null; this.juryStatusFilter = 'pending_review'; this.juryContributor = '';
       this.juryTab = 'queue'; this.juryRedo = false; Object.assign(this.done, { select: false, selected: [], note: '', status: 'accepted', book: null, contributor: '', pages: [], total: 0, counts: { accepted: 0, rejected: 0 } });

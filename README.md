@@ -161,7 +161,7 @@ If you are a reviewer, the contest page shows a **Review (n)** button. The numbe
 - **Views:** **Rendered View**, **Wikitext** and **Diff (1st vs Latest)** (the first revision against the latest). **Wikitext** is for reading: its fields are greyed, and **Edit on Wiki** opens the page for editing on the wiki. Only in a contest that validates directly on Wikisource is this tab the **Wikitext Editor**; what you change there is saved on Wikisource when you accept the page. The scanned page is on the right, with zoom.
 - **Quick Feedback:** one-click notes such as "Spelling errors", or write your own. When a page comes back after a fix, the note it got last time is shown above the page; it is not filled in again.
 - **Bonus:** if the contest allows it, add bonus points when accepting.
-- **Decisions:** Accept or Reject; the participant sees a rejected page as *Needs Fix*. The next page loads immediately.
+- **Decisions:** Accept or Reject; the participant sees a rejected page as *Needs Fix*. **Skip** (Alt+N) moves on without deciding. The next page loads immediately. The ready-made notes are in the language of the contest's wiki, whatever language you use the tool in.
 - **Reviewed by me:** the second tab lists your own decisions, *Accepted* and *Rejected*, with book and participant filters. The re-review button (↻ on phones) opens the page again with the earlier note above it; after deciding you are back in the list. **Select pages** there gives several of them the other verdict at once, even when bulk review is off.
 
 If the contest uses **"Validate directly on Wikisource"**, accepting also sets the page to *Validated* on Wikisource under your name. With **"Immediately revert"**, rejecting sets it back to *Not proofread*.
