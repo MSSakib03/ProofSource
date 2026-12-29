@@ -1246,7 +1246,8 @@ def fetch_page_content_and_image(wiki_domain: str, base_name: str, page_number: 
         "diff_tokens": diff_tokens,
         "rendered_html": rendered_html,
         "image_url": image_url,
-        "rev_id": rev_id
+        "rev_id": rev_id,
+        "unread": rev_id is None        # the text above is not the page's: nothing may be edited or saved from it
     }
 
 def edit_wikisource_live(
@@ -1330,6 +1331,10 @@ def edit_wikisource_live(
             # not proofread any more: there is nothing to undo, and "Without text" or "Problematic" is somebody's work
             return {"saved_on_wiki": False, "current_level": curr_parsed["level"]}
         moved_on = bool(base_revid and int(base_revid) != int(current_revid))
+        if level == 1 and moved_on:
+            # what the reviewer rejected is not what is there now (the proofreader may have just corrected it)
+            return {"saved_on_wiki": False, "skipped": True, "current_level": curr_parsed["level"],
+                    "error": "The page was edited after you opened it."}
         if (fetch_existing_if_empty and not body) or moved_on:
             # someone edited the page after the reviewer opened it: keep what is on the wiki now
             text_changed = moved_on and bool(body)
@@ -1383,6 +1388,11 @@ def edit_wikisource_live(
         return {"saved_on_wiki": False, "error": "Could not reach the wiki. Please try again in a moment."}
 
 
+def _comment_key(text: str) -> str:
+    """An edit summary as the wiki stores it: Unicode NFC, single spaces."""
+    return " ".join(unicodedata.normalize("NFC", text or "").split())
+
+
 def post_talk_message(wiki_domain: str, target_user: str, subject: str, text: str, oauth_creds: dict = None) -> dict:
     """Adds a new section to 'User talk:<target_user>' on the contest's wiki, as the logged-in reviewer."""
     if not oauth_creds or not oauth_creds.get("access_token"):
@@ -1407,7 +1417,7 @@ def post_talk_message(wiki_domain: str, target_user: str, subject: str, text: st
             r = s.get(api_url, params={"action": "query", "prop": "revisions", "titles": title, "rvlimit": 10,
                                        "rvprop": "ids|timestamp|comment", "format": "json"}, timeout=10).json()
             for rev in next(iter(r["query"]["pages"].values())).get("revisions", []):
-                if rev.get("comment") == summary and parse_wiki_timestamp(rev.get("timestamp")) >= began - timedelta(seconds=30):
+                if _comment_key(rev.get("comment")) == _comment_key(summary) and parse_wiki_timestamp(rev.get("timestamp")) >= began - timedelta(seconds=30):
                     return {"saved_on_wiki": True, "revid": rev.get("revid")}
             raise
         if res.get("edit", {}).get("result") == "Success":

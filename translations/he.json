@@ -474,6 +474,7 @@
  "err_invalid_backup": "גיבוי לא תקין",
  "err_restore_failed": "השחזור נכשל (דבר לא שונה)",
  "err_page_locked": "סוקר אחר עובד כעת על הדף הזה",
+ "err_decided_meanwhile": "בינתיים סוקר אחר החליט לגבי הדף הזה. פתחו אותו שוב.",
  "err_csrf_failed": "ההתחברות השתנתה — יש לנסות שוב",
  "err_rate_limited": "יותר מדי בקשות — יש להמתין דקה ולנסות שוב",
  "err_invalid_link": "הקישור חייב להתחיל ב-https://",

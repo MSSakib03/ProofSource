@@ -18,6 +18,7 @@ import hmac
 import io
 import json
 import glob
+import re
 import time
 import hashlib
 import sqlite3
@@ -396,9 +397,13 @@ def _integrity_ok(path: str) -> bool:
 
 
 def _prune_snapshots():
-    snaps = sorted(glob.glob(os.path.join(backup_dir(), "db-*.sqlite")) +
-                   glob.glob(os.path.join(backup_dir(), "db-*.json.gz")), key=os.path.getmtime)
-    for old in snaps[:-SNAPSHOT_KEEP]:
+    """Keeps the newest SNAPSHOT_KEEP of each kind, so many copies of one kind (made before a restore, say)
+    never push out the automatic ones."""
+    kinds = {}
+    for path in sorted(glob.glob(os.path.join(backup_dir(), "db-*.sqlite")) +
+                       glob.glob(os.path.join(backup_dir(), "db-*.json.gz")), key=os.path.getmtime):
+        kinds.setdefault(re.sub(r"-\d{8}-\d{6}.*$", "", os.path.basename(path)), []).append(path)
+    for old in [p for paths in kinds.values() for p in paths[:-SNAPSHOT_KEEP]]:
         try:
             os.remove(old)
         except OSError:
