@@ -501,7 +501,9 @@ class DataIntegrityTests(Base):
                 conn.execute(text("DROP INDEX uq_cp_book_page" + ("" if db.engine.dialect.name == "sqlite" else " ON contest_pages")))
                 conn.execute(text("INSERT INTO contest_pages (contest_id, book_id, page_number, page_title, review_status) "
                                   "VALUES (:c, :b, 1, 'dup', 'pending_review')"), {"c": cid, "b": page.book_id})
+            db.session.rollback()                                # (MariaDB: a new transaction sees the row)
             self.assertEqual(ContestPage.query.filter_by(contest_id=cid).count(), 2)
+            db.session.rollback()
             migrate_schema()
             rows = ContestPage.query.filter_by(contest_id=cid).all()
             self.assertEqual([r.review_status for r in rows], ["accepted"])      # the reviewed row is the one kept

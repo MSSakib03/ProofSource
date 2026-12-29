@@ -371,7 +371,7 @@ A failed or cancelled login shows a small page with a **Back to ProofSource** li
 <details>
 <summary><b>Does it work on mobile?</b></summary>
 
-Yes. The whole tool works on phones, tablets and desktops. On phones the tables (leaderboards, reviewer statistics, activity log, results, a participant's pages) turn into cards instead of scrolling sideways. The person who runs the tool can bring back the old scrolling leaderboard on phones with the setting `PROOFSOURCE_PHONE_LEADERBOARD=table`.
+Yes. The whole tool works on phones, tablets and desktops. On phones the tables (leaderboards, reviewer statistics, activity log, results, a participant's pages) fit the screen instead of scrolling sideways: leaderboards as a small table, the others as cards.
 </details>
 
 ---

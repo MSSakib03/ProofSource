@@ -45,6 +45,7 @@ from wiki_engine import (
     parse_excluded_pages_strict,
     extract_base_book_name,
     normalize_index_title,
+    get_namespace_prefixes,
     fetch_index_page_count,
     fetch_all_existing_page_levels,
     page_title_for,
