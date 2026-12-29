@@ -126,7 +126,8 @@ def copy_db(source: str, target_url: str, force: bool = False) -> dict:
     db.metadata.create_all(target)
     existing = {k: v for k, v in _counts(target).items() if v and k not in SKIP_TABLES}
     if existing and not force:
-        raise SystemExit(f"Target database is not empty ({existing}). Use --force to add to it anyway.")
+        raise SystemExit(f"Target database is not empty ({existing}). "
+                         "--force copies all the same, but only works when no table has rows on both sides.")
 
     dump, src_engine = None, None
     if source.endswith(".json.gz") or source.endswith(".json"):
@@ -287,7 +288,7 @@ def main(argv=None):
             print(f"  {k:15s} {v}")
         return 0
     if args.cmd == "copy-db":
-        target_url = args.target or url
+        target_url = _app_url(args.target) if args.target else url
         print("copying", db_config.redact(_source_url(args.source)) if "://" in args.source or not args.source.endswith(".gz")
               else args.source, "->", db_config.redact(target_url))
         for k, v in copy_db(args.source, target_url, args.force).items():

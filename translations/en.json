@@ -474,6 +474,7 @@
  "err_invalid_backup": "Invalid backup",
  "err_restore_failed": "Restore failed (nothing was changed)",
  "err_page_locked": "Another reviewer is on this page",
+ "err_decided_meanwhile": "Another reviewer decided this page in the meantime. Open it again.",
  "err_csrf_failed": "Your session changed — please try again",
  "err_rate_limited": "Too many requests — please wait a minute and try again",
  "err_invalid_link": "The link must start with https://",
