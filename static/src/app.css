@@ -889,14 +889,15 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 /* long column names wrap before they push the points off the screen */
 @media (min-width: 640px) and (max-width: 1239px) { .ps-ctable .ps-thead th { white-space: normal; } .ps-ctable td:nth-child(2) { min-width: 13rem; } .ps-ctable th:nth-child(n+3), .ps-ctable td:nth-child(n+3) { padding-inline: .5rem; } .ps-ctable th:last-child, .ps-ctable td:last-child { padding-inline-end: 1rem; } }
 @media (min-width: 1024px) and (max-width: 1239px) { .ps-pane-head .ps-pane-tab { padding-inline: .5rem; font-size: .75rem; } .ps-pane-head .ps-pane-tab svg { display: none; } }
-/* central leaderboard on phones: the name (and its projects) has the line, the counts stand under it */
+/* small table on phones: narrow counts, the name takes the rest, on two lines at most (the row's button opens the full list) */
 @media (max-width: 639px) {
-  .ps-lbm-table.is-wide-name, .ps-lbm-table.is-wide-name :is(thead, tbody) { display: block; }
-  .ps-lbm-table.is-wide-name tr { display: grid; grid-template-columns: 2.6rem repeat(var(--n), minmax(0, 1fr)) 4.5rem; align-items: center; padding: .4rem 0; }
-  .ps-lbm-table.is-wide-name tbody tr { border-top: 1px solid var(--ps-border-muted); }
-  .ps-lbm-table.is-wide-name :is(th, td) { grid-row: 2; padding: .1rem .3rem; border-top: 0; text-align: start; }
-  .ps-lbm-table.is-wide-name .w-rank { grid-row: 1 / 3; grid-column: 1; width: auto; padding-inline-start: .6rem; }
-  .ps-lbm-table.is-wide-name .w-name { grid-row: 1; grid-column: 2 / -2; overflow-wrap: break-word; }
-  .ps-lbm-table.is-wide-name .w-name .ps-lbm-name { overflow-wrap: break-word; }
-  .ps-lbm-table.is-wide-name .w-pts { grid-row: 1 / 3; grid-column: -2; padding-inline-end: .75rem; text-align: end; }
+  .ps-lbm-table :is(th, td) { width: 1%; padding-inline: .16rem; white-space: nowrap; }
+  .ps-lbm-table td { font-size: .75rem; }
+  .ps-lbm-table .w-rank { width: 1.9rem; padding-inline: .4rem .3rem; }
+  .ps-lbm-table .w-pts { padding-inline: .35rem .6rem; }
+  .ps-lbm-table td.w-pts { font-size: .8125rem; }
+  .ps-lbm-table .w-name { position: relative; width: 100%; max-width: 0; padding-inline: .3rem .05rem; white-space: normal; overflow-wrap: break-word; }
+  .ps-lbm-table .ps-lbm-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; min-height: 0; padding-block: 0; font-size: .78rem; line-height: 1.35; text-wrap: wrap; overflow-wrap: break-word; }
+  .ps-lbm-table button.ps-lbm-name::after { content: ""; position: absolute; inset: 0; }
+  .ps-lbm-table .ps-lbm-name + .ps-code-tag { margin-inline-start: 0; }
 }
