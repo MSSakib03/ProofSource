@@ -372,7 +372,7 @@
   .dark .ps-seg > button.is-active { background: #6fa3d8; color: #0d1420; }
   .ps-seg-fill { display: flex; }
   .ps-seg-device svg { display: inline-block; width: 1rem; height: 1rem; margin-inline-end: .35rem; vertical-align: -.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .ps-seg-fill > button { flex: 1 1 auto; min-height: 34px; }
+  .ps-seg-fill > button { flex: 1 1 0; min-width: max-content; min-height: 34px; }
   @media (max-width: 639px) { .ps-seg { display: flex; } .ps-seg > button { flex: 1 1 auto; } }
   .ps-seg > button:focus-visible { outline: 2px solid var(--ps-progressive); outline-offset: -2px; }
 
@@ -796,7 +796,7 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 
 /* the review panel: the decision stays at the bottom of the screen while the page is read */
 .ps-decisionbar { position: sticky; bottom: 0; z-index: 20; box-shadow: 0 -4px 14px rgba(0, 0, 0, .1); }
-@media (max-height: 560px) { .ps-decisionbar { position: static; box-shadow: var(--ps-shadow); } }
+@media (max-height: 460px) { .ps-decisionbar { position: static; box-shadow: var(--ps-shadow); } }
 
 @media (max-width: 639px) {
   /* the two lists of "reviewed by me" share one row, the count under the name */
@@ -812,3 +812,80 @@ html:not(.dark) #ps-main .text-orange-600 { color: #c2410c; }
 }
 
 @media (max-width: 639px) { .ps-donefilter > button { min-width: 0; padding-inline: .25rem; overflow-wrap: anywhere; } }
+
+/* ---------- the review panel ---------- */
+.ps-jury, .ps-jury-work { display: flex; flex-direction: column; gap: .5rem; }
+.ps-jury.is-list { gap: 1rem; }
+.ps-jury-top { display: flex; flex-direction: column; min-width: 0; }
+.ps-jury-back { min-width: 0; max-width: 100%; padding: .375rem .875rem 0; justify-content: flex-start; }
+.ps-jury-back > span { display: block; min-width: 0; }
+.ps-jury-tabs { padding-inline: .5rem; }
+.ps-jury-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; padding: .5rem .875rem; min-width: 0; }
+.ps-jury-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; flex: 1 1 100%; min-width: 0; }
+.ps-jury-filters > .ps-input { min-width: 0; text-overflow: ellipsis; }
+.ps-jury-filters > .ps-input::placeholder { text-overflow: ellipsis; }
+.ps-jury-row { padding: .375rem .875rem; border-top: 1px solid var(--ps-border-subtle); }
+.ps-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0; }
+.ps-pane-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.ps-pane-body.flex { overflow-x: auto; }
+.ps-pane-edit { display: flex; flex-direction: column; }
+.ps-pane-edit > .is-line { display: flex; align-items: center; gap: .5rem; }
+.ps-pane-edit > .is-line > .ps-label { margin: 0; flex: none; min-width: 3rem; }
+.ps-pane-edit > .is-line > .ps-input { flex: 1 1 auto; min-width: 0; }
+.ps-pane-edit > .is-body { flex: 1 1 auto; min-height: 9rem; display: flex; }
+.ps-pane-edit > .is-body > textarea { flex: 1 1 auto; min-width: 0; }
+.ps-jury .ps-pane-head { min-height: 38px; height: auto; flex: none; padding-block: .25rem; }
+.ps-jury .ps-count { white-space: nowrap; display: inline-block; }
+@media (min-width: 640px) {
+  .ps-jury-filters { flex: 1 1 24rem; }
+  .ps-jury-tabs { padding-inline: .5rem; }
+  /* the text and the scan take what is left of the screen, the decision bar ends it */
+  .ps-jury.is-open { min-height: calc(100vh - 42px - 1.25rem); min-height: calc(100dvh - 42px - 1.25rem); }
+  .ps-jury.is-open > .ps-jury-work { flex: 1 1 auto; }
+  .ps-jury.is-open .ps-panes { flex: 1 0 15rem; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  .ps-pane-edit > .is-body > textarea { resize: none; }
+}
+/* tablets held upright and phones: the scan's tab leaves only the row of tabs of the first card */
+@media (max-width: 1023px) {
+  .ps-panes > .is-scan { flex: none; }
+  .ps-jury.is-open .ps-panes:has(> .is-scan) { grid-template-rows: auto minmax(0, 1fr); gap: 0; }
+}
+@media (min-width: 1024px) {
+  .ps-panes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-jury-top { flex-direction: row; flex-wrap: wrap; align-items: center; padding-inline: .875rem; column-gap: .5rem; }
+  .ps-jury-back { flex: 1 1 2.5rem; max-width: max-content; padding: 0; }
+  .ps-jury-top > .ps-jury-tabs { border-bottom: 0; padding-inline: 0; flex: none; max-width: 100%; }
+  .ps-jury-top > .ps-jury-tabs > .ps-tab { padding: .55rem .6rem; }
+  .ps-jury-tools { margin-inline-start: auto; padding: .25rem 0; justify-content: flex-end; }
+  .ps-jury-tools > .ps-jury-filters { display: flex; flex: 0 1 auto; }
+  .ps-jury-filters > .ps-input { width: 8rem; }
+  .ps-jury-filters > .is-book { width: 9.5rem; }
+}
+@media (min-width: 1240px) {
+  .ps-jury-filters > .ps-input { width: 9rem; }
+  .ps-jury-filters > .is-book { width: 12rem; }
+}
+@media (max-width: 639px) {
+  /* phones: the text runs its full length, the page scrolls, the decision stays at the bottom */
+  .ps-jury.is-open { min-height: calc(100vh - 46px - 1.25rem); min-height: calc(100dvh - 46px - 1.25rem); }
+  .ps-jury.is-open > .ps-jury-work { flex: 1 0 auto; }
+  .ps-jury.is-open .ps-panes { flex: 1 0 auto; }
+  .ps-jury-filters > .ps-input { padding-inline: .5rem; font-size: .75rem; }
+  .ps-pane-edit > .is-body { min-height: 18rem; }
+}
+.ps-card-back { display: flex; min-width: 0; max-width: 100%; padding: 0; margin-bottom: .5rem; }
+.ps-card-back > span { min-width: 0; }
+/* tablets and phones on their side: the filters share the line of the two lists */
+@media (min-width: 700px) and (max-width: 1023px) {
+  .ps-jury-top { flex-direction: row; flex-wrap: wrap; align-items: center; padding-inline: .875rem; column-gap: .5rem; }
+  .ps-jury-back { flex: 1 0 100%; padding-inline: 0; }
+  .ps-jury-top > .ps-jury-tabs { border-bottom: 0; padding-inline: 0; flex: none; max-width: 100%; }
+  .ps-jury-top > .ps-jury-tabs > .ps-tab { padding-inline: .5rem; }
+  .ps-jury-tools { flex: 1 1 18rem; padding: .25rem 0; justify-content: flex-end; }
+  .ps-jury-tools > .ps-jury-filters { flex: 1 1 14rem; }
+}
+/* a phone on its side: the header scrolls away and leaves its line to the page */
+@media (max-height: 480px) and (min-width: 640px) { header.sticky { position: static; } }
+/* long column names wrap before they push the points off the screen */
+@media (min-width: 640px) and (max-width: 1239px) { .ps-ctable .ps-thead th { white-space: normal; } .ps-ctable td:nth-child(2) { min-width: 13rem; } .ps-ctable th:nth-child(n+3), .ps-ctable td:nth-child(n+3) { padding-inline: .5rem; } .ps-ctable th:last-child, .ps-ctable td:last-child { padding-inline-end: 1rem; } }
+@media (min-width: 1024px) and (max-width: 1239px) { .ps-pane-head .ps-pane-tab { padding-inline: .5rem; font-size: .75rem; } .ps-pane-head .ps-pane-tab svg { display: none; } }

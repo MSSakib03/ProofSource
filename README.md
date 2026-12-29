@@ -156,9 +156,9 @@ A revision without a quality tag (broken page markup) does not change the page's
 If you are a reviewer, the contest page shows a **Review (n)** button. The number is the number of pages the panel opens with: the pages waiting for review, never your own; in *Equal share*, the pages waiting in your own share (also for an admin who is one of the reviewers).
 
 ### The review panel
-- **Filters:** book, participant and status (pending / accepted / needs fix / all).
+- **Filters:** beside the two tabs: book, participant and status (pending / accepted / needs fix / all).
 - **Page chips:** all pages in the filter are listed at the top; click one to open it.
-- **Views:** **Rendered View**, **Wikitext** and **Diff (1st vs Latest)** (the first revision against the latest). **Wikitext** is for reading: its fields are greyed, and **Edit on Wiki** opens the page for editing on the wiki. Only in a contest that validates directly on Wikisource is this tab the **Wikitext Editor**; what you change there is saved on Wikisource when you accept the page. The scanned page is on the right, with zoom.
+- **Views:** **Rendered View**, **Wikitext** and **Diff (1st vs Latest)** (the first revision against the latest). **Wikitext** is for reading: its fields are greyed, and **Edit on Wiki** opens the page for editing on the wiki. Only in a contest that validates directly on Wikisource is this tab the **Wikitext Editor**; what you change there is saved on Wikisource when you accept the page. The scanned page is on the right, with zoom; on tablets held upright and phones it is a tab. On computers and tablets the text and the scan fill the screen, with the decision buttons always in sight.
 - **Quick Feedback:** one-click notes such as "Spelling errors", or write your own. When a page comes back after a fix, the note it got last time is shown above the page; it is not filled in again.
 - **Bonus:** if the contest allows it, add bonus points when accepting.
 - **Decisions:** Accept or Reject; the participant sees a rejected page as *Needs Fix*. **Skip** (Alt+N) moves on without deciding. The next page loads immediately. The ready-made notes are in the language of the contest's wiki, whatever language you use the tool in.
@@ -177,7 +177,7 @@ They work with any keyboard layout, including Bangla/Avro, and never fire while 
 
 ### Rules
 - **You can never review your own pages.** They do not appear in your queue.
-- In **Equal share** mode you only see the pages assigned to you; the panel shows *Reviewed by me* and *Assigned to me (remaining)*.
+- In **Equal share** mode you only see the pages assigned to you; the number on the **Review** tab is what is left of your share.
 - An open page is locked to you for 10 minutes so two reviewers don't work on it at once.
 
 ### Bulk review
