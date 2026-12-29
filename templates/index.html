@@ -996,7 +996,7 @@
             <template v-for="c in lbLegend" :key="c.key"><span :class="'is-' + c.key"><svg viewBox="0 0 24 24"><path :d="c.icon"></path></svg>{{ t(c.label) }}</span><i class="ps-br"></i></template>
           </div>
 
-          <table v-if="lbDesign === 'table' && lbBoard.length" class="ps-lbm-table">
+          <table v-if="lbDesign === 'table' && lbBoard.length" class="ps-lbm-table" :class="{ 'is-wide-name': view === 'central' }" :style="{ '--n': lbTableCols.length }">
             <thead><tr>
               <th class="w-rank">#</th><th class="w-name">{{ t('user') }}</th>
               <th v-for="c in lbTableCols" :key="c.key" :class="'is-' + c.key" :title="t(c.label)"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="c.icon"></path></svg><span class="sr-only">{{ t(c.label) }}</span></th>
